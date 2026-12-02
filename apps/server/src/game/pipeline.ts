@@ -105,6 +105,13 @@ async function handle(
   if (teamId === null || cityId === null) {
     return { ok: false, code: "FORBIDDEN" };
   }
+  // Players send gifts only; the teacher intents are not theirs. The engine
+  // would refuse them as FORBIDDEN too, but the catalog has no event to log
+  // a player attempting one (EVT-003), so they are refused here, unlogged,
+  // like the seat above.
+  if (message.intent.type !== "giftResource") {
+    return { ok: false, code: "FORBIDDEN" };
+  }
   // teams.city_key (ARCH-017)
   const actor: PlayerActor = {
     kind: "player",
@@ -140,10 +147,6 @@ async function apply(
 ): Promise<ActionReply> {
   const scenario = getScenario(game.scenarioId);
   if (!scenario) throw new Error("UNKNOWN_SCENARIO");
-  // TODO(#21): refuse actions in a game whose phase is `ended` here, once the
-  //   phase state machine sets it. Phase and turn rules stay in the engine
-  //   (ARCH-084).
-
   const envelope: Envelope = {
     game_id: game.gameId,
     round: game.state.round,
