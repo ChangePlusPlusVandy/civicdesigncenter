@@ -4,7 +4,7 @@
 | ------------- | -------------------------------------------------------------------------------------- |
 | Status        | Draft                                                                                  |
 | Applies to    | `packages/engine`, `packages/shared` (scenario and intent schemas), `scenarios/*.json` |
-| Last reviewed | 2026-11-02                                                                             |
+| Last reviewed | 2026-12-02                                                                             |
 | Related       | #15, #20, #21, #22, #23, #27, #29, #38, PR #73, PR #74, [`EVENTS.md`](EVENTS.md)       |
 
 ## 1. Scope
@@ -129,12 +129,14 @@ The running phases are `auction`, `build` and `resolve`.
   and the teacher see the whole map.
 - RULE-033: Features have a `kind` (`woods`, `water`, `clay-deposit`,
   `copper-deposit`), finite `stocks` shared by all cities, and a per-stock
-  `regrowth` multiplier applied between rounds.
+  regrowth factor applied once per round (§9.3).
+- RULE-034: After regrowth, each stock is `floor(stock × factor)`. There is
+  no upper cap, and a stock never goes below 0.
 
-| Feature (LC2)                    | Kind    | Stocks                 | Regrowth per round        |
+| Feature (LC2)                    | Kind    | Stocks                 | Base regrowth (§9.3)      |
 | -------------------------------- | ------- | ---------------------- | ------------------------- |
-| `west-woods`, `east-woods`       | `woods` | lumber 100, animals 30 | lumber ×1.1, animals ×1.1 |
-| `lake`                           | `water` | fish 50, pollution 0   | fish ×1.2, pollution ×0.8 |
+| `west-woods`, `east-woods`       | `woods` | lumber 100, animals 30 | lumber ×1.1, animals ×1.2 |
+| `lake`                           | `water` | fish 50, pollution 0   | fish ×1.2, pollution ×0.7 |
 | `clay-deposit`, `copper-deposit` | deposit | clay 30 / copper 30    | none                      |
 
 ## 6. Resources and stats
@@ -194,7 +196,7 @@ Resolution runs once per round, in this order:
 
 1. Production (RULE-070).
 2. City stats (RULE-080 to RULE-086).
-3. Feature regrowth (RULE-033).
+3. Feature regrowth (§9.3).
 4. Per-round snapshot (`round.snapshot`).
 
 ### 9.1 Production
@@ -222,21 +224,61 @@ Every LC2 building needs 1 worker.
 
 Applied per city after production (LC2 formulas):
 
-- RULE-080: Food upkeep: the city consumes `floor(population / 2)` food.
+- RULE-080: Food upkeep: the city consumes `floor(population / 2)` food. If
+  it has less food than that, its food becomes 0. No other penalty applies;
+  the shortfall acts only through RULE-081.
 - RULE-081: Happiness: let
   `h = (food / population + wealth) / (pollution × population)`. If `h > 1`,
   happiness +1; if `h < 0.5`, happiness −1. When the denominator is 0, `h` is
-  treated as greater than 1.
+  treated as greater than 1. Happiness does not go below 0.
 - RULE-082: Population: let `p = happiness / population`. If `p > 1.5`,
   population +1; if `p < 1`, population −1. Population does not go below 0.
 - RULE-083: City pollution falls by 1 if it did not change during the round.
-- RULE-084: A city with population above a scenario threshold (LC2: 7) gains
-  extra pollution each round; the amount is scenario data.
+- RULE-084: A city with population above a scenario threshold gains extra
+  crowding pollution each round (LC2: `floor((population − 6) / 2)` above
+  population 7).
 - RULE-085: City pollution spreads to adjacent water features, and water
-  pollution spreads back to adjacent cities above a scenario threshold (LC2:
-  6); the amounts are scenario data.
+  pollution spreads back to adjacent cities; both run during regrowth
+  (RULE-088). LC2: a water feature gains `floor(adjacent city pollution / 6)`;
+  above 6 pollution, it adds `floor(water pollution / 6)` to each adjacent
+  city.
 - RULE-086: Each city emits `round.city_stats` with `before`, `after` and the
   factors applied.
+
+### 9.3 Feature regrowth
+
+Regrowth factors respond to pollution, so polluting cities and over-harvesting
+deplete shared nature (LC2 `replenish.resources`).
+
+- RULE-087: Each stock's factor is its scenario base, minus any penalties
+  below, and never less than its scenario minimum. Factors are recomputed
+  every round from the state at the start of regrowth; they do not
+  accumulate.
+- RULE-088: Regrowth runs per feature in this order:
+  1. Compute every factor (RULE-087, RULE-089).
+  2. Water features take in city pollution (RULE-085).
+  3. Apply the factors (RULE-034).
+  4. Water pollution spreads back to adjacent cities (RULE-085).
+- RULE-089: Penalties (LC2 values). `P` is the total pollution of the cities
+  adjacent to the feature.
+
+| Stock           | Base | Penalty                                                              | Minimum |
+| --------------- | ---- | -------------------------------------------------------------------- | ------- |
+| water fish      | 1.2  | `0.03 × water pollution`                                             | 0       |
+| water pollution | 0.7  | none                                                                 | —       |
+| woods lumber    | 1.1  | `floor(P / 4) / 10` when `P > 4`                                     | 0.6     |
+| woods animals   | 1.2  | `floor(P / 3) / 10` when `P > 4`; set to minimum when lumber is < 30 | 0.5     |
+
+Deliberate differences from LC2:
+
+- LC2 regrows nature when the auction resolves, before buildings run. Here
+  it runs last in resolve (§9).
+- LC2 uses its starting factors (animals ×1.1, pollution ×0.8) for the first
+  regrowth only. Here every round uses the recomputed factors.
+- LC2's fish factor has no minimum and can turn the stock negative. Here it
+  stops at 0.
+- RULE-081's zero denominator: LC2 substitutes 1 for pollution when the
+  city's previous pollution was 0. Here `h` counts as greater than 1.
 
 ## 10. Gifts
 
@@ -295,5 +337,5 @@ Status: Planned (#22, #29).
 | `auction.lots` (`min`, `max`) | RULE-050            | Random range        |
 | `auction.tieCost`             | RULE-055            | 1                   |
 | `stats.*` thresholds, factors | RULE-080 – RULE-085 | LC2 formulas (§9.2) |
-| `features[].regrowth`         | RULE-033            | Per feature (§5)    |
+| `features[].regrowth`         | RULE-087 – RULE-089 | §9.3                |
 | `start`                       | RULE-043            | §6                  |
