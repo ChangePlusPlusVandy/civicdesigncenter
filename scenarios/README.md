@@ -22,8 +22,9 @@ live in `packages/engine`.
   feature: whether the building needs one to be placed (`required`), what it
   takes from the feature (`draws`), what it adds to it (`affects`), and the
   extra output it gets (`bonusOutput`).
-- A feature's `regrowth` is the multiplier each stock starts with between
-  rounds.
+- A feature's `regrowth` is each stock's regrowth factor. `lc2-default`
+  holds LC2's starting factors; GAME-RULES §9.3 replaces them with a base,
+  a minimum and pollution penalties, which the scenario format gains in #29.
 
 ## How lc2-default was ported
 
@@ -43,6 +44,18 @@ and happiness are worked out each round is left to the engine tickets (#21,
 | Lake tiles           | as in `MakeMap` (includes (6,5) and (7,5))                                                                              | Dump has (5,5) and (6,5)                                      |
 | Workers              | 1 per running building                                                                                                  | Implicit in LC2 (`roundEmployed`)                             |
 | Cities               | the five with map positions: red, green, pink, blue, yellow                                                             | LC2 lists eight accounts; more than five crashed map setup    |
+
+Source lines, in `imports/api/links/methods.js` at LC2 commit `22b21c5`:
+
+| Values                                          | Lines       |
+| ----------------------------------------------- | ----------- |
+| Starting stock (`ResetTeamResources`)           | L1581–L1659 |
+| Building upkeep, output, adjacency              | L1342–L1404 |
+| Map tiles, feature stocks, starting factors     | L1688–L1728 |
+| Running buildings (`EatAndMake`)                | L884–L1056  |
+| City stats (GAME-RULES §9.2)                    | L1060–L1098 |
+| Regrowth factors, lake intake (§9.3)            | L1176–L1239 |
+| Applying regrowth, lake spread to cities (§9.3) | L360–L424   |
 
 A few names changed on the way over:
 
