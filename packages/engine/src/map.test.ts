@@ -1,6 +1,7 @@
 import { ScenarioSchema } from "@cs/shared";
 import { describe, expect, it } from "vitest";
 import lc2 from "../../../scenarios/lc2-default.json";
+import nashville from "../../../scenarios/nashville-v1.json";
 import {
   adjacentFeatureIds,
   buildMap,
@@ -171,5 +172,29 @@ describe("visibility (RULE-032)", () => {
   it("shows an unknown city nothing", () => {
     expect(isVisibleTo(map, "nobody", 0, 0)).toBe(false);
     expect(visibleTiles(map, "nobody")).toEqual([]);
+  });
+});
+
+// #38: which features each Nashville neighborhood can build next to. The map
+// is uneven on purpose: Germantown and The Gulch have no woods and depend on
+// gifts for lumber. Update this table if the map changes.
+describe("nashville-v1 map", () => {
+  const nash = buildMap(ScenarioSchema.parse(nashville));
+
+  function bordering(cityId: string): string[] {
+    const ids = new Set<string>();
+    for (const t of nash.tiles.filter((t) => t.plotOf === cityId)) {
+      expect(t.featureId).toBeNull();
+      for (const id of adjacentFeatureIds(nash, t.x, t.y)) ids.add(id);
+    }
+    return [...ids].sort();
+  }
+
+  it("gives each neighborhood the features it borders", () => {
+    expect(bordering("red")).toEqual(["cumberland-river"]);
+    expect(bordering("green")).toEqual(["cumberland-river", "shelby-bottoms"]);
+    expect(bordering("pink")).toEqual(["copper-deposit", "cumberland-river"]);
+    expect(bordering("blue")).toEqual(["downtown", "percy-warner-woods"]);
+    expect(bordering("yellow")).toEqual(["clay-deposit", "percy-warner-woods"]);
   });
 });

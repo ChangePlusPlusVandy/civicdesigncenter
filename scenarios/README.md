@@ -7,7 +7,7 @@ live in `packages/engine`.
 
 - `lc2-default.json` is the previous City Settlers game ([LC2](https://github.com/Visheshk/LC2)),
   ported so engine work has a real scenario to test against.
-- `nashville-v1.json` will be the MVP scenario. It isn't written yet (#38).
+- `nashville-v1.json` is the MVP scenario: LC2's rules on a Nashville map (#38).
 
 ## Format notes
 
@@ -70,3 +70,31 @@ isn't needed (#20). Buildings have no purchase price because, as in LC2, a city
 pays for one by winning an auction bid in a randomly drawn resource (#22). Two
 LC2 bugs stayed behind: tied lots recorded an undefined currency, and the
 happiness formula could divide by zero.
+
+## How nashville-v1 was made
+
+Nashville v1 uses LC2's rules (#27), so everything except the map, features
+and cities is copied from `lc2-default.json`. The map is the Nashville draft
+from the idle sandbox (`packages/idle/src/map.ts`).
+
+| Item     | Value                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| Features | Percy Warner Woods and Shelby Bottoms (LC2's woods), Cumberland River (LC2's lake), clay and copper deposits      |
+| Downtown | A feature with no stocks: nobody can build on it and it holds nothing to harvest                                  |
+| Cities   | red Germantown, green East Nashville, pink The Gulch, blue Sylvan Park, yellow 12 South; colours from the sandbox |
+| Views    | Each city's plot plus one tile on every side, clipped to the map, as in LC2                                       |
+
+Unlike LC2's map, where every city borders two features, Nashville is uneven
+on purpose:
+
+| City           | Borders                        |
+| -------------- | ------------------------------ |
+| Germantown     | river (1 tile)                 |
+| East Nashville | Shelby Bottoms, river          |
+| The Gulch      | copper deposit, river (1 tile) |
+| Sylvan Park    | Percy Warner Woods, Downtown   |
+| 12 South       | clay deposit, Percy Warner (1) |
+
+Germantown and The Gulch have no woods, so they depend on gifts for lumber.
+Germantown is the weakest city; playtesting decides whether its plot moves
+(for example to (5,4), which borders four river tiles).
