@@ -2,7 +2,7 @@
 
 | Field         | Value                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------- |
-| Status        | Draft (frozen with the Nashville spec, #27)                                            |
+| Status        | Draft                                                                                  |
 | Applies to    | `packages/engine`, `packages/shared` (scenario and intent schemas), `scenarios/*.json` |
 | Last reviewed | 2026-11-02                                                                             |
 | Related       | #15, #20, #21, #22, #23, #27, #29, #38, PR #73, PR #74, [`EVENTS.md`](EVENTS.md)       |
@@ -284,7 +284,7 @@ Status: Implemented; phase rules (RULE-100): In review (PR #74).
 
 ## 13. Scenario rule parameters
 
-Status: Planned (#22, #27, #29).
+Status: Planned (#22, #29).
 
 - RULE-120: Rule parameters live in the scenario, next to its content, so a
   settings interface can edit them as data. The engine MUST read them from
