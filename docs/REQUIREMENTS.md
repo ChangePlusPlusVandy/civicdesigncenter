@@ -115,8 +115,10 @@ implemented for the main game.
 
 ### 3.6 Data export
 
+Status: Planned (#48).
+
 - REQ-060: A command-line export MUST produce, per game, the event log and the
-  per-round snapshots in CSV or JSON (#48).
+  per-round snapshots as CSV files (#48).
 - REQ-061: Exports MUST identify players only by pseudonymous
   `participant_id`.
 
