@@ -3,7 +3,7 @@
 // (ARCHITECTURE §4, §7). Calls the action handler directly on an in-memory
 // database; pipeline.test.ts covers the same pipeline over real sockets.
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { GameState } from "@cs/engine";
 import type { ActionReply, DemoGameResponse } from "@cs/shared";
@@ -85,12 +85,18 @@ const gift = (clientActionId: string, amount = 1, to = "green") => ({
   payload: { to, resource: "lumber", amount },
 });
 
-const eventsOf = (gameId: number) =>
-  db
-    .select()
-    .from(events)
-    .where(eq(events.game_id, gameId))
-    .orderBy(asc(events.seq));
+// createDemoGame logs game.started and phase.advanced first. These tests are
+// about the actions after that, so eventsOf drops those two rows and counts
+// seq from the first action.
+const START_EVENTS = 2;
+const eventsOf = async (gameId: number) =>
+  (
+    await db
+      .select()
+      .from(events)
+      .where(and(eq(events.game_id, gameId), gt(events.seq, START_EVENTS)))
+      .orderBy(asc(events.seq))
+  ).map((row) => ({ ...row, seq: row.seq - START_EVENTS }));
 
 async function snapshotOf(gameId: number) {
   const [row] = await db
@@ -323,6 +329,28 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
       code: "FORBIDDEN",
     });
     expect(await eventsOf(gameId)).toHaveLength(0);
+  });
+
+  it("refuses a teacher intent from a player with FORBIDDEN, unlogged", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    for (const type of [
+      "startGame",
+      "advancePhase",
+      "pauseGame",
+      "resumeGame",
+      "endGame",
+    ]) {
+      expect(
+        await send(red, {
+          clientActionId: `t-${type}`,
+          type,
+          payload: {},
+        }),
+      ).toEqual({ ok: false, code: "FORBIDDEN" });
+    }
+    expect(await eventsOf(gameId)).toHaveLength(0);
+    expect((await snapshotOf(gameId)).version).toBe(0);
   });
 });
 

@@ -12,9 +12,15 @@ import {
 } from "node:crypto";
 import express, { type Router } from "express";
 import { createInitialState, reduce } from "@cs/engine";
-import type { GameState } from "@cs/engine";
 import type { DemoGameResponse, Scenario } from "@cs/shared";
-import { games, players, snapshots, teams } from "../db/drizzle-schema.ts";
+import {
+  events,
+  games,
+  players,
+  snapshots,
+  teams,
+} from "../db/drizzle-schema.ts";
+import { parseEvent } from "../db/log.ts";
 import { hashToken } from "../db/tokens.ts";
 import type { Db } from "../realtime/index.ts";
 import { errorKind } from "../realtime/index.ts";
@@ -23,6 +29,7 @@ import { DEFAULT_SCENARIO_ID, getScenario } from "./scenarios.ts";
 
 // No 0/O or 1/I, so a code read off the projector is typed right.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const DEMO_TEACHER_ID = "demo";
 const CODE_LENGTH = 6; // REQ-010: 4–8 characters [A-Z0-9]
 
 const randomCode = () =>
@@ -77,11 +84,32 @@ export async function createDemoGame(
       seats.push({ cityId: city.id, cityName: city.name, token });
     }
 
+    const start = startGame(scenario, seed);
     await tx.insert(snapshots).values({
       game_id: game.game_id,
       version: 0,
-      state: startedState(scenario, seed),
+      state: start.state,
     });
+    await tx.insert(events).values(
+      start.events.map((event, i) => ({
+        ...parseEvent({
+          ...event,
+          game_id: game.game_id,
+          round: start.initial.round,
+          phase: start.initial.phase,
+          team_id: null,
+          participant_id: null,
+          teacher_id: DEMO_TEACHER_ID,
+          actor_type: "teacher",
+          client_action_id: null,
+          outcome: "applied",
+          error_code: null,
+          server_timestamp: new Date(),
+        }),
+        seq: i + 1,
+        version: 0,
+      })),
+    );
 
     return {
       roomCode: game.room_code,
@@ -92,16 +120,19 @@ export async function createDemoGame(
 }
 
 // The demo has no facilitator yet, so the game starts running: the lobby
-// does not allow gifts (GAME-RULES §3).
-function startedState(scenario: Scenario, seed: number): GameState {
-  const result = reduce(scenario, createInitialState(scenario, seed), {
+// does not allow gifts (GAME-RULES §3). The start is logged like any other
+// action (game.started, phase.advanced), at version 0 (the snapshot every game
+// starts with already holds it), so the log rebuilds the game in the auction.
+function startGame(scenario: Scenario, seed: number) {
+  const initial = createInitialState(scenario, seed);
+  const result = reduce(scenario, initial, {
     type: "startGame",
     payload: {},
-    actor: { kind: "teacher", teacherId: "demo" },
+    actor: { kind: "teacher", teacherId: DEMO_TEACHER_ID },
     at: Date.now(),
   });
   if (!result.ok) throw new Error(result.error.code);
-  return result.state;
+  return { initial, state: result.state, events: result.events };
 }
 
 // Constant-time bearer check; hashing first makes the lengths equal.
