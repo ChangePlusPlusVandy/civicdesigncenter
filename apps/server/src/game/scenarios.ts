@@ -3,9 +3,13 @@
 
 import { ScenarioSchema, type Scenario } from "@cs/shared";
 import lc2Default from "../../../../scenarios/lc2-default.json";
+import nashvilleV1 from "../../../../scenarios/nashville-v1.json";
 
 const scenarios = new Map<string, Scenario>(
-  [ScenarioSchema.parse(lc2Default)].map((s) => [s.id, s]),
+  [lc2Default, nashvilleV1].map((json) => {
+    const s = ScenarioSchema.parse(json);
+    return [s.id, s];
+  }),
 );
 
 export const DEFAULT_SCENARIO_ID = "lc2-default";

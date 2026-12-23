@@ -32,15 +32,15 @@ One server instance hosts all games.
 
 ## 3. Repository layout
 
-| Path               | Contents                                                                                        | Status                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `apps/web/`        | React client                                                                                    | Implemented                                               |
-| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                | Implemented (HTTP)                                        |
-| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(state, audience)` | Core: Implemented; lifecycle: In review (PR #74)          |
-| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                   | Partial                                                   |
-| `scenarios/`       | Scenario JSON: `lc2-default.json` (engine work), `nashville-v1.json` (MVP)                      | `lc2-default`: Implemented; `nashville-v1`: Planned (#38) |
-| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                          | Implemented                                               |
-| `docs/`            | Specifications                                                                                  | Implemented                                               |
+| Path               | Contents                                                                                        | Status                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `apps/web/`        | React client                                                                                    | Implemented                                      |
+| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                | Implemented (HTTP)                               |
+| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(state, audience)` | Core: Implemented; lifecycle: In review (PR #74) |
+| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                   | Partial                                          |
+| `scenarios/`       | Scenario JSON: `lc2-default.json` (engine work), `nashville-v1.json` (MVP)                      | `lc2-default`, `nashville-v1` (#38): Implemented |
+| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                          | Implemented                                      |
+| `docs/`            | Specifications                                                                                  | Implemented                                      |
 
 - ARCH-001: Internal packages export TypeScript source. Vite compiles them for
   the web client; tsup bundles them into the server build.

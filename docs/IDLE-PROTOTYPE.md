@@ -37,10 +37,10 @@ This prototype keeps the commons lesson and changes the rest:
 Every map is a 16×16 grid with five city slots, one river and two woods, so
 the rules and balance carry over. Teachers pick one when creating a game.
 
-- **Nashville** (the default; a draft for the #27 workshop and #38): the
-  Cumberland River winds past Germantown, East Nashville and The Gulch; Percy
-  Warner Woods line the west for Sylvan Park and 12 South; Shelby Bottoms sits
-  by East Nashville; The Gulch has rail-yard copper and 12 South has clay.
+- **Nashville** (the default; see #38): the Cumberland River winds past
+  Germantown, East Nashville and The Gulch; Percy Warner Woods line the west
+  for Sylvan Park and 12 South; Shelby Bottoms sits by East Nashville; The
+  Gulch has rail-yard copper and 12 South has clay.
   Germantown and The Gulch have no woods, so they must trade for wood.
   Downtown is a skyline nobody builds on, joined to East Nashville by a
   pedestrian bridge.
@@ -209,8 +209,6 @@ are mounting `/api/sandbox` in `app.ts` and attaching Socket.IO in `index.ts`.
 
 ## Not done yet
 
-- **Nashville is a draft.** Neighborhoods, resources and tensions should
-  come from the stakeholder workshop (#27).
 - **Teacher identity is a token** saved in the browser that created the game.
   No accounts yet (#24).
 - **Vercel previews** would need CORS for `/api/sandbox` and the socket. Today

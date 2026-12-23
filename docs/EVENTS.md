@@ -2,7 +2,7 @@
 
 | Field         | Value                                                                                                                                                     |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Draft (frozen with the Nashville spec, #27)                                                                                                               |
+| Status        | Draft                                                                                                                                                     |
 | Applies to    | `packages/engine` event types, `events` table, event catalog (`packages/shared/src/catalog.ts`), data export (#48); §7: `packages/idle`, `sandbox_events` |
 | Last reviewed | 2026-11-06                                                                                                                                                |
 | Related       | #48, #64, #65, PR #73, PR #74, PR #75, PR #80, [`ARCHITECTURE.md`](ARCHITECTURE.md) §4, [`GAME-RULES.md`](GAME-RULES.md)                                  |

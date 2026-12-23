@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import lc2 from "../../../scenarios/lc2-default.json";
+import nashville from "../../../scenarios/nashville-v1.json";
 import { z } from "zod";
 import { ScenarioSchema } from "./scenario.ts";
 
@@ -30,6 +31,19 @@ describe("ScenarioSchema", () => {
       "yellow",
     ]);
     expect(parsed.buildings).toHaveLength(6);
+  });
+
+  // #38: Nashville v1 is LC2's rules on a Nashville map.
+  it("accepts nashville-v1.json with LC2's rules", () => {
+    expect(issues(nashville)).toBe("");
+    const parsed = ScenarioSchema.parse(nashville);
+    const base = ScenarioSchema.parse(lc2);
+    expect(parsed.cities.map((c) => c.id)).toEqual(
+      base.cities.map((c) => c.id),
+    );
+    expect(parsed.buildings).toEqual(base.buildings);
+    expect(parsed.resources).toEqual(base.resources);
+    expect(parsed.start).toEqual(base.start);
   });
 
   it("rejects unknown fields", () => {

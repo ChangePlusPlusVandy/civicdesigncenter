@@ -7,7 +7,7 @@ live in `packages/engine`.
 
 - `lc2-default.json` is the previous City Settlers game ([LC2](https://github.com/Visheshk/LC2)),
   ported so engine work has a real scenario to test against.
-- `nashville-v1.json` will be the MVP scenario. It isn't written yet (#38).
+- `nashville-v1.json` is the MVP scenario: LC2's rules on a Nashville map (#38).
 
 ## Format notes
 
@@ -22,8 +22,9 @@ live in `packages/engine`.
   feature: whether the building needs one to be placed (`required`), what it
   takes from the feature (`draws`), what it adds to it (`affects`), and the
   extra output it gets (`bonusOutput`).
-- A feature's `regrowth` is the multiplier each stock starts with between
-  rounds.
+- A feature's `regrowth` is each stock's regrowth factor. `lc2-default`
+  holds LC2's starting factors; GAME-RULES §9.3 replaces them with a base,
+  a minimum and pollution penalties, which the scenario format gains in #29.
 
 ## How lc2-default was ported
 
@@ -44,6 +45,18 @@ and happiness are worked out each round is left to the engine tickets (#21,
 | Workers              | 1 per running building                                                                                                  | Implicit in LC2 (`roundEmployed`)                             |
 | Cities               | the five with map positions: red, green, pink, blue, yellow                                                             | LC2 lists eight accounts; more than five crashed map setup    |
 
+Source lines, in `imports/api/links/methods.js` at LC2 commit `22b21c5`:
+
+| Values                                          | Lines       |
+| ----------------------------------------------- | ----------- |
+| Starting stock (`ResetTeamResources`)           | L1581–L1659 |
+| Building upkeep, output, adjacency              | L1342–L1404 |
+| Map tiles, feature stocks, starting factors     | L1688–L1728 |
+| Running buildings (`EatAndMake`)                | L884–L1056  |
+| City stats (GAME-RULES §9.2)                    | L1060–L1098 |
+| Regrowth factors, lake intake (§9.3)            | L1176–L1239 |
+| Applying regrowth, lake spread to cities (§9.3) | L360–L424   |
+
 A few names changed on the way over:
 
 - Building ids: `claymine` → `clay-mine`, `foodfarm` → `farm`, and so on.
@@ -57,3 +70,31 @@ isn't needed (#20). Buildings have no purchase price because, as in LC2, a city
 pays for one by winning an auction bid in a randomly drawn resource (#22). Two
 LC2 bugs stayed behind: tied lots recorded an undefined currency, and the
 happiness formula could divide by zero.
+
+## How nashville-v1 was made
+
+Nashville v1 uses LC2's rules (#27), so everything except the map, features
+and cities is copied from `lc2-default.json`. The map is the Nashville draft
+from the idle sandbox (`packages/idle/src/map.ts`).
+
+| Item     | Value                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| Features | Percy Warner Woods and Shelby Bottoms (LC2's woods), Cumberland River (LC2's lake), clay and copper deposits      |
+| Downtown | A feature with no stocks: nobody can build on it and it holds nothing to harvest                                  |
+| Cities   | red Germantown, green East Nashville, pink The Gulch, blue Sylvan Park, yellow 12 South; colours from the sandbox |
+| Views    | Each city's plot plus one tile on every side, clipped to the map, as in LC2                                       |
+
+Unlike LC2's map, where every city borders two features, Nashville is uneven
+on purpose:
+
+| City           | Borders                        |
+| -------------- | ------------------------------ |
+| Germantown     | river (1 tile)                 |
+| East Nashville | Shelby Bottoms, river          |
+| The Gulch      | copper deposit, river (1 tile) |
+| Sylvan Park    | Percy Warner Woods, Downtown   |
+| 12 South       | clay deposit, Percy Warner (1) |
+
+Germantown and The Gulch have no woods, so they depend on gifts for lumber.
+Germantown is the weakest city; playtesting decides whether its plot moves
+(for example to (5,4), which borders four river tiles).
