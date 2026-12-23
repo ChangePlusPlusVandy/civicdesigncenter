@@ -1,4 +1,5 @@
-// Drizzle schema: games, players, teams, game_roles, snapshots (state JSON + version), events (ARCH-050)
+// Drizzle schema: games, players, teams, game_roles, snapshots (state JSON + version), events, and Better Auth's
+//   user, session, account and verification (ARCH-050)
 // Driver chosen by DATABASE_URL: blank = PGlite (apps/server/.pglite/), otherwise pg (ARCH-051)
 // Tests run on in-memory PGlite
 // The idle-builder sandbox keeps its own sandbox_* tables outside this schema and these migrations (ARCH-091);
@@ -47,6 +48,9 @@ export const games = pgTable(
   {
     game_id: integer().generatedByDefaultAsIdentity().primaryKey(),
     scenario_id: text().notNull(),
+    // The game's own copy of its scenario, as the teacher customized it. null = the built-in with scenario_id (games
+    //   created before this column)
+    scenario: jsonb(),
     room_code: varchar({ length: 10 }).notNull().unique(),
     rng_seed: bigint({ mode: "number" }).notNull(), // uint32, too large for a signed integer column
     // ARCH-053: copies of the latest snapshot's phase and paused flag (GAME-RULES §3), written in the same
@@ -94,7 +98,7 @@ export const teams = pgTable(
 
 //REQUIRED COLUMNS (cannot be changed): player_id, participant_id, game_id, team_id, created_at
 //The rest of the columns can be altered or more added
-//INDEX: game_id => username, don't change username without changing the index
+//INDEX: game_id => lower(username), don't change username without changing the index
 //FK: (team_id, game_id) -> teams, keeps a player's team inside the player's game
 export const players = pgTable(
   "players",
@@ -112,12 +116,18 @@ export const players = pgTable(
     //   player action (ARCH-015); can() in packages/shared is the only reader
     role: text().default("seat").notNull(),
     token_hash: text().notNull(),
+    // ARCH-030: HMAC of the PIN (tokens.ts). null = no PIN, so the player cannot re-join (demo seats)
+    pin_hash: text(),
     kicked_at: timestamp({ withTimezone: true }),
     last_seen: timestamp({ withTimezone: true }),
     created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    uniqueIndex("players_names_games_index").on(t.game_id, t.username),
+    // ARCH-030: "Ana" and "ana" are the same name
+    uniqueIndex("players_names_games_index").on(
+      t.game_id,
+      sql`lower(${t.username})`,
+    ),
     index("players_team_idx").on(t.team_id),
     foreignKey({
       name: "players_team_same_game_fk",
@@ -135,7 +145,8 @@ export const game_roles = pgTable(
     game_id: integer()
       .notNull()
       .references(() => games.game_id, { onDelete: "cascade" }),
-    user_id: text().notNull(), // Better Auth user.id; add .references() once the auth schema exists
+    // Better Auth user.id. No foreign key: rows written before sign-in existed hold placeholder ids
+    user_id: text().notNull(),
     role: roleEnum().default("owner").notNull(),
     created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
@@ -230,6 +241,90 @@ export const events = pgTable(
   `,
     ),
   ],
+);
+
+//BETTER AUTH (ARCH-040): teachers only, there are no student accounts (ARCH-034). The property names are the field names
+//  Better Auth looks up; don't rename them. account.password is Better Auth's scrypt hash
+export const user = pgTable("user", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean("email_verified").default(false).notNull(),
+  image: text(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text().primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    token: text().notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("session_user_idx").on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text().primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
+    scope: text(),
+    password: text(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index("account_user_idx").on(t.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
 //RELATIONS: only used by db.query (relational queries), they do not create anything in the database

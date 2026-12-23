@@ -8,6 +8,7 @@ import {
   type LoggedEvent,
   type RosterEntry,
 } from "@cs/idle";
+import { csvLine, type Cell } from "../csv.ts";
 
 // The CSV downloads a teacher can ask for.
 export type ExportKind = "activity" | "reflections" | "cities" | "events";
@@ -19,21 +20,8 @@ export const EXPORT_KINDS: ExportKind[] = [
   "events",
 ];
 
-type Cell = string | number | boolean | null | undefined;
-
 function csv(header: string[], rows: Cell[][]): string {
-  const escape = (cell: Cell) => {
-    const text = cell === null || cell === undefined ? "" : String(cell);
-    // Quote anything with commas, quotes or newlines; neutralise leading
-    // characters spreadsheets would run as formulas.
-    const safe =
-      typeof cell === "string" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  return (
-    [header, ...rows].map((row) => row.map(escape).join(",")).join("\r\n") +
-    "\r\n"
-  );
+  return [header, ...rows].map(csvLine).join("");
 }
 
 // Builds one CSV export as text: per-student activity, reflections, each

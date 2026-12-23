@@ -23,6 +23,7 @@ import {
   anyOf,
   playerTokenAuth,
   Realtime,
+  rosterLoader,
   snapshotLoader,
   type Db,
 } from "../realtime/index.ts";
@@ -36,8 +37,9 @@ type Msg = StateMessage<Record<string, unknown>>;
 const SECRET = "test-session-secret";
 const DEMO_SECRET = "test-demo-secret";
 const NOW = 1_800_000_000_000;
-// createDemoGame logs game.started and phase.advanced before any action.
-const START_EVENTS = 2;
+// createDemoGame logs game.started, phase.advanced and the first lots before
+// any action. How many lots is drawn at random.
+let startEvents: number;
 
 let db: TestDb;
 let http: HttpServer;
@@ -65,6 +67,7 @@ beforeAll(async () => {
       projectorKeyAuth(getDb, SECRET),
     ),
     loadSnapshot: snapshotLoader(getDb),
+    loadRoster: rosterLoader(getDb),
     onAction: actionPipeline({
       getDb,
       broadcast: (id, state, version) => realtime.broadcast(id, state, version),
@@ -85,6 +88,7 @@ beforeAll(async () => {
     .from(games)
     .where(eq(games.room_code, game.roomCode));
   gameId = row!.id;
+  startEvents = await db.$count(events, eq(events.game_id, gameId));
 });
 
 afterAll(async () => {
@@ -169,13 +173,14 @@ describe("demo game creation (ARCH-063)", () => {
       .from(events)
       .where(eq(events.game_id, gameId))
       .orderBy(asc(events.seq));
-    expect(rows.slice(0, START_EVENTS).map((r) => [r.seq, r.type])).toEqual([
-      [1, "game.started"],
-      [2, "phase.advanced"],
+    const start = rows.slice(0, startEvents);
+    expect(start.length).toBeGreaterThan(2);
+    expect(start.map((r) => [r.seq, r.type, r.actor_type])).toEqual([
+      [1, "game.started", "teacher"],
+      [2, "phase.advanced", "teacher"],
+      ...start.slice(2).map((r) => [r.seq, "auction.lot_added", "system"]),
     ]);
-    expect(rows.slice(0, START_EVENTS).every((r) => r.version === 0)).toBe(
-      true,
-    );
+    expect(rows.slice(0, startEvents).every((r) => r.version === 0)).toBe(true);
 
     const [snap] = await db
       .select({ state: snapshots.state })
@@ -190,7 +195,7 @@ describe("demo game creation (ARCH-063)", () => {
       scenario,
       game!.seed,
       rows
-        .slice(0, START_EVENTS)
+        .slice(0, startEvents)
         .map((r) => ({ type: r.type, payload: r.payload }) as GameEvent),
     );
     expect(rebuilt).toEqual(snap!.state);
@@ -248,11 +253,11 @@ describe("one action end to end (#19)", () => {
     const rows = await db
       .select()
       .from(events)
-      .where(and(eq(events.game_id, gameId), gt(events.seq, START_EVENTS)))
+      .where(and(eq(events.game_id, gameId), gt(events.seq, startEvents)))
       .orderBy(asc(events.seq));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      seq: 1 + START_EVENTS,
+      seq: 1 + startEvents,
       version: 1,
       type: "trade.gift_sent",
       outcome: "applied",
@@ -298,7 +303,7 @@ describe("one action end to end (#19)", () => {
       .where(eq(events.game_id, gameId))
       .orderBy(asc(events.seq));
     expect(rows.at(-1)).toMatchObject({
-      seq: 2 + START_EVENTS,
+      seq: 2 + startEvents,
       version: 1,
       outcome: "rejected",
       error_code: "NOT_ENOUGH_RESOURCES",

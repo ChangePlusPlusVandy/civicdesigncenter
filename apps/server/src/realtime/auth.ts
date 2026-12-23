@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from "node:http";
 import { and, eq, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type * as schema from "../db/drizzle-schema.ts";
@@ -22,15 +23,18 @@ export type SocketSession =
       // Kept so a re-join can disconnect sockets opened with the old token
       // (ARCH-035). Never sent to clients or logged (ARCH-082).
       tokenHash: string;
+      // Set when the server closes the player's sockets, so an action that
+      // was already waiting for the game's lock is refused.
+      revoked?: true;
     }
   | { kind: "teacher"; gameId: number; teacherId: string }
   | { kind: "projector"; gameId: number };
 
-// The handshake's `auth` payload (ARCH-032) and headers, so a teacher
-// authenticator can read the Better Auth cookie (#24).
+// The handshake's `auth` payload (ARCH-032) and headers, so the teacher
+// authenticator can read the Better Auth cookie.
 export type Handshake = {
   auth: Record<string, unknown>;
-  headers: Record<string, string | string[] | undefined>;
+  headers: IncomingHttpHeaders;
 };
 
 // Resolves a handshake to a session, or null to reject it. Throwing rejects

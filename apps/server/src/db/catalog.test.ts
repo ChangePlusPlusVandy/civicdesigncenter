@@ -37,6 +37,7 @@ const event = (overrides: Record<string, unknown> = {}) => ({
   error_code: null,
   client_action_id: "a1",
   payload: {
+    team: "red",
     lot: "lot-1",
     resource: "cash",
     before: 100,
@@ -124,6 +125,7 @@ describe("catalog", () => {
       parseEvent(
         event({
           payload: {
+            team: "red",
             lot: "lot-1",
             resource: "cash",
             before: 100,
@@ -133,7 +135,7 @@ describe("catalog", () => {
           },
         }),
       ),
-    ).toThrow();
+    ).toThrow(/delta must equal/);
   });
 });
 
@@ -193,6 +195,7 @@ describe("payloads match docs/EVENTS.md", () => {
     const won = {
       lot: "lot-1",
       team: "red",
+      buildingType: "farm",
       resource: "cash",
       amount: 5,
       resourcesBefore: { cash: 10 },
@@ -200,7 +203,14 @@ describe("payloads match docs/EVENTS.md", () => {
     };
     expect(parse("auction.lot_won", won)).toEqual(won);
     expect(() => parse("auction.lot_won", { ...won, team: 1 })).toThrow();
-    const unsold = { lot: "lot-1", tiedTeams: ["red", "blue"], reason: "tie" };
+    const unsold = {
+      lot: "lot-1",
+      buildingType: "farm",
+      resource: "cash",
+      cost: 1,
+      tiedTeams: ["red", "blue"],
+      reason: "tie",
+    };
     expect(parse("auction.lot_unsold", unsold)).toEqual(unsold);
     expect(() =>
       parse("auction.lot_unsold", { ...unsold, tiedTeams: [1, 2] }),
@@ -226,6 +236,7 @@ describe("payloads match docs/EVENTS.md", () => {
       after: stats,
       happinessFactor: 1,
       populationFactor: 1,
+      stopped: [],
     };
     expect(parse("round.city_stats", valid)).toEqual(valid);
     expect(() =>
@@ -376,6 +387,7 @@ describe("envelope: rejected attempts", () => {
 
   test("rejected bid keeps before === after and records the attempt in requested", () => {
     const payload = {
+      team: "red",
       lot: "lot-1",
       resource: "cash",
       before: 100,
@@ -395,17 +407,24 @@ describe("envelope: rejected attempts", () => {
   test("rejected ready_set cannot change ready", () => {
     const base = { type: "auction.ready_set", ...rejected };
     expect(
-      parseEvent(event({ ...base, payload: { ready: true, before: true } })),
+      parseEvent(
+        event({ ...base, payload: { team: "red", ready: true, before: true } }),
+      ),
     ).toBeTruthy();
     expect(() =>
-      parseEvent(event({ ...base, payload: { ready: true, before: false } })),
+      parseEvent(
+        event({
+          ...base,
+          payload: { team: "red", ready: true, before: false },
+        }),
+      ),
     ).toThrow(/changed state/);
   });
 
   test("toggle applied must agree with outcome", () => {
     const toggle = (applied: boolean, after: boolean) => ({
       type: "building.toggled",
-      payload: { building: "b1", before: false, after, applied },
+      payload: { team: "red", building: "b1", before: false, after, applied },
     });
     expect(parseEvent(event(toggle(true, true)))).toBeTruthy();
     expect(
@@ -426,11 +445,12 @@ describe("system events with reasons", () => {
       payload: {
         team: "red",
         building: "b1",
+        buildingType: "mine",
         inputs: {},
         outputs: {},
-        natureBefore: 10,
-        natureAfter: 10,
-        notes: [],
+        feature: "hills",
+        natureBefore: { coal: 10 },
+        natureAfter: { coal: 10 },
         ...payload,
       },
     });
@@ -438,25 +458,40 @@ describe("system events with reasons", () => {
   test("a building that ran logs inputs and outputs", () => {
     expect(
       parseEvent(
-        ran({ inputs: { coal: 2 }, outputs: { power: 5 }, natureAfter: 8 }),
+        ran({
+          inputs: { coal: 2 },
+          outputs: { power: 5 },
+          natureAfter: { coal: 8 },
+        }),
       ),
     ).toBeTruthy();
   });
 
   test("a skipped building logs why and has no inputs, outputs or nature change", () => {
-    expect(parseEvent(ran({ skipReason: "toggled_off" }))).toBeTruthy();
+    expect(parseEvent(ran({ skipReason: "no_workers" }))).toBeTruthy();
     expect(() =>
-      parseEvent(ran({ skipReason: "toggled_off", outputs: { power: 5 } })),
-    ).toThrow();
+      parseEvent(ran({ skipReason: "no_workers", outputs: { power: 5 } })),
+    ).toThrow(/a skipped building/);
   });
 
   test("lot_unsold needs a reason", () => {
     const unsold = (payload: Record<string, unknown>) =>
-      event({ ...system, type: "auction.lot_unsold", team_id: null, payload });
+      event({
+        ...system,
+        type: "auction.lot_unsold",
+        team_id: null,
+        payload: {
+          lot: "lot-1",
+          buildingType: "farm",
+          resource: "cash",
+          cost: 0,
+          ...payload,
+        },
+      });
     expect(
-      parseEvent(unsold({ lot: "lot-1", tiedTeams: [], reason: "no_bids" })),
+      parseEvent(unsold({ tiedTeams: [], reason: "no_bids" })),
     ).toBeTruthy();
-    expect(() => parseEvent(unsold({ lot: "lot-1", tiedTeams: [] }))).toThrow();
+    expect(() => parseEvent(unsold({ tiedTeams: [] }))).toThrow();
   });
 });
 

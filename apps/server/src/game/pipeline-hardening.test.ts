@@ -3,7 +3,7 @@
 // (ARCHITECTURE §4, §7). Calls the action handler directly on an in-memory
 // database; pipeline.test.ts covers the same pipeline over real sockets.
 
-import { and, asc, eq, gt } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { GameState } from "@cs/engine";
 import type { ActionReply, DemoGameResponse } from "@cs/shared";
@@ -85,18 +85,19 @@ const gift = (clientActionId: string, amount = 1, to = "green") => ({
   payload: { to, resource: "lumber", amount },
 });
 
-// createDemoGame logs game.started and phase.advanced first. These tests are
-// about the actions after that, so eventsOf drops those two rows and counts
-// seq from the first action.
-const START_EVENTS = 2;
-const eventsOf = async (gameId: number) =>
-  (
-    await db
-      .select()
-      .from(events)
-      .where(and(eq(events.game_id, gameId), gt(events.seq, START_EVENTS)))
-      .orderBy(asc(events.seq))
-  ).map((row) => ({ ...row, seq: row.seq - START_EVENTS }));
+// createDemoGame logs the start of the game first, without a client action
+// id. These tests are about the actions after that, so eventsOf drops those
+// rows and counts seq from the first action.
+const eventsOf = async (gameId: number) => {
+  const rows = await db
+    .select()
+    .from(events)
+    .where(eq(events.game_id, gameId))
+    .orderBy(asc(events.seq));
+  const actions = rows.filter((row) => row.client_action_id !== null);
+  const started = rows.length - actions.length;
+  return actions.map((row) => ({ ...row, seq: row.seq - started }));
+};
 
 async function snapshotOf(gameId: number) {
   const [row] = await db
@@ -331,26 +332,92 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
     expect(await eventsOf(gameId)).toHaveLength(0);
   });
 
-  it("refuses a teacher intent from a player with FORBIDDEN, unlogged", async () => {
+  it("refuses and logs every teacher intent from a player", async () => {
     const { demo, gameId, send } = await setup();
     const red = await sessionOf(demo, "red");
-    for (const type of [
-      "startGame",
-      "advancePhase",
-      "pauseGame",
-      "resumeGame",
-      "endGame",
-    ]) {
+    const participant = red.participantId;
+    const attempts: [type: string, payload: object, logged: string][] = [
+      ["startGame", {}, "game.started"],
+      ["advancePhase", {}, "phase.advanced"],
+      ["pauseGame", {}, "game.paused"],
+      ["resumeGame", {}, "game.resumed"],
+      ["endGame", {}, "game.ended"],
+      ["addLot", {}, "auction.lot_added"],
+      ["removeLot", { lot: "b1" }, "teacher.lot_removed"],
+      [
+        "grantBuilding",
+        { city: "red", buildingType: "farm" },
+        "teacher.building_granted",
+      ],
+      [
+        "adjustCity",
+        { city: "red", key: "food", value: 99 },
+        "teacher.city_adjusted",
+      ],
+      [
+        "adjustFeature",
+        { feature: "nowhere", stock: "fish", value: 9 },
+        "teacher.feature_adjusted",
+      ],
+      ["reset", { what: "cities" }, "teacher.cities_reset"],
+      ["reset", { what: "features" }, "teacher.features_reset"],
+      ["reset", { what: "buildings" }, "teacher.buildings_cleared"],
+      ["assignTeam", { participant, city: "blue" }, "teacher.team_assigned"],
+      ["renamePlayer", { participant, name: "Zed" }, "teacher.player_renamed"],
+      ["kickPlayer", { participant }, "teacher.player_kicked"],
+      ["resetSeat", { participant }, "teacher.seat_reset"],
+      ["lockRoom", { locked: true }, "teacher.room_locked"],
+    ];
+    for (const [i, [type, payload]] of attempts.entries()) {
       expect(
-        await send(red, {
-          clientActionId: `t-${type}`,
-          type,
-          payload: {},
-        }),
+        await send(red, { clientActionId: `t-${i}`, type, payload }),
+        type,
       ).toEqual({ ok: false, code: "FORBIDDEN" });
     }
-    expect(await eventsOf(gameId)).toHaveLength(0);
+    const rows = await eventsOf(gameId);
+    expect(rows.map((r) => r.type)).toEqual(attempts.map(([, , t]) => t));
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        outcome: "rejected",
+        error_code: "FORBIDDEN",
+        actor_type: "player",
+        participant_id: participant,
+        teacher_id: null,
+        team_id: red.teamId,
+      });
+    }
     expect((await snapshotOf(gameId)).version).toBe(0);
+    const [game] = await db
+      .select({ locked: games.locked })
+      .from(games)
+      .where(eq(games.game_id, gameId));
+    expect(game?.locked).toBe(false);
+  });
+
+  it("logs rejected player intents that name nothing real", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    const attempts: [type: string, payload: object, logged: string][] = [
+      ["placeBid", { lot: "constructor", amount: 3 }, "auction.bid_changed"],
+      ["clearBid", { lot: "b999" }, "auction.bid_changed"],
+      [
+        "placeBuilding",
+        { building: "b999", cell: { x: 0, y: 0 } },
+        "building.placed",
+      ],
+      ["removeBuilding", { building: "b999" }, "building.removed"],
+      ["toggleBuilding", { building: "b999" }, "building.toggled"],
+    ];
+    for (const [i, [type, payload]] of attempts.entries()) {
+      expect(
+        await send(red, { clientActionId: `u-${i}`, type, payload }),
+      ).toMatchObject({ ok: false });
+    }
+    const rows = await eventsOf(gameId);
+    expect(rows.map((r) => [r.type, r.outcome])).toEqual(
+      attempts.map(([, , t]) => [t, "rejected"]),
+    );
+    expect(rows[0]!.payload).toMatchObject({ before: 0, requested: 3 });
   });
 });
 

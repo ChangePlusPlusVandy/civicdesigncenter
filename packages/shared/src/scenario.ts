@@ -159,9 +159,12 @@ const Stats = z.strictObject({
   }),
 });
 
+// Keeps the checks below cheap for a scenario a teacher sends.
+const MAX_MAP_SIDE = 100;
+
 const GameMap = z.strictObject({
-  width: z.int().min(1),
-  height: z.int().min(1),
+  width: z.int().min(1).max(MAX_MAP_SIDE),
+  height: z.int().min(1).max(MAX_MAP_SIDE),
   // One string per row, top to bottom; one character per tile, left to right.
   // "." is empty; any other character is a key of `legend`.
   tiles: z.array(z.string()),
@@ -362,6 +365,7 @@ function checkMap(
   s.cities.forEach((c, i) => {
     if (!inside(c.plot)) {
       issue(["cities", i, "plot"], "plot is outside the map");
+      return; // it may be of any size, so don't walk its tiles
     }
     if (!inside(c.view)) {
       issue(["cities", i, "view"], "view is outside the map");
@@ -376,7 +380,7 @@ function checkMap(
           ["cities", i, "plot"],
           `plot overlaps another plot or a feature at ${key}`,
         );
-        break;
+        return;
       }
     }
     for (const [x, y] of cells(c.plot)) taken.add(`${x},${y}`);

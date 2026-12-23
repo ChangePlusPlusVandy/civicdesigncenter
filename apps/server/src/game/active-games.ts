@@ -8,12 +8,16 @@
 import { Mutex } from "async-mutex";
 import { eq, ne } from "drizzle-orm";
 import type { GameState } from "@cs/engine";
+import type { Scenario } from "@cs/shared";
 import { games, snapshots } from "../db/drizzle-schema.ts";
-import type { Db, SnapshotLoader } from "../realtime/index.ts";
+import { errorKind, type Db, type SnapshotLoader } from "../realtime/index.ts";
+import { scenarioOf } from "./scenarios.ts";
 
 export type LoadedGame = {
   gameId: number;
   scenarioId: string;
+  // The game's own scenario, parsed once here.
+  scenario: Scenario;
   phase: (typeof games.$inferSelect)["phase"];
   state: GameState;
   version: number;
@@ -22,6 +26,7 @@ export type LoadedGame = {
 const columns = {
   gameId: games.game_id,
   scenarioId: games.scenario_id,
+  scenario: games.scenario,
   phase: games.phase,
   state: snapshots.state,
   version: snapshots.version,
@@ -46,8 +51,8 @@ export class ActiveGames {
 
   // ARCH-053: loads every game whose phase is not `ended` from its latest
   // snapshot. Returns how many games it loaded.
-  // TODO(#21): games.phase stays `lobby` until the phase state machine copies
-  //   it from the snapshot (ARCH-055), so today every game is rehydrated.
+  // A game that cannot be read is skipped, so it does not keep the others
+  // from loading.
   async rehydrate(): Promise<number> {
     const db = await this.getDb();
     const rows = await db
@@ -55,8 +60,16 @@ export class ActiveGames {
       .from(games)
       .innerJoin(snapshots, eq(snapshots.game_id, games.game_id))
       .where(ne(games.phase, "ended"));
-    for (const row of rows) this.keepNewer(toLoaded(row));
-    return rows.length;
+    let loaded = 0;
+    for (const row of rows) {
+      try {
+        this.keepNewer(toLoaded(row));
+        loaded++;
+      } catch (error) {
+        console.error(`game ${row.gameId} not loaded:`, errorKind(error));
+      }
+    }
+    return loaded;
   }
 
   // The game's latest state, from memory or else from the database (a game
@@ -93,10 +106,7 @@ export class ActiveGames {
 
   // A SnapshotLoader for Realtime that answers from memory (ARCH-021).
   snapshotLoader(): SnapshotLoader {
-    return async (gameId) => {
-      const game = await this.get(gameId);
-      return game ? { state: game.state, version: game.version } : null;
-    };
+    return (gameId) => this.get(gameId);
   }
 
   private keepNewer(game: LoadedGame): LoadedGame {
@@ -110,9 +120,14 @@ export class ActiveGames {
 function toLoaded(row: {
   gameId: number;
   scenarioId: string;
+  scenario: unknown;
   phase: LoadedGame["phase"];
   state: unknown;
   version: number;
 }): LoadedGame {
-  return { ...row, state: row.state as GameState };
+  return {
+    ...row,
+    scenario: scenarioOf(row),
+    state: row.state as GameState,
+  };
 }

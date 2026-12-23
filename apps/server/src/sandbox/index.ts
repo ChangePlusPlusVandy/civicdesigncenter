@@ -304,6 +304,8 @@ export class Sandbox {
       cors: {
         origin: (origin, done) =>
           done(null, origin !== undefined && isAllowedOrigin(origin)),
+        // The main game's teacher sockets send a session cookie.
+        credentials: true,
       },
       // Projections repeat a lot between ticks, so they compress well.
       perMessageDeflate: { threshold: 1024 },

@@ -27,9 +27,11 @@ export type ProjectorSocketAuth = { roomCode: string; projectorKey: string };
 // handshake request, and names the game to open (ARCH-041).
 export type TeacherSocketAuth = { teacherGameId: number };
 
-// The ack of every `action` message (ARCH-016).
+// The ack of every `action` message (ARCH-016). `pin` answers only the
+// teacher's resetSeat, once: a retried action (ARCH-012) gets the ack
+// without it.
 export type ActionReply =
-  { ok: true; version: number } | { ok: false; code: string };
+  { ok: true; version: number; pin?: string } | { ok: false; code: string };
 
 export const GAME_SOCKET_EVENTS = {
   // server -> client: a full projection with its version (ARCH-021)

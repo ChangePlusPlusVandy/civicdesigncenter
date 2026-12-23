@@ -2,6 +2,7 @@
 // Nothing else is built in, so a preview host is trusted only when the
 // environment names it.
 
+import type { IncomingHttpHeaders } from "node:http";
 import type { RequestHandler } from "express";
 
 export type OriginCheck = (origin: string) => boolean;
@@ -44,6 +45,8 @@ export function cors(isAllowed: OriginCheck): RequestHandler {
       return;
     }
     res.setHeader("Access-Control-Allow-Origin", origin);
+    // The teacher's session cookie, for a web client on another origin.
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     if (req.method !== "OPTIONS") {
       next();
       return;
@@ -56,6 +59,26 @@ export function cors(isAllowed: OriginCheck): RequestHandler {
     res.setHeader("Access-Control-Max-Age", "86400");
     res.sendStatus(204);
   };
+}
+
+// Whether the page behind a request may act with the teacher's cookie. A
+// cookie sent across sites proves nothing about who sent it, so HTTP routes
+// and sockets that rely on one check this too. Browsers leave Origin out only
+// on same-origin reads and navigations.
+export function isTrustedRequest(
+  isAllowed: OriginCheck,
+  headers: IncomingHttpHeaders,
+): boolean {
+  const { origin } = headers;
+  return origin === undefined
+    ? headers["sec-fetch-site"] !== "cross-site"
+    : isAllowed(origin) || isOwn(origin, headers.host);
+}
+
+// Development only: Vite serves the client on another localhost port and
+// rewrites Host when it proxies /api, so the client looks like another origin.
+export function isLoopbackOrigin(origin: string): boolean {
+  return /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
 }
 
 function isOwn(origin: string, host: string | undefined): boolean {

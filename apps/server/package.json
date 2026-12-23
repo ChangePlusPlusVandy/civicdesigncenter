@@ -21,6 +21,7 @@
     "@cs/shared": "*",
     "@electric-sql/pglite": "^0.6.1",
     "async-mutex": "^0.5.0",
+    "better-auth": "^1.7.31",
     "dotenv": "^18.0.9",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",

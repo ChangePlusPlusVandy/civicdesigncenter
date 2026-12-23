@@ -17,14 +17,14 @@ import {
 // Server-only (node:util). Payload shapes live in catalog.ts.
 
 // Same change tags as catalog.ts (ADDED / DECISION / OPEN).
-// TODO: logEvent(db, ...) that builds the envelope from game state, assigns the next seq for the game and
-//   inserts the row in the same transaction as the snapshot update.
+// insertEvents (game/event-log.ts) builds the envelope, assigns seq and inserts the rows in the same transaction as
+//   the snapshot update.
 
 // ADDED: the envelope. The rules put these on every row (not in each payload), mapped to LC2's per-row metadata.
 // FIX: resolved the OPEN note. events now has team_id / actor_type / outcome / error_code / teacher_id columns and a
 //   nullable participant_id, so every envelope field has a column. The enums come from the catalog, like the
 //   database's (EVENTS.md section 4).
-// Not in the envelope: seq, version and schema_version are assigned by logEvent when the row is written.
+// Not in the envelope: seq, version and schema_version are assigned by insertEvents when the row is written.
 //
 // Mapping from an engine event (EVENTS.md section 3, EVT-011, ARCH-017):
 //   actor_type        the sender's actor.kind (`player` / `teacher`, same names) when eventActors[type] lists it,
