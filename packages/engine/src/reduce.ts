@@ -219,6 +219,10 @@ function advancePhase(
   state: GameState,
   action: Extract<Action, { type: "advancePhase" }>,
 ): Decision {
+  const { from } = action.payload;
+  if (from !== undefined && from !== state.phase) {
+    return fail("WRONG_PHASE", `the game has already left ${from}`);
+  }
   const next = NEXT_PHASE[state.phase];
   if (next !== undefined) {
     const results =

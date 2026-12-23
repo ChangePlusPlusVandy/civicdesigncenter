@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "lc2-default",
-  "name": "LC2 default",
-  "description": "The rules of the previous City Settlers (LC2) game, ported for engine work. See scenarios/README.md.",
+  "name": "Classic",
+  "description": "The first City Settlers game: five cities around a lake, two woods and two mines.",
   "resources": [
     {
       "id": "lumber",

@@ -150,7 +150,12 @@ export const StartGameIntent = z.strictObject({
 
 export const AdvancePhaseIntent = z.strictObject({
   type: z.literal("advancePhase"),
-  payload: NoPayload,
+  // The phase the teacher is looking at. When it no longer matches, a second
+  // tab or a double click has already advanced, and the engine refuses
+  // (RULE-013).
+  payload: z.strictObject({
+    from: z.enum(["auction", "build", "resolve"]).optional(),
+  }),
 });
 
 export const PauseGameIntent = z.strictObject({

@@ -113,6 +113,9 @@ The running phases are `auction`, `build` and `resolve`.
 
 - RULE-010: Only the teacher advances phases. No phase advances on a timer.
 - RULE-011: Resolution (§9) runs when the teacher advances out of `build`.
+- RULE-013: `advancePhase { from? }` may name the phase the teacher sees. When
+  the game is in another phase, the engine rejects it with `WRONG_PHASE`, so
+  two teacher devices cannot skip a phase.
 - RULE-012: The engine records when the current phase began
   (`phaseStartedAt`, from `at`).
 

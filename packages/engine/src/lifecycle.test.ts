@@ -76,6 +76,18 @@ describe("advancePhase", () => {
     ]);
   });
 
+  it("refuses to leave a phase the game has already left (RULE-013)", () => {
+    const leave: Parameters<typeof run>[1] = {
+      type: "advancePhase",
+      payload: { from: "auction" },
+      actor: teacher,
+      at: AT,
+    };
+    const { state } = run(playing(), leave);
+    expect(state.phase).toBe("build");
+    expect(errorCode(state, leave)).toBe("WRONG_PHASE");
+  });
+
   it("is not available in the lobby", () => {
     expect(errorCode(lobby(), lifecycle("advancePhase"))).toBe("WRONG_PHASE");
   });

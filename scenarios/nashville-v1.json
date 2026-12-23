@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "nashville-v1",
-  "name": "Nashville v1",
-  "description": "LC2 rules on a Nashville map: five neighborhoods along the Cumberland River. See scenarios/README.md.",
+  "name": "Nashville",
+  "description": "The same rules on a Nashville map: five neighborhoods along the Cumberland River.",
   "resources": [
     {
       "id": "lumber",

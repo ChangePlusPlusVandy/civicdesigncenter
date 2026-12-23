@@ -142,6 +142,9 @@ const ERRORS: Record<string, string> = {
   ALREADY_PLACED: "That building is already on the map.",
   UNKNOWN_LOT: "That building is no longer in the auction.",
   UNKNOWN_BUILDING: "That building is gone.",
+  NAME_TAKEN: "Someone in this game already has that name.",
+  INVALID_NAME: "That name can't be used. Pick another one.",
+  UNKNOWN_PLAYER: "That player is no longer in the game.",
 };
 
 export const errorText = (code: string): string =>
