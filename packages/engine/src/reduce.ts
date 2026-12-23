@@ -1,7 +1,24 @@
 import type { Scenario } from "@cs/shared";
 import { applyEvent } from "./apply.ts";
+import {
+  addLot,
+  clearBid,
+  openAuction,
+  placeBid,
+  removeLot,
+  resolveBids,
+} from "./auction.ts";
+import {
+  grantBuilding,
+  placeBuilding,
+  removeBuilding,
+  toggleBuilding,
+} from "./build.ts";
 import { resourcesExhausted } from "./end.ts";
 import { authorize } from "./permissions.ts";
+import { overstaffed, resolveRound } from "./resolve.ts";
+import { fail, ok, own } from "./result.ts";
+import { adjustCity, adjustFeature, reset } from "./teacher.ts";
 import type {
   Action,
   Decision,
@@ -9,7 +26,6 @@ import type {
   GameState,
   Phase,
   ReduceResult,
-  RuleErrorCode,
 } from "./types.ts";
 
 // Applies one action. Returns the next state and the events it produced, or a
@@ -48,25 +64,124 @@ function decide(
 ): Decision {
   switch (action.type) {
     case "startGame":
-      return startGame(state, action);
+      return startGame(scenario, state, action);
     case "advancePhase":
       return advancePhase(scenario, state, action);
     case "pauseGame":
-      return ok([{ type: "game.paused", payload: { at: action.at } }]);
+      return ok({ type: "game.paused", payload: { at: action.at } });
     case "resumeGame":
-      return ok([{ type: "game.resumed", payload: { at: action.at } }]);
+      return ok({ type: "game.resumed", payload: { at: action.at } });
     case "endGame":
-      return ok([
-        {
-          type: "game.ended",
-          payload: { reason: "teacher", at: action.at },
-        },
-      ]);
+      return ok({
+        type: "game.ended",
+        payload: { reason: "teacher", at: action.at },
+      });
     case "giftResource":
       return giftResource(scenario, state, action);
+    case "addLot":
+      return addLot(scenario, state, action.payload);
+    case "removeLot":
+      return removeLot(state, action.payload.lot);
+    case "grantBuilding": {
+      const { city, buildingType, cell } = action.payload;
+      return grantBuilding(scenario, state, city, buildingType, cell);
+    }
+    case "adjustCity": {
+      const { city, key, value } = action.payload;
+      return withStops(
+        scenario,
+        state,
+        city,
+        adjustCity(state, city, key, value),
+      );
+    }
+    case "adjustFeature": {
+      const { feature, stock, value } = action.payload;
+      return adjustFeature(state, feature, stock, value);
+    }
+    case "reset":
+      return reset(scenario, state, action.payload.what);
+    case "removeBuilding":
+      return removeBuilding(state, action.actor, action.payload.building);
+    case "toggleBuilding":
+      return toggleBuilding(
+        scenario,
+        state,
+        action.actor,
+        action.payload.building,
+      );
+    case "placeBid":
+    case "clearBid":
+    case "setReady":
+    case "placeBuilding":
+      return cityAction(scenario, state, action);
     default:
       return unknownAction(action);
   }
+}
+
+// Actions a player takes for their own city.
+function cityAction(
+  scenario: Scenario,
+  state: GameState,
+  action: Extract<
+    Action,
+    { type: "placeBid" | "clearBid" | "setReady" | "placeBuilding" }
+  >,
+): Decision {
+  if (action.actor.kind !== "player") {
+    return fail("FORBIDDEN", `${action.type} is for players`);
+  }
+  const { cityId } = action.actor;
+  const city = own(state.cities, cityId);
+  if (!city) return fail("UNKNOWN_CITY", `unknown city "${cityId}"`);
+  switch (action.type) {
+    case "placeBid": {
+      const { lot, amount } = action.payload;
+      return placeBid(scenario, state, cityId, lot, amount);
+    }
+    case "clearBid":
+      return clearBid(state, cityId, action.payload.lot);
+    case "setReady":
+      return ok({
+        type: "auction.ready_set",
+        payload: {
+          team: cityId,
+          ready: action.payload.ready,
+          before: city.ready,
+        },
+      });
+    case "placeBuilding": {
+      const { building, cell } = action.payload;
+      return placeBuilding(scenario, state, cityId, building, cell);
+    }
+  }
+}
+
+// RULE-063 also holds after the teacher lowers a population: the newest
+// running buildings stop.
+function withStops(
+  scenario: Scenario,
+  state: GameState,
+  city: string,
+  decision: Decision,
+): Decision {
+  if (!decision.ok) return decision;
+  const next = decision.events.reduce(applyEvent, state);
+  const { population } = next.cities[city]!.stats;
+  return ok(
+    ...decision.events,
+    ...overstaffed(scenario, next, city, population).map((building) => ({
+      type: "building.toggled" as const,
+      payload: {
+        team: city,
+        building,
+        before: true,
+        after: false,
+        applied: true,
+      },
+    })),
+  );
 }
 
 // Reached only when an action type has no case above, and it stops compiling if
@@ -77,21 +192,23 @@ function unknownAction(action: never): Decision {
 }
 
 function startGame(
+  scenario: Scenario,
   state: GameState,
   action: Extract<Action, { type: "startGame" }>,
 ): Decision {
-  return ok([
+  return ok(
     {
       type: "game.started",
       payload: { scenario: state.scenarioId, seed: state.seed, at: action.at },
     },
     advanced(state, "auction", state.round, action.at),
-  ]);
+    ...openAuction(scenario, state),
+  );
 }
 
-// The round runs auction, build, resolve, then the next round's auction. The
-// auction (#22) and production (#23) rules run on the first two steps and add
-// their events here; leaving resolve ends the round.
+// The round runs auction, build, resolve, then the next round's auction.
+// Leaving the auction resolves the bids (RULE-054), leaving build resolves the
+// round (RULE-011), and leaving resolve ends it.
 const NEXT_PHASE: Partial<Record<Phase, Phase>> = {
   auction: "build",
   build: "resolve",
@@ -104,7 +221,11 @@ function advancePhase(
 ): Decision {
   const next = NEXT_PHASE[state.phase];
   if (next !== undefined) {
-    return ok([advanced(state, next, state.round, action.at)]);
+    const results =
+      state.phase === "auction"
+        ? resolveBids(scenario, state)
+        : resolveRound(scenario, state);
+    return ok(...results, advanced(state, next, state.round, action.at));
   }
 
   // Leaving resolve: the round is over.
@@ -113,18 +234,16 @@ function advancePhase(
     payload: { round: state.round },
   };
   if (resourcesExhausted(scenario, state)) {
-    return ok([
-      roundEnded,
-      {
-        type: "game.ended",
-        payload: { reason: "resources_exhausted", at: action.at },
-      },
-    ]);
+    return ok(roundEnded, {
+      type: "game.ended",
+      payload: { reason: "resources_exhausted", at: action.at },
+    });
   }
-  return ok([
+  return ok(
     roundEnded,
     advanced(state, "auction", state.round + 1, action.at),
-  ]);
+    ...openAuction(scenario, state),
+  );
 }
 
 function advanced(
@@ -180,28 +299,15 @@ function giftResource(
     );
   }
 
-  return ok([
-    {
-      type: "trade.gift_sent",
-      payload: {
-        fromTeam: from,
-        toTeam: to,
-        resource,
-        amount,
-        fromBefore: held,
-        toBefore: receiver.resources[resource] ?? 0,
-      },
+  return ok({
+    type: "trade.gift_sent",
+    payload: {
+      fromTeam: from,
+      toTeam: to,
+      resource,
+      amount,
+      fromBefore: held,
+      toBefore: receiver.resources[resource] ?? 0,
     },
-  ]);
-}
-
-function ok(events: GameEvent[]): Decision {
-  return { ok: true, events };
-}
-
-function fail(
-  code: RuleErrorCode,
-  message: string,
-): { ok: false; error: { code: RuleErrorCode; message: string } } {
-  return { ok: false, error: { code, message } };
+  });
 }

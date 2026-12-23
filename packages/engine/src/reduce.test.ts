@@ -25,6 +25,7 @@ describe("createInitialState", () => {
     expect(state.cities.red).toEqual({
       resources: { lumber: 4, clay: 4, copper: 4, food: 4 },
       stats: { population: 3, happiness: 5, pollution: 0 },
+      ready: false,
     });
     expect(state.features.lake).toEqual({ stocks: { fish: 50, pollution: 0 } });
     expect(state.round).toBe(1);

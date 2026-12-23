@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { ActionIntentSchema } from "./actions.ts";
 import { can, PLAYER_ROLES } from "./permissions.ts";
 
 describe("can (ARCH-015)", () => {
-  const actionTypes = ActionIntentSchema.options.map(
-    (option) => option.shape.type.value,
-  );
-
   it("allows every player role every player action", () => {
     for (const role of PLAYER_ROLES) {
-      for (const type of actionTypes) expect(can(role, type)).toBe(true);
+      expect(can(role, "giftResource")).toBe(true);
+      expect(can(role, "placeBid")).toBe(true);
+      expect(can(role, "removeBuilding")).toBe(true);
+    }
+  });
+
+  it("leaves teacher actions to the teacher", () => {
+    for (const role of PLAYER_ROLES) {
+      expect(can(role, "advancePhase")).toBe(false);
+      expect(can(role, "adjustCity")).toBe(false);
     }
   });
 

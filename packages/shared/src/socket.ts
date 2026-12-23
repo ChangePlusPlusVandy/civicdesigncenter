@@ -1,6 +1,8 @@
 // The main game's Socket.IO contract (docs/ARCHITECTURE.md §5). The idle
 // sandbox has its own contract in @cs/idle on the /sandbox namespace.
 
+import type { RoomInfo } from "./api.ts";
+
 // Who a projection is for (ARCH-023). `cityId` is the scenario city the
 // team plays, or null for a seat not yet assigned to a team (RULE-021).
 // `player` is reserved for the later per-student trade-only view; today it
@@ -16,10 +18,14 @@ export type AudienceKind = Audience["kind"];
 // What the client puts in the Socket.IO `auth` payload (ARCH-032).
 export type GameSocketAuth = { token: string };
 
-// TEMPORARY until projector sign-in exists (#24): a projector authenticates
-// with the room code and the game's projector key (ARCH-036). It receives
-// only the `projector` audience and cannot act.
+// A projector authenticates with the room code and the game's projector key,
+// which only the teacher can read (ARCH-036). It receives only the
+// `projector` audience and cannot act.
 export type ProjectorSocketAuth = { roomCode: string; projectorKey: string };
+
+// A teacher authenticates with the Better Auth session cookie of the
+// handshake request, and names the game to open (ARCH-041).
+export type TeacherSocketAuth = { teacherGameId: number };
 
 // The ack of every `action` message (ARCH-016).
 export type ActionReply =
@@ -27,6 +33,9 @@ export type ActionReply =
 
 export const GAME_SOCKET_EVENTS = {
   // server -> client: a full projection with its version (ARCH-021)
+  // The game's scenario, sent once per connection before the first state. It
+  // never changes while a game exists.
+  scenario: "scenario",
   state: "state",
   // client -> server: an action intent, answered by an ack (ARCH-016)
   action: "action",
@@ -38,4 +47,4 @@ export type SocketConnectError = (typeof SOCKET_CONNECT_ERRORS)[number];
 
 // Body of every `state` message. Clients discard any message whose version
 // is lower than the one they hold (ARCH-022).
-export type StateMessage<P> = { version: number; state: P };
+export type StateMessage<P> = { version: number; state: P; room: RoomInfo };

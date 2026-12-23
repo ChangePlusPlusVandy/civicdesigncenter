@@ -4,73 +4,137 @@
   "name": "Nashville v1",
   "description": "LC2 rules on a Nashville map: five neighborhoods along the Cumberland River. See scenarios/README.md.",
   "resources": [
-    { "id": "lumber", "name": "Lumber" },
-    { "id": "clay", "name": "Clay" },
-    { "id": "copper", "name": "Copper" },
-    { "id": "food", "name": "Food" }
+    {
+      "id": "lumber",
+      "name": "Lumber"
+    },
+    {
+      "id": "clay",
+      "name": "Clay"
+    },
+    {
+      "id": "copper",
+      "name": "Copper"
+    },
+    {
+      "id": "food",
+      "name": "Food"
+    }
   ],
   "natureResources": [
-    { "id": "fish", "name": "Fish" },
-    { "id": "animals", "name": "Animals" }
+    {
+      "id": "fish",
+      "name": "Fish"
+    },
+    {
+      "id": "animals",
+      "name": "Animals"
+    }
   ],
   "start": {
     "round": 1,
-    "resources": { "lumber": 4, "clay": 4, "copper": 4, "food": 4 },
-    "stats": { "population": 3, "happiness": 5, "pollution": 0 }
+    "resources": {
+      "lumber": 4,
+      "clay": 4,
+      "copper": 4,
+      "food": 4
+    },
+    "stats": {
+      "population": 3,
+      "happiness": 5,
+      "pollution": 0
+    }
   },
   "buildings": [
     {
       "id": "clay-mine",
       "name": "Clay Mine",
       "workers": 1,
-      "upkeep": { "lumber": 2, "food": 2 },
-      "output": { "clay": 5, "pollution": 2 },
+      "upkeep": {
+        "lumber": 2,
+        "food": 2
+      },
+      "output": {
+        "clay": 5,
+        "pollution": 2
+      },
       "adjacency": {
         "featureKind": "clay-deposit",
         "required": false,
-        "draws": { "clay": 2 },
+        "draws": {
+          "clay": 2
+        },
         "affects": {},
-        "bonusOutput": { "clay": 2, "pollution": -1 }
+        "bonusOutput": {
+          "clay": 2,
+          "pollution": -1
+        }
       }
     },
     {
       "id": "copper-mine",
       "name": "Copper Mine",
       "workers": 1,
-      "upkeep": { "lumber": 2, "food": 2 },
-      "output": { "copper": 5, "pollution": 2 },
+      "upkeep": {
+        "lumber": 2,
+        "food": 2
+      },
+      "output": {
+        "copper": 5,
+        "pollution": 2
+      },
       "adjacency": {
         "featureKind": "copper-deposit",
         "required": false,
-        "draws": { "copper": 2 },
+        "draws": {
+          "copper": 2
+        },
         "affects": {},
-        "bonusOutput": { "copper": 2, "pollution": -1 }
+        "bonusOutput": {
+          "copper": 2,
+          "pollution": -1
+        }
       }
     },
     {
       "id": "farm",
       "name": "Farm",
       "workers": 1,
-      "upkeep": { "lumber": 2, "clay": 1 },
-      "output": { "food": 4 },
+      "upkeep": {
+        "lumber": 2,
+        "clay": 1
+      },
+      "output": {
+        "food": 4
+      },
       "adjacency": {
         "featureKind": "water",
         "required": false,
         "draws": {},
-        "affects": { "pollution": 2 },
-        "bonusOutput": { "food": 2 }
+        "affects": {
+          "pollution": 2
+        },
+        "bonusOutput": {
+          "food": 2
+        }
       }
     },
     {
       "id": "fishing-camp",
       "name": "Fishing Camp",
       "workers": 1,
-      "upkeep": { "copper": 1 },
-      "output": { "food": 5 },
+      "upkeep": {
+        "copper": 1
+      },
+      "output": {
+        "food": 5
+      },
       "adjacency": {
         "featureKind": "water",
         "required": true,
-        "draws": { "fish": 2 },
+        "draws": {
+          "fish": 2
+        },
         "affects": {},
         "bonusOutput": {}
       }
@@ -80,11 +144,15 @@
       "name": "Hunting Camp",
       "workers": 1,
       "upkeep": {},
-      "output": { "food": 3 },
+      "output": {
+        "food": 3
+      },
       "adjacency": {
         "featureKind": "woods",
         "required": true,
-        "draws": { "animals": 2 },
+        "draws": {
+          "animals": 2
+        },
         "affects": {},
         "bonusOutput": {}
       }
@@ -93,17 +161,53 @@
       "id": "lumber-camp",
       "name": "Lumber Camp",
       "workers": 1,
-      "upkeep": { "clay": 1 },
-      "output": { "lumber": 5 },
+      "upkeep": {
+        "clay": 1
+      },
+      "output": {
+        "lumber": 5
+      },
       "adjacency": {
         "featureKind": "woods",
         "required": true,
-        "draws": { "lumber": 3 },
+        "draws": {
+          "lumber": 3
+        },
         "affects": {},
         "bonusOutput": {}
       }
     }
   ],
+  "auction": {
+    "lots": {
+      "min": 3,
+      "max": 6
+    },
+    "minBid": 1,
+    "tieCost": 1
+  },
+  "stats": {
+    "peoplePerFood": 2,
+    "happiness": {
+      "riseAbove": 1,
+      "fallBelow": 0.5
+    },
+    "population": {
+      "riseAbove": 1.5,
+      "fallBelow": 1
+    },
+    "pollutionDecay": 1,
+    "crowding": {
+      "above": 7,
+      "from": 6,
+      "divisor": 2
+    },
+    "spread": {
+      "toFeatureDivisor": 6,
+      "toCityAbove": 6,
+      "toCityDivisor": 6
+    }
+  },
   "map": {
     "width": 16,
     "height": 16,
@@ -139,35 +243,125 @@
       "id": "percy-warner-woods",
       "name": "Percy Warner Woods",
       "kind": "woods",
-      "stocks": { "lumber": 100, "animals": 30 },
-      "regrowth": { "lumber": 1.1, "animals": 1.1 }
+      "stocks": {
+        "lumber": 100,
+        "animals": 30
+      },
+      "regrowth": {
+        "lumber": {
+          "base": 1.1,
+          "min": 0.6,
+          "penalties": [
+            {
+              "kind": "city-pollution",
+              "above": 4,
+              "divisor": 4,
+              "step": 0.1
+            }
+          ]
+        },
+        "animals": {
+          "base": 1.2,
+          "min": 0.5,
+          "penalties": [
+            {
+              "kind": "city-pollution",
+              "above": 4,
+              "divisor": 3,
+              "step": 0.1
+            },
+            {
+              "kind": "low-stock",
+              "stock": "lumber",
+              "below": 30
+            }
+          ]
+        }
+      }
     },
     {
       "id": "shelby-bottoms",
       "name": "Shelby Bottoms",
       "kind": "woods",
-      "stocks": { "lumber": 100, "animals": 30 },
-      "regrowth": { "lumber": 1.1, "animals": 1.1 }
+      "stocks": {
+        "lumber": 100,
+        "animals": 30
+      },
+      "regrowth": {
+        "lumber": {
+          "base": 1.1,
+          "min": 0.6,
+          "penalties": [
+            {
+              "kind": "city-pollution",
+              "above": 4,
+              "divisor": 4,
+              "step": 0.1
+            }
+          ]
+        },
+        "animals": {
+          "base": 1.2,
+          "min": 0.5,
+          "penalties": [
+            {
+              "kind": "city-pollution",
+              "above": 4,
+              "divisor": 3,
+              "step": 0.1
+            },
+            {
+              "kind": "low-stock",
+              "stock": "lumber",
+              "below": 30
+            }
+          ]
+        }
+      }
     },
     {
       "id": "cumberland-river",
       "name": "Cumberland River",
       "kind": "water",
-      "stocks": { "fish": 50, "pollution": 0 },
-      "regrowth": { "fish": 1.2, "pollution": 0.8 }
+      "stocks": {
+        "fish": 50,
+        "pollution": 0
+      },
+      "regrowth": {
+        "fish": {
+          "base": 1.2,
+          "min": 0,
+          "penalties": [
+            {
+              "kind": "stock",
+              "stock": "pollution",
+              "perUnit": 0.03
+            }
+          ]
+        },
+        "pollution": {
+          "base": 0.7,
+          "min": 0,
+          "penalties": []
+        }
+      }
     },
     {
       "id": "clay-deposit",
       "name": "Clay Deposit",
       "kind": "clay-deposit",
-      "stocks": { "clay": 30 },
+      "stocks": {
+        "clay": 30
+      },
       "regrowth": {}
     },
     {
       "id": "copper-deposit",
       "name": "Copper Deposit",
       "kind": "copper-deposit",
-      "stocks": { "copper": 30 },
+      "stocks": {
+        "copper": 30
+      },
       "regrowth": {}
     },
     {
@@ -183,36 +377,86 @@
       "id": "red",
       "name": "Germantown",
       "color": "#d9574a",
-      "plot": { "x": 5, "y": 2, "width": 4, "height": 4 },
-      "view": { "x": 4, "y": 1, "width": 6, "height": 6 }
+      "plot": {
+        "x": 5,
+        "y": 2,
+        "width": 4,
+        "height": 4
+      },
+      "view": {
+        "x": 4,
+        "y": 1,
+        "width": 6,
+        "height": 6
+      }
     },
     {
       "id": "green",
       "name": "East Nashville",
       "color": "#3f9a5a",
-      "plot": { "x": 11, "y": 5, "width": 4, "height": 4 },
-      "view": { "x": 10, "y": 4, "width": 6, "height": 6 }
+      "plot": {
+        "x": 11,
+        "y": 5,
+        "width": 4,
+        "height": 4
+      },
+      "view": {
+        "x": 10,
+        "y": 4,
+        "width": 6,
+        "height": 6
+      }
     },
     {
       "id": "pink",
       "name": "The Gulch",
       "color": "#dc6aa9",
-      "plot": { "x": 4, "y": 11, "width": 4, "height": 4 },
-      "view": { "x": 3, "y": 10, "width": 6, "height": 6 }
+      "plot": {
+        "x": 4,
+        "y": 11,
+        "width": 4,
+        "height": 4
+      },
+      "view": {
+        "x": 3,
+        "y": 10,
+        "width": 6,
+        "height": 6
+      }
     },
     {
       "id": "blue",
       "name": "Sylvan Park",
       "color": "#4b76d1",
-      "plot": { "x": 1, "y": 5, "width": 4, "height": 4 },
-      "view": { "x": 0, "y": 4, "width": 6, "height": 6 }
+      "plot": {
+        "x": 1,
+        "y": 5,
+        "width": 4,
+        "height": 4
+      },
+      "view": {
+        "x": 0,
+        "y": 4,
+        "width": 6,
+        "height": 6
+      }
     },
     {
       "id": "yellow",
       "name": "12 South",
       "color": "#e2ad2c",
-      "plot": { "x": 0, "y": 12, "width": 4, "height": 4 },
-      "view": { "x": 0, "y": 11, "width": 5, "height": 5 }
+      "plot": {
+        "x": 0,
+        "y": 12,
+        "width": 4,
+        "height": 4
+      },
+      "view": {
+        "x": 0,
+        "y": 11,
+        "width": 5,
+        "height": 5
+      }
     }
   ]
 }

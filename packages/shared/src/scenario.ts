@@ -62,13 +62,45 @@ const Building = z.strictObject({
   adjacency: Adjacency.optional(),
 });
 
+// What lowers a stock's regrowth factor (RULE-089).
+const Penalty = z.discriminatedUnion("kind", [
+  // `perUnit` × another stock of the same feature.
+  z.strictObject({
+    kind: z.literal("stock"),
+    stock: Id,
+    perUnit: z.number().min(0),
+  }),
+  // `floor(P / divisor) × step` once the adjacent cities' total pollution P
+  // is more than `above`.
+  z.strictObject({
+    kind: z.literal("city-pollution"),
+    above: z.number().min(0),
+    divisor: z.number().positive(),
+    step: z.number().min(0),
+  }),
+  // Drops the factor to its minimum while another stock is below `below`.
+  z.strictObject({
+    kind: z.literal("low-stock"),
+    stock: Id,
+    below: z.number().min(0),
+  }),
+]);
+export type RegrowthPenalty = z.infer<typeof Penalty>;
+
+// RULE-087: factor = max(min, base − penalties), worked out every round.
+const Regrowth = z.strictObject({
+  base: z.number().min(0).max(10),
+  min: z.number().min(0).max(10),
+  penalties: z.array(Penalty),
+});
+
 const Feature = z.strictObject({
   id: Id,
   name: z.string().min(1),
   kind: Id,
   stocks: z.record(Id, z.int().min(0)),
-  // Starting multiplier applied to each stock between rounds.
-  regrowth: z.record(Id, z.number().min(0)),
+  // How each stock changes between rounds. A stock left out never regrows.
+  regrowth: z.record(Id, Regrowth),
 });
 
 const City = z.strictObject({
@@ -79,6 +111,52 @@ const City = z.strictObject({
   plot: Rect,
   // The part of the map the city can see. Must contain the plot.
   view: Rect,
+});
+
+// RULE-050 – RULE-055.
+const Auction = z
+  .strictObject({
+    // How many lots are open when an auction starts, carried-over lots
+    // included.
+    lots: z.strictObject({
+      min: z.int().min(1).max(50),
+      max: z.int().min(1).max(50),
+    }),
+    minBid: z.int().min(1),
+    // What each tied city pays, in the lot's resource.
+    tieCost: z.int().min(0),
+  })
+  .refine((a) => a.lots.min <= a.lots.max, {
+    message: "min must not be more than max",
+    path: ["lots", "min"],
+  });
+
+// RULE-080 – RULE-085: the numbers in the city stats formulas.
+const Stats = z.strictObject({
+  // One food feeds this many people each round.
+  peoplePerFood: z.int().min(1),
+  happiness: z.strictObject({
+    riseAbove: z.number().min(0),
+    fallBelow: z.number().min(0),
+  }),
+  population: z.strictObject({
+    riseAbove: z.number().min(0),
+    fallBelow: z.number().min(0),
+  }),
+  // Pollution a city loses in a round that did not change it.
+  pollutionDecay: z.int().min(0),
+  // Above `above` people, pollution grows by floor((population − from) / divisor).
+  crowding: z.strictObject({
+    above: z.int().min(0),
+    from: z.int().min(0),
+    divisor: z.int().min(1),
+  }),
+  // Pollution moving between cities and the features that hold it.
+  spread: z.strictObject({
+    toFeatureDivisor: z.int().min(1),
+    toCityAbove: z.int().min(0),
+    toCityDivisor: z.int().min(1),
+  }),
 });
 
 const GameMap = z.strictObject({
@@ -111,6 +189,8 @@ const ScenarioObject = z.strictObject({
     }),
   }),
   buildings: z.array(Building).min(1),
+  auction: Auction,
+  stats: Stats,
   map: GameMap,
   features: z.array(Feature),
   cities: z.array(City).min(1),
@@ -216,6 +296,16 @@ function checkReferences(s: ScenarioShape, ctx: Ctx): void {
       ["features", i, "regrowth"],
       issue,
     );
+    for (const [stock, rule] of Object.entries(f.regrowth)) {
+      rule.penalties.forEach((p, j) => {
+        if ("stock" in p && !Object.hasOwn(f.stocks, p.stock)) {
+          issue(
+            ["features", i, "regrowth", stock, "penalties", j, "stock"],
+            `"${f.id}" has no stock "${p.stock}"`,
+          );
+        }
+      });
+    }
   });
 
   checkMap(s, issue);

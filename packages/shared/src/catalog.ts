@@ -42,9 +42,19 @@ const CityStats = z.object({
   pollution: z.number(),
 });
 
+// Stocks of a map feature, and the factors applied to them
+const Stocks = z.record(z.string(), z.number());
+const Factors = z.record(z.string(), z.number());
+
+export const skipReasons = [
+  "no_workers",
+  "upkeep",
+  "feature_depleted",
+] as const;
+
 // EVT-010: version of the payload schemas below. Written to events.schema_version; bump it when a payload
 //   shape changes.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 // Enumerations (docs/EVENTS.md §4). drizzle-schema.ts builds its pgEnums from these lists, so the catalog and the
 //   database cannot drift apart (SPEC-GUIDELINES §9 step 2).
@@ -78,6 +88,7 @@ export const eventPayloads = {
   //LC2: BidAct
   "auction.bid_changed": z
     .object({
+      team: CityId, // EVT-011: so the log replays without the teams table
       lot: BuildingId, // related field: buildingId
       resource: z.string(), // related field: bidKind
       before: z.number().int(), // related field: oldVal
@@ -99,6 +110,7 @@ export const eventPayloads = {
 
   //LC2: bidCommit
   "auction.ready_set": z.object({
+    team: CityId,
     ready: z.boolean(), // related field: commitState (the value after the action)
     // STRAYS FROM LC2 KEY (type only): changed from z.string() to z.boolean(), because "ready" is a yes/no flag.
     //   If commitState is actually a string enum, map it to a boolean when building the event.
@@ -128,6 +140,7 @@ export const eventPayloads = {
   "auction.lot_won": z.object({
     lot: BuildingId, // related field: buildingId
     team: CityId, // related field: baseId
+    buildingType: z.string(),
     amount: z.number().int(), // related field: bidVal
     resourcesBefore: Resources, // related field: oldRes.*  (was misspelled "resourceBefore" and typed as a single int)
     resourcesAfter: Resources, // related field: newRes.*   (was typed as a single int)
@@ -140,6 +153,9 @@ export const eventPayloads = {
   //LC2: (NEW) -> auction.lot_unsold
   "auction.lot_unsold": z.object({
     lot: BuildingId, // related field: buildingId
+    buildingType: z.string(),
+    resource: z.string(),
+    cost: z.number().int(), // what each tied team paid (RULE-055)
     tiedTeams: z.array(CityId), // related field: (NEW) - city ids of the tied teams, same type as lot_won.team
     reason: z.enum(lotUnsoldReasons), // related field: (NEW)
     // ADDED / DECISION: "system events with reasons". A lot can also go unsold because nobody bid;
@@ -148,11 +164,13 @@ export const eventPayloads = {
 
   //LC2: buildingPlace
   "building.placed": z.object({
+    team: CityId,
     building: BuildingId, // related field: building._id
     // FIX: was BuildingDoc (the full doc). The spec says to log changed fields only (see note at the top),
     //   and building.removed / toggled / ran all use the id, so "building" now means the same thing everywhere.
     cell: Cell, // related field: newMap tile x/y, was a single int
     adjacency: z.array(z.object({ building: BuildingId, cell: Cell })), // related field: (NEW) - derived server-side
+    features: z.array(z.string()), // map features next to the cell
     // FIX / DECISION: was z.string(). Adjacency is a set of neighbours, so it is now the list of buildings on the
     //   cells next to "cell" ([] when there are none). Analysts can compute bonuses from this without parsing a string.
     // OPEN: if the game defines adjacency as a bonus number instead, swap this for that.
@@ -161,9 +179,10 @@ export const eventPayloads = {
 
   //LC2: removeBuilding
   "building.removed": z.object({
+    team: CityId,
     building: BuildingId, // related field: buildingId (removeBuilding sends only the id, not a full doc)
     // FIX: removed the "same key name, different shapes" note. building.placed now uses the id too.
-    cell: Cell, // related field: (none live) - removeBuilding has no newMap, so look up the cell from map state
+    cell: Cell.nullable(), // null when it was in storage. related field: (none live) - removeBuilding has no newMap, so look up the cell from map state
     //   (was z.number() and mapped to newMap, which this act does not send)
     // FIX: removed "lot". It held the same value as "building" (both are buildingId) and is not in the required payload.
     // LC2 localName -> dropped (no personal information)
@@ -172,6 +191,7 @@ export const eventPayloads = {
   //LC2: buildingToggle
   // ADDED: whole event
   "building.toggled": z.object({
+    team: CityId,
     building: BuildingId, // related field: buildingId
     before: z.boolean(), // related field: pastStatus (true = on)
     after: z.boolean(), // related field: newStatus
@@ -208,12 +228,14 @@ export const eventPayloads = {
     .object({
       team: CityId, // the city this building belongs to
       building: BuildingId, // related field: building._id (full doc -> id, see note at the top)
+      buildingType: z.string(),
       inputs: Resources, // related field: (NEW) - resources the building consumed
       outputs: Resources, // related field: (NEW) - resources the building produced
-      natureBefore: z.number(), // related field: game.pollution before the run
-      natureAfter: z.number(), // related field: game.pollution after the run
-      notes: z.array(z.string()), // related field: game.notes
-      skipReason: z.string().optional(), // related field: (NEW)
+      feature: z.string().nullable(), // the map feature it drew from or changed
+      natureBefore: Stocks, // that feature's stocks before the run ({} without a feature)
+      natureAfter: Stocks, // and after it
+      skipReason: z.enum(skipReasons).optional(), // related field: (NEW)
+      // LC2 game.notes -> skipReason; LC2 game.pollution -> inputs / outputs and round.city_stats
       // DECISION: "production logs inputs and outputs, or why it was skipped". When skipReason is set the building
       //   did not run: inputs / outputs are {} and natureAfter === natureBefore (the refine below checks this).
       // LC2 game.res.* -> covered by inputs / outputs (the delta) + round.snapshot (full state)
@@ -223,7 +245,7 @@ export const eventPayloads = {
         p.skipReason === undefined ||
         (Object.keys(p.inputs).length === 0 &&
           Object.keys(p.outputs).length === 0 &&
-          p.natureAfter === p.natureBefore),
+          JSON.stringify(p.natureAfter) === JSON.stringify(p.natureBefore)),
       {
         message:
           "a skipped building cannot have inputs, outputs or a nature change",
@@ -237,10 +259,20 @@ export const eventPayloads = {
     team: CityId,
     before: CityStats, // related field: (NEW) - LC2 only sends the new values
     after: CityStats, // related field: newRes.*, newPop, happiness
-    happinessFactor: z.number(), // related field: (NEW) - "factors behind the change"
-    populationFactor: z.number(), // related field: (NEW)
-    // OPEN: if a factor is a breakdown (several causes) rather than one multiplier, change these to
-    //   z.record(z.string(), z.number()).
+    // The h and p of RULE-081 and RULE-082; null when the denominator is 0
+    happinessFactor: z.number().nullable(), // related field: (NEW) - "factors behind the change"
+    populationFactor: z.number().nullable(), // related field: (NEW)
+    stopped: z.array(BuildingId), // buildings stopped because the population fell (RULE-063)
+  }),
+
+  //LC2: (NEW) -> replenish.resources logs nothing
+  // One per map feature that holds stocks, per round (RULE-087 – RULE-089)
+  "round.feature_regrown": z.object({
+    feature: z.string(),
+    before: Stocks,
+    after: Stocks,
+    factors: Factors,
+    spill: z.record(CityId, z.number()), // pollution passed on to each adjacent city (RULE-085)
   }),
 
   //LC2: snapshots (checkout)
@@ -248,6 +280,7 @@ export const eventPayloads = {
   //   per-round copy is a row in events with this type. The round number is the envelope's round.
   "round.snapshot": z.object({
     teams: z.array(z.record(z.string(), z.unknown())), // end-of-round team state
+    features: z.array(z.record(z.string(), z.unknown())), // stocks of every map feature
     ownedFactories: z.array(z.record(z.string(), z.unknown())), // buildings owned by teams
     publicFactories: z.array(z.record(z.string(), z.unknown())), // buildings nobody owns
     // DECISION: loose records on purpose. This is the "full state" row, so it should not drop fields the
@@ -324,6 +357,35 @@ export const eventPayloads = {
     before: z.boolean(), // games.locked
     after: z.boolean(),
   }),
+
+  //LC2: admin panel (changeStat, changeMapRes, addBuilding, removeBuilding, reset*)
+  // Live adjustments (RULE-130 – RULE-136)
+  "teacher.lot_removed": z.object({ lot: BuildingId }),
+  "teacher.building_granted": z.object({
+    team: CityId,
+    building: BuildingId,
+    buildingType: z.string(),
+    cell: Cell.nullable(), // null = to storage
+  }),
+  "teacher.city_adjusted": z.object({
+    team: CityId,
+    key: z.string(), // a city resource or a stat
+    before: z.number(),
+    after: z.number(),
+  }),
+  "teacher.feature_adjusted": z.object({
+    feature: z.string(),
+    stock: z.string(),
+    before: z.number(),
+    after: z.number(),
+  }),
+  "teacher.cities_reset": z.object({
+    start: z.object({ resources: Resources, stats: Stocks }),
+  }),
+  "teacher.features_reset": z.object({
+    features: z.record(z.string(), Stocks),
+  }),
+  "teacher.buildings_cleared": z.object({ count: z.number().int() }),
 };
 // ADDED: every type in the spec's table now has a schema above (the empty placeholders are filled in).
 
@@ -351,15 +413,16 @@ export const eventActors: Record<EventType, readonly ActorType[]> = {
   "round.ended": ["system"],
   "round.snapshot": ["system"],
   "round.city_stats": ["system"],
+  "round.feature_regrown": ["system"],
   "production.building_ran": ["system"],
-  "auction.lot_added": ["system"],
+  "auction.lot_added": ["system", "teacher"],
   "auction.bid_changed": ["player"],
   "auction.ready_set": ["player"],
   "auction.lot_won": ["system"],
   "auction.lot_unsold": ["system"],
   "building.placed": ["player"],
-  "building.removed": ["player"],
-  "building.toggled": ["player"],
+  "building.removed": ["player", "teacher"],
+  "building.toggled": ["player", "teacher"],
   "trade.gift_sent": ["player"],
   "teacher.team_assigned": ["teacher"],
   "teacher.player_kicked": ["teacher"],
@@ -367,4 +430,11 @@ export const eventActors: Record<EventType, readonly ActorType[]> = {
   "teacher.team_renamed": ["teacher"],
   "teacher.seat_reset": ["teacher"],
   "teacher.room_locked": ["teacher"],
+  "teacher.lot_removed": ["teacher"],
+  "teacher.building_granted": ["teacher"],
+  "teacher.city_adjusted": ["teacher"],
+  "teacher.feature_adjusted": ["teacher"],
+  "teacher.cities_reset": ["teacher"],
+  "teacher.features_reset": ["teacher"],
+  "teacher.buildings_cleared": ["teacher"],
 };
