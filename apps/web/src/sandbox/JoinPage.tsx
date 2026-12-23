@@ -4,9 +4,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { normalizeRoomCode } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { joinGame } from "@/game/api";
-import { panel } from "@/game/format";
-import { saveSession } from "@/game/session";
+import { joinGame } from "@/sandbox/game/api";
+import { panel } from "@/sandbox/game/format";
+import { saveSession } from "@/sandbox/game/session";
 import { cn } from "@/lib/utils";
 
 // three.js is large; load it after the form so joining is never blocked on it.
@@ -44,7 +44,7 @@ export function JoinPage() {
         name: player.name,
         cityId: player.cityId,
       });
-      navigate(`/play/${player.code}`);
+      navigate(`/sandbox/play/${player.code}`);
     } catch (joinError) {
       setError(
         joinError instanceof Error

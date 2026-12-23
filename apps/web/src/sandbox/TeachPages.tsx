@@ -25,18 +25,27 @@ import {
 } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Button } from "@/components/ui/button";
-import { createGame, downloadExport, type ExportFile } from "@/game/api";
+import {
+  createGame,
+  downloadExport,
+  type ExportFile,
+} from "@/sandbox/game/api";
 import {
   ContributionChips,
   Leaderboards,
   NatureHealth,
-} from "@/game/play/CityPanels";
-import { QuickStart } from "@/game/play/QuickStart";
-import { loadSession, saveSession } from "@/game/session";
-import { COIN, describeEvent, happinessFace, surface } from "@/game/format";
-import { useToasts } from "@/game/hooks";
-import { Section, Toasts } from "@/game/ui";
-import { useGame, type GameConnection } from "@/game/useGame";
+} from "@/sandbox/game/play/CityPanels";
+import { QuickStart } from "@/sandbox/game/play/QuickStart";
+import { loadSession, saveSession } from "@/sandbox/game/session";
+import {
+  COIN,
+  describeEvent,
+  happinessFace,
+  surface,
+} from "@/sandbox/game/format";
+import { useToasts } from "@/sandbox/game/hooks";
+import { Section, Toasts } from "@/sandbox/game/ui";
+import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
@@ -64,7 +73,7 @@ export function TeachHomePage() {
         code: game.code,
         token: game.teacherToken,
       });
-      navigate(`/teach/${game.code}`);
+      navigate(`/sandbox/teach/${game.code}`);
     } catch (createError) {
       setError(
         createError instanceof Error
@@ -199,7 +208,7 @@ export function TeacherConsolePage() {
             a new game.
           </p>
           <Button asChild className="mt-6">
-            <Link to="/teach">Start a new game</Link>
+            <Link to="/sandbox/teach">Start a new game</Link>
           </Button>
         </div>
       </main>
@@ -266,7 +275,7 @@ function Console({
   const { toasts, push } = useToasts();
   const [policies, setPolicies] = useState<PolicyId[]>([]);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const joinUrl = `${window.location.origin}/join?code=${code}`;
+  const joinUrl = `${window.location.origin}/sandbox/join?code=${code}`;
 
   async function run(intent: ClientIntent) {
     const ack = await game.act(intent);
@@ -343,12 +352,16 @@ function Console({
             ))}
           </div>
           <Button asChild variant="ghost">
-            <a href={`/projector/${code}`} target="_blank" rel="noreferrer">
+            <a
+              href={`/sandbox/projector/${code}`}
+              target="_blank"
+              rel="noreferrer"
+            >
               Projector <ExternalLink className="size-4" aria-hidden="true" />
             </a>
           </Button>
           <Button asChild variant="ghost">
-            <a href={`/debug/${code}`} target="_blank" rel="noreferrer">
+            <a href={`/sandbox/debug/${code}`} target="_blank" rel="noreferrer">
               Debug
             </a>
           </Button>

@@ -29,25 +29,34 @@ import {
   SpotPicker,
   TileDetails,
   type Run,
-} from "@/game/play/BuildPanel";
+} from "@/sandbox/game/play/BuildPanel";
 import {
   CityPanel,
   MeetingModal,
   PhaseOverlay,
   SeasonReportModal,
-} from "@/game/play/CityPanels";
-import { MarketPanel, TradePanel } from "@/game/play/EconomyPanels";
-import { clearSession, loadSession, type Session } from "@/game/session";
-import { COIN, describeEvent, happinessFace, panel } from "@/game/format";
-import { useCelebration, useToasts } from "@/game/hooks";
-import { Stat, Toasts } from "@/game/ui";
-import { advise, type Tip } from "@/game/advisor";
-import { AdvisorCard } from "@/game/play/Advisor";
-import { Confetti } from "@/game/play/Confetti";
-import { TutorialCard } from "@/game/play/TutorialCard";
-import { isMuted, play, setMuted, type Sound } from "@/game/sound";
-import { useTutorial } from "@/game/tutorial";
-import { useGame, type GameConnection } from "@/game/useGame";
+} from "@/sandbox/game/play/CityPanels";
+import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
+import {
+  clearSession,
+  loadSession,
+  type Session,
+} from "@/sandbox/game/session";
+import {
+  COIN,
+  describeEvent,
+  happinessFace,
+  panel,
+} from "@/sandbox/game/format";
+import { useCelebration, useToasts } from "@/sandbox/game/hooks";
+import { Stat, Toasts } from "@/sandbox/game/ui";
+import { advise, type Tip } from "@/sandbox/game/advisor";
+import { AdvisorCard } from "@/sandbox/game/play/Advisor";
+import { Confetti } from "@/sandbox/game/play/Confetti";
+import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
+import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
+import { useTutorial } from "@/sandbox/game/tutorial";
+import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 import type { PlacementCell } from "@/world/Markers";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
@@ -95,7 +104,12 @@ export function PlayPage() {
     [code, seat],
   );
   if (!code || session?.role !== "player") {
-    return <Navigate to={code ? `/join?code=${code}` : "/join"} replace />;
+    return (
+      <Navigate
+        to={code ? `/sandbox/join?code=${code}` : "/sandbox/join"}
+        replace
+      />
+    );
   }
   return <PlayerGame session={session} seat={seat} />;
 }
@@ -123,7 +137,7 @@ function PlayerGame({
             asChild
             onClick={() => clearSession(session.code, "player", seat)}
           >
-            <Link to={`/join?code=${session.code}`}>Join again</Link>
+            <Link to={`/sandbox/join?code=${session.code}`}>Join again</Link>
           </Button>
         }
       />

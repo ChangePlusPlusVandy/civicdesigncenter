@@ -2,10 +2,10 @@ import { lazy, Suspense, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { POLICIES } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
-import { Leaderboards, NatureHealth } from "@/game/play/CityPanels";
-import { happinessFace, panel } from "@/game/format";
-import { Sparkline } from "@/game/ui";
-import { useGame } from "@/game/useGame";
+import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
+import { happinessFace, panel } from "@/sandbox/game/format";
+import { Sparkline } from "@/sandbox/game/ui";
+import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
@@ -40,7 +40,7 @@ export function ProjectorPage() {
   }
 
   const lastResult = state.meetingResults.at(-1);
-  const joinHost = `${window.location.host}/join`;
+  const joinHost = `${window.location.host}/sandbox/join`;
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">

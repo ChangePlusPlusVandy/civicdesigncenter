@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createGame, joinGame } from "@/game/api";
-import { saveSession } from "@/game/session";
+import { createGame, joinGame } from "@/sandbox/game/api";
+import { saveSession } from "@/sandbox/game/session";
 
 const STUDENTS = ["Ana", "Ben", "Cy", "Dee"];
 
@@ -78,19 +78,19 @@ export function LabPage() {
         <div className="grid flex-1 grid-cols-3 grid-rows-2 gap-1 bg-border p-1">
           <iframe
             title="Teacher"
-            src={`/teach/${code}`}
+            src={`/sandbox/teach/${code}`}
             className="h-full w-full bg-background"
           />
           <iframe
             title="Projector"
-            src={`/projector/${code}`}
+            src={`/sandbox/projector/${code}`}
             className="h-full w-full bg-background"
           />
           {STUDENTS.map((name, i) => (
             <iframe
               key={name}
               title={`Student ${name}`}
-              src={`/play/${code}?seat=${i + 1}`}
+              src={`/sandbox/play/${code}?seat=${i + 1}`}
               className="h-full w-full bg-background"
             />
           ))}

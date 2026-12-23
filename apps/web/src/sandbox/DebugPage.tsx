@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { SocketAuth } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
-import { loadSession } from "@/game/session";
-import { useGame } from "@/game/useGame";
+import { loadSession } from "@/sandbox/game/session";
+import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<string, string> = {
