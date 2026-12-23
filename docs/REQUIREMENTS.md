@@ -124,10 +124,11 @@ projector view and the facilitator console replace these screens.
 
 ### 3.6 Data export
 
-Status: Planned (#48).
+Status: Implemented in the facilitator console.
 
-- REQ-060: A command-line export MUST produce, per game, the event log and the
-  per-round snapshots as CSV files (#48).
+- REQ-060: The teacher MUST be able to download, per game, the event log
+  (`events.csv`) and the per-round snapshots (`snapshots.csv`) as CSV files
+  (EVENTS §5.3).
 - REQ-061: Exports MUST identify players only by pseudonymous
   `participant_id`.
 

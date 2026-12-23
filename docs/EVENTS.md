@@ -174,6 +174,16 @@ design settles them.
 | `teacher.team_renamed`       | `team` only         | Names come from a fixed list, so they are safe to log                                               |
 | `auction.ready_set.ready`    | Boolean             | LC2 `commitState` turns out to be a string; the server maps it to a boolean when building the event |
 
+### 5.3 CSV export
+
+- EVT-031: `events.csv` has one row per event in `seq` order: the envelope (§3)
+  without `event_id`, with the scenario city id in `city` in place of
+  `team_id`, and the payload as JSON.
+- EVT-032: `snapshots.csv` has one row per city per round from
+  `round.snapshot`: `game_id`, `round`, `server_timestamp`, `city`,
+  `population`, `happiness`, `pollution`, one column per resource,
+  `buildings` and `buildings_running`.
+
 ## 6. LC2 parity
 
 Field names come from a read-only export of the deployed LC2 app's `acts`
