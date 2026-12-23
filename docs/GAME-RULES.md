@@ -18,14 +18,15 @@ that can be tuned without code changes. How each LC2 value was ported is
 recorded in `scenarios/README.md`. Values written as "LC2: …" below are
 examples from `lc2-default`, not engine constants.
 
-| Area                                | Status             |
-| ----------------------------------- | ------------------ |
-| Engine contract, RNG, gifts         | Implemented        |
-| Lifecycle, permissions, end, replay | In review (PR #74) |
-| Map adjacency and visibility        | Implemented (#20)  |
-| Auction                             | Planned (#22)      |
-| Production                          | Planned (#23)      |
-| City stats and nature               | Planned (#29)      |
+| Area                                | Status            |
+| ----------------------------------- | ----------------- |
+| Engine contract, RNG, gifts         | Implemented       |
+| Lifecycle, permissions, end, replay | Implemented       |
+| Map adjacency and visibility        | Implemented (#20) |
+| Auction                             | Implemented (#22) |
+| Production                          | Implemented (#23) |
+| City stats and nature               | Implemented (#29) |
+| Teacher adjustments                 | Implemented       |
 
 ## 2. Engine contract
 
@@ -65,23 +66,30 @@ An action is a validated client intent plus the server-supplied `actor` and
 
 `RuleError` codes:
 
-| Code                   | Meaning                                          |
-| ---------------------- | ------------------------------------------------ |
-| `UNKNOWN_ACTION`       | Action type has no rule                          |
-| `WRONG_SCENARIO`       | State or log belongs to another scenario or seed |
-| `FORBIDDEN`            | Actor kind may not take this action              |
-| `INVALID_TARGET`       | Target is not valid, such as a gift to yourself  |
-| `WRONG_PHASE`          | Action not allowed in the current phase          |
-| `GAME_PAUSED`          | Action not allowed while paused                  |
-| `NOT_PAUSED`           | Action requires a paused game                    |
-| `GAME_ENDED`           | The game has ended; every action is rejected     |
-| `UNKNOWN_CITY`         | City id not in the scenario                      |
-| `UNKNOWN_RESOURCE`     | Resource id not in the scenario                  |
-| `INVALID_AMOUNT`       | Amount out of range                              |
-| `NOT_ENOUGH_RESOURCES` | The city lacks the stock                         |
-
-Codes for the auction, build and production rules are added with #20, #22 and
-#23.
+| Code                   | Meaning                                             |
+| ---------------------- | --------------------------------------------------- |
+| `UNKNOWN_ACTION`       | Action type has no rule                             |
+| `WRONG_SCENARIO`       | State or log belongs to another scenario or seed    |
+| `FORBIDDEN`            | Actor kind may not take this action                 |
+| `INVALID_TARGET`       | Target is not valid, such as a gift to yourself     |
+| `WRONG_PHASE`          | Action not allowed in the current phase             |
+| `GAME_PAUSED`          | Action not allowed while paused                     |
+| `NOT_PAUSED`           | Action requires a paused game                       |
+| `GAME_ENDED`           | The game has ended; every action is rejected        |
+| `UNKNOWN_CITY`         | City id not in the scenario                         |
+| `UNKNOWN_RESOURCE`     | Resource id not in the scenario                     |
+| `INVALID_AMOUNT`       | Amount out of range                                 |
+| `NOT_ENOUGH_RESOURCES` | The city lacks the stock                            |
+| `UNKNOWN_LOT`          | The lot is not open                                 |
+| `UNKNOWN_BUILDING`     | No such building or building type                   |
+| `UNKNOWN_FEATURE`      | Feature id not in the scenario                      |
+| `NOT_YOUR_BUILDING`    | The building belongs to another city                |
+| `ALREADY_PLACED`       | The building already stands on a tile               |
+| `NOT_PLACED`           | The building is in storage                          |
+| `INVALID_CELL`         | The tile is not on the city's plot                  |
+| `CELL_OCCUPIED`        | The tile holds a building                           |
+| `NEEDS_FEATURE`        | The building must touch a feature it does not touch |
+| `NOT_ENOUGH_WORKERS`   | Running the building needs more people (RULE-063)   |
 
 ## 3. Lifecycle and phases
 
@@ -93,15 +101,15 @@ Codes for the auction, build and production rules are added with #20, #22 and
 
 The running phases are `auction`, `build` and `resolve`.
 
-| From               | Trigger                                   | To                           | Events                                              |
-| ------------------ | ----------------------------------------- | ---------------------------- | --------------------------------------------------- |
-| `lobby`            | Teacher `startGame`                       | `auction`, round 1           | `game.started`, `phase.advanced`                    |
-| `auction`          | Teacher `advancePhase`                    | `build`                      | `phase.advanced`                                    |
-| `build`            | Teacher `advancePhase`                    | `resolve`                    | `phase.advanced`                                    |
-| `resolve`          | Teacher `advancePhase`                    | `auction`, round + 1         | `round.ended`, `phase.advanced`                     |
-| `resolve`          | Teacher `advancePhase` and RULE-090 holds | `ended`                      | `round.ended`, `game.ended` (`resources_exhausted`) |
-| Running            | Teacher `pauseGame` / `resumeGame`        | Same phase, `paused` toggled | `game.paused` / `game.resumed`                      |
-| `lobby` or running | Teacher `endGame` (paused or not)         | `ended`                      | `game.ended` (`teacher`)                            |
+| From               | Trigger                                   | To                           | Events                                                              |
+| ------------------ | ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------- |
+| `lobby`            | Teacher `startGame`                       | `auction`, round 1           | `game.started`, `phase.advanced`, `auction.lot_added` × n           |
+| `auction`          | Teacher `advancePhase`                    | `build`                      | `auction.lot_won` or `auction.lot_unsold` per lot, `phase.advanced` |
+| `build`            | Teacher `advancePhase`                    | `resolve`                    | Resolution events (§9), `phase.advanced`                            |
+| `resolve`          | Teacher `advancePhase`                    | `auction`, round + 1         | `round.ended`, `phase.advanced`, `auction.lot_added` × n            |
+| `resolve`          | Teacher `advancePhase` and RULE-090 holds | `ended`                      | `round.ended`, `game.ended` (`resources_exhausted`)                 |
+| Running            | Teacher `pauseGame` / `resumeGame`        | Same phase, `paused` toggled | `game.paused` / `game.resumed`                                      |
+| `lobby` or running | Teacher `endGame` (paused or not)         | `ended`                      | `game.ended` (`teacher`)                                            |
 
 - RULE-010: Only the teacher advances phases. No phase advances on a timer.
 - RULE-011: Resolution (§9) runs when the teacher advances out of `build`.
@@ -112,7 +120,9 @@ The running phases are `auction`, `build` and `resolve`.
 
 - RULE-020: A team plays one scenario city. A game has at most as many teams
   as the scenario has cities (LC2: `red`, `green`, `pink`, `blue`, `yellow`).
-- RULE-021: The teacher assigns players to teams in the lobby.
+- RULE-021: A player who joins is put on the team with the fewest players. The
+  teacher may move a player to another team or off every team at any time
+  before the game ends.
 - RULE-022: Every player may take every player action for their team. No
   player action requires approval from teammates.
 
@@ -145,24 +155,29 @@ The running phases are `auction`, `build` and `resolve`.
   resources: `fish`, `animals`. All amounts are integers ≥ 0.
 - RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number),
   `pollution` (integer ≥ 0).
-- RULE-042: `wealth = clay + lumber + copper`.
+- RULE-042: `wealth` is the sum of a city's resources except `food` (LC2:
+  `clay + lumber + copper`).
 - RULE-043: Starting values come from `scenario.start` (LC2: 4 of each
   resource, population 3, happiness 5, pollution 0).
 
 ## 7. Auction phase
 
-Status: Planned (#22).
+Status: Implemented.
 
 - RULE-050: When the auction phase opens, the engine draws lots at random
   from the scenario's buildings with the seeded RNG, as in LC2. Each lot is
   one building priced in one randomly drawn resource (`auction.lot_added`).
-  The number of lots per auction is drawn from the scenario's
-  `auction.lots` range (§13).
-- RULE-051: A city places at most one sealed bid per lot: an integer ≥ 0 in
-  the lot's resource, not exceeding its current stock of that resource
-  (`auction.bid_changed`).
-- RULE-052: A city sets or clears `ready` (`auction.ready_set`). The ready
-  count is public; bid amounts are not.
+  A target is drawn from the scenario's `auction.lots` range (§13), and new
+  lots fill the auction up to it. Unsold lots stay open and count towards the
+  target. At least one new lot is drawn unless `max` lots are already open.
+- RULE-051: A city places at most one sealed bid per lot: an integer from
+  `auction.minBid` (≥ 1) to its current stock of the lot's resource
+  (`auction.bid_changed`). `clearBid` withdraws a bid; the event records it
+  as `after: 0`.
+- RULE-052: A city sets or clears `ready` in `auction` and `build`
+  (`auction.ready_set`). Every phase change clears it. The ready count is
+  public; bid amounts are not. Ready is advice to the teacher and never
+  advances a phase (RULE-010).
 - RULE-053: Sealed bids are visible only to the bidding city and the teacher
   until the lot resolves.
 - RULE-054: Bids resolve when the teacher advances out of `auction`, lot by
@@ -172,25 +187,30 @@ Status: Planned (#22).
   what a city can pay later.
 - RULE-055: If two or more cities tie for the highest affordable bid, nobody
   wins, each tied city pays the scenario's `auction.tieCost` in the lot's
-  resource (LC2: 1), and the lot stays in the auction (`auction.lot_unsold`,
-  `reason: tie`). A lot with no bids is unsold with `reason: no_bids`.
+  resource (never more than its bid), and the lot stays in the auction
+  (`auction.lot_unsold`, `reason: tie`). A lot with no affordable bid is
+  unsold with `reason: no_bids`.
 
 ## 8. Build phase
 
-Status: Planned (#20, #23).
+Status: Implemented.
 
 - RULE-060: A city places a building from storage on an empty tile of its plot
   (`building.placed`). A building whose `adjacency.required` is true MUST be
-  4-adjacent to a feature of its `featureKind`.
-- RULE-061: A city may remove a placed building (`building.removed`).
+  4-adjacent to a feature of its `featureKind`. A placed building starts
+  stopped and cannot move.
+- RULE-061: A city may remove a building it owns (`building.removed`). The
+  building is destroyed, as in LC2; it does not return to storage.
 - RULE-062: A city toggles a placed building between running and stopped
   (`building.toggled`).
 - RULE-063: The sum of `workers` over running buildings MUST NOT exceed the
-  city's population. A toggle that would exceed it is rejected.
+  city's population. A toggle that would exceed it is rejected. When a
+  population falls, the most recently acquired running buildings that no
+  longer fit are stopped.
 
 ## 9. Resolve phase
 
-Status: Planned (#23, #29).
+Status: Implemented.
 
 Resolution runs once per round, in this order:
 
@@ -204,10 +224,13 @@ Resolution runs once per round, in this order:
 - RULE-070: Each running building pays its `upkeep` and adds its `output`. If
   it is adjacent to a feature of its `adjacency.featureKind`, it also takes
   `draws` from that feature's stocks, adds `affects` to them, and adds
-  `bonusOutput`. A building that cannot pay its upkeep, or whose required
-  draw exceeds the feature's stock, is skipped. Every running building emits
-  `production.building_ran` with inputs, outputs and either the result or a
-  `skipReason`.
+  `bonusOutput`. Buildings run in the order they were acquired. When the
+  feature's stock is less than `draws`, a building whose adjacency is
+  required is skipped, and any other building runs without `draws`,
+  `affects` and `bonusOutput`. A building that cannot pay its upkeep is
+  skipped. Every running building emits `production.building_ran` with
+  inputs, outputs and either the result or a `skipReason` (`no_workers`,
+  `upkeep`, `feature_depleted`).
 
 | Building (LC2) | Upkeep           | Output                 | Adjacent feature | Required | Draws     | Affects      | Bonus output            |
 | -------------- | ---------------- | ---------------------- | ---------------- | :------: | --------- | ------------ | ----------------------- |
@@ -282,7 +305,7 @@ Deliberate differences from LC2:
 
 ## 10. Gifts
 
-Status: Implemented; phase rules (RULE-100): In review (PR #74).
+Status: Implemented.
 
 - RULE-100: A player may gift resources from their city to another city at
   any time while the game is running, in every running phase. Gifts are
@@ -307,16 +330,22 @@ Status: Implemented; phase rules (RULE-100): In review (PR #74).
 
 ## 12. Action permissions
 
-| Intent                | Actor   | Phases           | While paused |
-| --------------------- | ------- | ---------------- | ------------ |
-| `startGame`           | teacher | `lobby`          | —            |
-| `advancePhase`        | teacher | running          | rejected     |
-| `pauseGame`           | teacher | running          | rejected     |
-| `resumeGame`          | teacher | running          | required     |
-| `endGame`             | teacher | `lobby`, running | allowed      |
-| `giftResource`        | player  | running          | rejected     |
-| Bid, ready            | player  | `auction`        | rejected     |
-| Place, remove, toggle | player  | `build`          | rejected     |
+| Intent                                                                         | Actor   | Phases             | While paused |
+| ------------------------------------------------------------------------------ | ------- | ------------------ | ------------ |
+| `startGame`                                                                    | teacher | `lobby`            | —            |
+| `advancePhase`                                                                 | teacher | running            | rejected     |
+| `pauseGame`                                                                    | teacher | running            | rejected     |
+| `resumeGame`                                                                   | teacher | running            | required     |
+| `endGame`                                                                      | teacher | `lobby`, running   | allowed      |
+| `giftResource`                                                                 | player  | running            | rejected     |
+| `placeBid`, `clearBid`                                                         | player  | `auction`          | rejected     |
+| `setReady`                                                                     | player  | `auction`, `build` | rejected     |
+| `placeBuilding`                                                                | player  | `build`            | rejected     |
+| `removeBuilding`, `toggleBuilding`                                             | player  | `build`            | rejected     |
+| `removeBuilding`, `toggleBuilding`                                             | teacher | running            | allowed      |
+| `addLot`, `removeLot`, `grantBuilding`, `adjustCity`, `adjustFeature`, `reset` | teacher | running            | allowed      |
+
+Moderation intents are not engine actions; ARCH-043 covers them.
 
 - RULE-110: Permissions are checked in this order: unknown action, game
   ended, actor kind, paused, phase. The first failing check sets the error
@@ -324,18 +353,43 @@ Status: Implemented; phase rules (RULE-100): In review (PR #74).
 - RULE-111: The permissions table is typed over every intent type, so an
   intent without a rule does not compile.
 
+### 12.1 Teacher adjustments
+
+Status: Implemented. These replicate LC2's admin panel.
+
+- RULE-130: The teacher may adjust a running game at any phase, paused or
+  not. Every adjustment is logged with its before and after values.
+- RULE-131: `addLot { buildingType?, resource? }` opens one more lot; a field
+  that is left out is drawn with the seeded RNG. It may exceed
+  `auction.lots.max`. `removeLot { lot }` withdraws a lot and its bids.
+- RULE-132: `adjustCity { city, key, value }` sets one resource or stat of a
+  city, and `adjustFeature { feature, stock, value }` sets one stock of a
+  feature, to an integer from 0 to 9999. RULE-063 applies after a population
+  is lowered.
+- RULE-133: `grantBuilding { city, buildingType, cell? }` gives a city a
+  building, on a tile that RULE-060 allows or, without `cell`, in storage.
+- RULE-134: `reset { what: "cities" }` gives every city the scenario's
+  starting resources and stats and keeps its buildings.
+- RULE-135: `reset { what: "features" }` restores every feature's starting
+  stocks.
+- RULE-136: `reset { what: "buildings" }` destroys every owned building and
+  keeps the open lots.
+
 ## 13. Scenario rule parameters
 
-Status: Planned (#22, #29).
+Status: Implemented.
 
 - RULE-120: Rule parameters live in the scenario, next to its content, so a
   settings interface can edit them as data. The engine MUST read them from
   the scenario and MUST NOT hard-code them.
+- RULE-121: A game keeps its own copy of its scenario, taken when the game is
+  created. Later edits to a scenario do not change existing games.
 
-| Parameter                     | Used by             | LC2 baseline        |
-| ----------------------------- | ------------------- | ------------------- |
-| `auction.lots` (`min`, `max`) | RULE-050            | Random range        |
-| `auction.tieCost`             | RULE-055            | 1                   |
-| `stats.*` thresholds, factors | RULE-080 – RULE-085 | LC2 formulas (§9.2) |
-| `features[].regrowth`         | RULE-087 – RULE-089 | §9.3                |
-| `start`                       | RULE-043            | §6                  |
+| Parameter                                          | Used by             | LC2 baseline        |
+| -------------------------------------------------- | ------------------- | ------------------- |
+| `auction.lots` (`min`, `max`)                      | RULE-050            | 3 to 6              |
+| `auction.minBid`                                   | RULE-051            | 1                   |
+| `auction.tieCost`                                  | RULE-055            | 1                   |
+| `stats.*` thresholds, factors                      | RULE-080 – RULE-085 | LC2 formulas (§9.2) |
+| `features[].regrowth` (`base`, `min`, `penalties`) | RULE-087 – RULE-089 | §9.3                |
+| `start`                                            | RULE-043            | §6                  |

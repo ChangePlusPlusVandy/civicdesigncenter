@@ -36,25 +36,25 @@ flowchart LR
     R["Router + AppLayout"]
     J["Join form"]
     A["Teacher sign-in"]
-    U["useGame hook #26"]
-    V["Game views #31–#37"]
+    U["useRoom hook"]
+    V["Game views and scenario form"]
   end
 
   subgraph Server["apps/server"]
-    BA["Better Auth + game_roles #24"]
-    REST["REST: /api/healthz, POST join #24"]
-    WS["Socket.IO gateway #17"]
-    PIPE["Action pipeline #19 #25"]
-    PROJ["project(state, audience) #17"]
+    BA["Better Auth + game_roles"]
+    REST["REST: join, games, scenarios, export"]
+    WS["Socket.IO gateway"]
+    PIPE["Action pipeline"]
+    PROJ["project(scenario, state, audience)"]
     STATIC["Static SPA + fallback"]
   end
 
   subgraph Packages["packages and data"]
     SH["@cs/shared"]
-    EN["@cs/engine #15"]
-    SC["Scenarios JSON #38"]
+    EN["@cs/engine"]
+    SC["Scenarios JSON"]
     DB[("Postgres: PGlite / Neon<br/>PR #80")]
-    EX["Data export CLI #48"]
+    EX["CSV export"]
   end
 
   T -- "sign in" --> A --> BA
@@ -70,8 +70,6 @@ flowchart LR
   STATIC -. "serves" .-> R
   SH -. "types, schemas, can()" .-> J & PIPE
 
-  classDef planned stroke-dasharray: 5 3
-  class T,S,P,A,U,V,BA,WS,PIPE,PROJ,EN,SC,DB,EX planned
 ```
 
 ## 3. Action round trip
@@ -81,7 +79,7 @@ One player action, end to end (ARCHITECTURE §4).
 ```mermaid
 sequenceDiagram
   autonumber
-  participant C as Client (useGame)
+  participant C as Client (useRoom)
   participant G as Socket.IO gateway
   participant A as Action pipeline
   participant E as @cs/engine
@@ -113,14 +111,13 @@ flowchart LR
   H["/ Home"] --> JN["/join<br/>room code + username + PIN"]
   JN -- "POST /api/games/:code/join<br/>token → localStorage" --> C["/city/:code<br/>city view"]
   C --> AU["Auction: bids, ready"]
-  AU --> BU["Build: place, remove, toggle"]
+  AU --> BU["Build: place, remove, toggle, ready"]
   BU --> RS["Resolve: stats"]
   RS -- next round --> AU
   C -. "gift: auction, build, resolve" .-> C
-  C -. "personal device" .-> PL["/play/:code<br/>student view"]
 
-  H --> TE["/teach<br/>sign in"]
-  TE --> TG["/teach/:gameId<br/>lobby, run, moderate"]
+  H --> TE["/teach<br/>sign in, games, new-game form"]
+  TE --> TG["/teach/:gameId<br/>lobby, run, moderate, adjust"]
   TG -- opens --> PR["/projector/:code"]
 ```
 
@@ -146,14 +143,14 @@ or `resolve` without changing the phase.
 
 ## 6. Responsibilities by phase
 
-| Actor     | Lobby                                   | Auction                           | Build                                | Resolve                              | Ended                |
-| --------- | --------------------------------------- | --------------------------------- | ------------------------------------ | ------------------------------------ | -------------------- |
-| Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                       | Review stats; advance, pause         | Export the log (#48) |
-| Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings      | View production and stats            | View final stats     |
-| Gifts     | —                                       | Any player, no approval           | Any player, no approval              | Any player, no approval              | —                    |
-| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                            | City stats side by side              | Final results        |
-| Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap | Production, stats, nature, snapshot  | —                    |
-| Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`                         | `production.building_ran`, `round.*` | `game.ended`         |
+| Actor     | Lobby                                   | Auction                           | Build                                      | Resolve                              | Ended                |
+| --------- | --------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------ | -------------------- |
+| Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                             | Review stats; advance, pause         | Export the log (#48) |
+| Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings; set ready | View production and stats            | View final stats     |
+| Gifts     | —                                       | Any player, no approval           | Any player, no approval                    | Any player, no approval              | —                    |
+| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side              | Final results        |
+| Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap       | Production, stats, nature, snapshot  | —                    |
+| Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`, `auction.ready_set`          | `production.building_ran`, `round.*` | `game.ended`         |
 
-`trade.gift_sent`, `phase.advanced`, `game.paused` and `game.resumed` can
+`teacher.*` adjustments, `trade.gift_sent`, `phase.advanced`, `game.paused` and `game.resumed` can
 occur in `auction`, `build` and `resolve`.

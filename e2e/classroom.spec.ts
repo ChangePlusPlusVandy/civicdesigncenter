@@ -6,10 +6,10 @@ async function joinAs(
   name: string,
 ): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await page.goto(`/join?code=${code}`);
+  await page.goto(`/sandbox/join?code=${code}`);
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "Join game" }).click();
-  await expect(page).toHaveURL(new RegExp(`/play/${code}$`));
+  await expect(page).toHaveURL(new RegExp(`/sandbox/play/${code}$`));
   await expect(page.getByText(/You're on/)).toBeVisible();
   return page;
 }
@@ -18,10 +18,10 @@ test("a teacher and two students play one game together", async ({
   browser,
 }) => {
   const teacher = await (await browser.newContext()).newPage();
-  await teacher.goto("/teach");
+  await teacher.goto("/sandbox/teach");
   await teacher.getByRole("radio", { name: "2", exact: true }).click();
   await teacher.getByRole("button", { name: "Create game" }).click();
-  await expect(teacher).toHaveURL(/\/teach\/[A-Z0-9]{5}$/);
+  await expect(teacher).toHaveURL(/\/sandbox\/teach\/[A-Z0-9]{5}$/);
   const code =
     (await teacher.getByTestId("join-code").textContent())?.trim() ?? "";
 
@@ -55,7 +55,7 @@ test("a teacher and two students play one game together", async ({
 
   // Ben's own connection receives Ana's farm.
   const benDebug = await ben.context().newPage();
-  await benDebug.goto(`/debug/${code}`);
+  await benDebug.goto(`/sandbox/debug/${code}`);
   await expect(benDebug.getByTestId("debug-status")).toHaveText("connected");
   await expect(benDebug.locator("pre")).toContainText('"kind": "farm"');
 
@@ -83,7 +83,7 @@ test("a teacher and two students play one game together", async ({
   await expect(teacher.getByText(/Ana · .* · season 1/)).toBeVisible();
 
   const projector = await (await browser.newContext()).newPage();
-  await projector.goto(`/projector/${code}`);
+  await projector.goto(`/sandbox/projector/${code}`);
   await expect(
     projector.getByRole("listitem").filter({ hasText: "River Protection" }),
     // Headless Chromium renders WebGL in software, so the first load is slow.
@@ -101,7 +101,7 @@ test.describe("devices", () => {
       hasTouch: true,
     });
     const page = await context.newPage();
-    await page.goto("/join");
+    await page.goto("/sandbox/join");
     await expect(page.getByTestId("device-gate")).toBeVisible();
     await expect(page.getByRole("button", { name: "Join game" })).toHaveCount(
       0,
@@ -116,7 +116,7 @@ test.describe("devices", () => {
       hasTouch: true,
     });
     const page = await context.newPage();
-    await page.goto("/join");
+    await page.goto("/sandbox/join");
     await expect(page.getByRole("button", { name: "Join game" })).toBeVisible();
   });
 });
