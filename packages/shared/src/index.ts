@@ -27,7 +27,6 @@ export function normalizeRoomCode(code: string | undefined): string | null {
 
 export * from "./actions.ts";
 export * from "./api.ts";
-export * from "./demo.ts";
 export * from "./permissions.ts";
 export * from "./scenario.ts";
 export * from "./socket.ts";

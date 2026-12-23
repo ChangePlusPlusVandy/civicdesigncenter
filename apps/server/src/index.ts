@@ -14,7 +14,6 @@ import {
 } from "./realtime/index.ts";
 import { ActiveGames } from "./game/active-games.ts";
 import { teacherCookieAuth } from "./game/access.ts";
-import { demoRouter } from "./game/demo.ts";
 import { gameRouter } from "./game/http.ts";
 import { actionPipeline } from "./game/pipeline.ts";
 import { projectorKeyAuth } from "./game/projector.ts";
@@ -102,13 +101,6 @@ const teachers =
             : undefined,
       });
 
-// TEMPORARY: DEMO_SECRET enables demo game creation (ARCH-063).
-const demoSecret = process.env.DEMO_SECRET || undefined;
-const demo =
-  demoSecret && secret
-    ? demoRouter({ getDb, demoSecret, projectorSecret: secret })
-    : undefined;
-
 const app = createApp({
   webDist: isProduction ? webDist : undefined,
   sandbox,
@@ -126,7 +118,6 @@ const app = createApp({
           }),
         }
       : undefined,
-  demo,
   isAllowedOrigin,
 });
 const server = createServer(app);

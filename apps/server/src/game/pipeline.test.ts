@@ -13,7 +13,6 @@ import { replay, type GameEvent, type GameState } from "@cs/engine";
 import {
   GAME_SOCKET_EVENTS,
   type ActionReply,
-  type DemoGameResponse,
   type StateMessage,
 } from "@cs/shared";
 import { createApp } from "../app.ts";
@@ -27,17 +26,16 @@ import {
   snapshotLoader,
   type Db,
 } from "../realtime/index.ts";
-import { demoRouter } from "./demo.ts";
 import { actionPipeline } from "./pipeline.ts";
 import { projectorKeyAuth } from "./projector.ts";
 import { getScenario } from "./scenarios.ts";
+import { createTestGame, type TestGame } from "./test-game.ts";
 
 type Msg = StateMessage<Record<string, unknown>>;
 
 const SECRET = "test-session-secret";
-const DEMO_SECRET = "test-demo-secret";
 const NOW = 1_800_000_000_000;
-// createDemoGame logs game.started, phase.advanced and the first lots before
+// createTestGame logs game.started, phase.advanced and the first lots before
 // any action. How many lots is drawn at random.
 let startEvents: number;
 
@@ -45,22 +43,14 @@ let db: TestDb;
 let http: HttpServer;
 let realtime: Realtime;
 let url: string;
-let game: DemoGameResponse;
+let game: TestGame;
 let gameId: number;
 const sockets: Socket[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
   const getDb = (): Db => db;
-  http = createServer(
-    createApp({
-      demo: demoRouter({
-        getDb,
-        demoSecret: DEMO_SECRET,
-        projectorSecret: SECRET,
-      }),
-    }),
-  );
+  http = createServer(createApp());
   realtime = new Realtime(new Server(http), {
     authenticate: anyOf(
       playerTokenAuth(getDb),
@@ -77,12 +67,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => http.listen(0, resolve));
   url = `http://localhost:${(http.address() as AddressInfo).port}`;
 
-  const res = await fetch(`${url}/api/demo/games`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${DEMO_SECRET}` },
-  });
-  expect(res.status).toBe(201);
-  game = (await res.json()) as DemoGameResponse;
+  game = await createTestGame(db, SECRET);
   const [row] = await db
     .select({ id: games.game_id })
     .from(games)
@@ -140,17 +125,7 @@ const gift = (clientActionId: string, amount: number) => ({
   payload: { to: "green", resource: "lumber", amount },
 });
 
-describe("demo game creation (ARCH-063)", () => {
-  it("refuses a missing or wrong secret", async () => {
-    for (const authorization of [undefined, "Bearer nope", DEMO_SECRET]) {
-      const res = await fetch(`${url}/api/demo/games`, {
-        method: "POST",
-        headers: authorization ? { authorization } : {},
-      });
-      expect(res.status).toBe(401);
-    }
-  });
-
+describe("the test game", () => {
   it("creates one seat per city and a version-0 snapshot", async () => {
     expect(game.roomCode).toMatch(/^[A-Z0-9]{6}$/);
     expect(game.seats.map((s) => s.cityId).sort()).toEqual([

@@ -6,7 +6,7 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { GameState } from "@cs/engine";
-import type { ActionReply, DemoGameResponse } from "@cs/shared";
+import type { ActionReply } from "@cs/shared";
 import {
   events,
   games,
@@ -18,7 +18,7 @@ import { createTestDb, type TestDb } from "../db/helpers.ts";
 import { hashToken } from "../db/tokens.ts";
 import type { Db, SocketSession } from "../realtime/index.ts";
 import { ActiveGames } from "./active-games.ts";
-import { createDemoGame } from "./demo.ts";
+import { createTestGame, type TestGame } from "./test-game.ts";
 import { actionPipeline } from "./pipeline.ts";
 
 type PlayerSession = Extract<SocketSession, { kind: "player" }>;
@@ -38,7 +38,7 @@ afterAll(async () => {
 
 // A fresh demo game (lumber 4 in every city) with its own pipeline.
 async function setup() {
-  const demo = await createDemoGame(db, "secret");
+  const demo = await createTestGame(db, "secret");
   const [row] = await db
     .select({ id: games.game_id })
     .from(games)
@@ -60,7 +60,7 @@ async function setup() {
 }
 
 async function sessionOf(
-  demo: DemoGameResponse,
+  demo: TestGame,
   cityId: string,
 ): Promise<PlayerSession> {
   const seat = demo.seats.find((s) => s.cityId === cityId)!;
@@ -85,7 +85,7 @@ const gift = (clientActionId: string, amount = 1, to = "green") => ({
   payload: { to, resource: "lumber", amount },
 });
 
-// createDemoGame logs the start of the game first, without a client action
+// createTestGame logs the start of the game first, without a client action
 // id. These tests are about the actions after that, so eventsOf drops those
 // rows and counts seq from the first action.
 const eventsOf = async (gameId: number) => {
@@ -422,7 +422,7 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
 });
 
 describe("rehydration (ARCH-053)", () => {
-  let demo: DemoGameResponse;
+  let demo: TestGame;
   let gameId: number;
   let endedId: number;
   beforeEach(async () => {

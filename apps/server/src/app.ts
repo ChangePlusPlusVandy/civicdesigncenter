@@ -14,8 +14,6 @@ type AppOptions = {
   sandbox?: Sandbox;
   // The main game's API and teacher sign-in (ARCHITECTURE §8).
   main?: { auth: RequestHandler; api: Router };
-  // Temporary demo game creation (ARCH-063, #19); mounted at /api/demo.
-  demo?: Router;
   // Browser origins allowed by CORS (ARCH-062). Defaults to CORS_ORIGINS.
   isAllowedOrigin?: OriginCheck;
 };
@@ -24,7 +22,6 @@ export function createApp({
   webDist,
   sandbox,
   main,
-  demo,
   isAllowedOrigin = parseCorsOrigins(process.env.CORS_ORIGINS),
 }: AppOptions = {}) {
   const app = express();
@@ -47,9 +44,6 @@ export function createApp({
 
   if (sandbox) {
     app.use("/api/sandbox", sandbox.router());
-  }
-  if (demo) {
-    app.use("/api/demo", demo);
   }
 
   app.use("/api", (_req, res) => {

@@ -116,7 +116,7 @@ export const players = pgTable(
     //   player action (ARCH-015); can() in packages/shared is the only reader
     role: text().default("seat").notNull(),
     token_hash: text().notNull(),
-    // ARCH-030: HMAC of the PIN (tokens.ts). null = no PIN, so the player cannot re-join (demo seats)
+    // ARCH-030: HMAC of the PIN (tokens.ts). null = no PIN, so the player cannot re-join
     pin_hash: text(),
     kicked_at: timestamp({ withTimezone: true }),
     last_seen: timestamp({ withTimezone: true }),
