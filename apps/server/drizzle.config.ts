@@ -7,7 +7,9 @@ config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
 
 const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
 // Same folder as src/db/index.ts, so migrations and the server always use one database
-const pglitePath = fileURLToPath(new URL("./.pglite", import.meta.url));
+const pglitePath =
+  process.env.PGLITE_DIR ||
+  fileURLToPath(new URL("./.pglite", import.meta.url));
 const base = {
   out: "./drizzle",
   schema: "./src/db/drizzle-schema.ts",

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { Phase, TeamProjection } from "@cs/engine";
 import { PHASES } from "../look";
 import type { Seat } from "../session";
-import type { Act } from "../ui";
+import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { AuctionPanel } from "./AuctionPanel";
 import { BuildPanel } from "./BuildPanel";

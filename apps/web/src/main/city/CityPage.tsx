@@ -4,7 +4,8 @@ import type { TeamProjection } from "@cs/engine";
 import { normalizeRoomCode } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { clearSeat, loadSeat, type Seat } from "../session";
-import { FullMessage, Notices, useNotices } from "../ui";
+import { FullMessage, Notices } from "../ui";
+import { useNotices } from "../useNotices";
 import { useRoom } from "../useRoom";
 import { CityScreen } from "./CityScreen";
 

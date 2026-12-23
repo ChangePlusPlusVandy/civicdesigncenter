@@ -10,7 +10,8 @@ import {
   kindLook,
   resourceName,
 } from "../look";
-import { Confirm, type Act } from "../ui";
+import { Confirm } from "../ui";
+import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { BuildingFacts, Fact, Things } from "./BuildingFacts";
 import { BuildingSwitch } from "./BuildingSwitch";

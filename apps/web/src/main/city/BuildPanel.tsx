@@ -1,7 +1,8 @@
 import type { BuildingState, TeamProjection } from "@cs/engine";
 import { Button } from "@/components/ui/button";
 import { buildingName, icon, resourceName } from "../look";
-import { Panel, type Act } from "../ui";
+import { Panel } from "../ui";
+import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { BuildingFacts, Things } from "./BuildingFacts";
 import { BuildingSwitch } from "./BuildingSwitch";

@@ -42,9 +42,18 @@ This starts the web client (Vite, http://localhost:5173) and the server
 (http://localhost:3000) together. Open the web client; it forwards `/api`
 and `/socket.io` to the server, so there is no CORS setup locally.
 
+Create the tables once, and again after you pull a new migration:
+
+```sh
+npm run db:migrate -w apps/server
+```
+
+To play: open `/teach`, create an account (any invite code works locally) and a
+game, then join at `/join` from other browser profiles.
+
 The database defaults to [PGlite](https://pglite.dev), an embedded Postgres
-stored in `./.pglite/` (gitignored). Leave `DATABASE_URL` blank to use it.
-Delete `./.pglite/` to reset your local data.
+stored in `apps/server/.pglite/` (gitignored). Leave `DATABASE_URL` blank to use it.
+Delete `apps/server/.pglite/` to reset your local data.
 
 ### Optional: Docker Postgres
 

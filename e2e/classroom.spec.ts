@@ -1,5 +1,10 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+// Pages left open keep rendering in 3D and starve the next test.
+test.afterEach(async ({ browser }) => {
+  for (const context of browser.contexts()) await context.close();
+});
+
 async function joinAs(
   browser: Browser,
   code: string,

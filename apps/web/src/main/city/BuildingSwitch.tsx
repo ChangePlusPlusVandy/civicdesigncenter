@@ -1,6 +1,6 @@
 import type { BuildingState, TeamProjection } from "@cs/engine";
 import { buildingName } from "../look";
-import type { Act } from "../ui";
+import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { Switch } from "./controls";
 import { blocked, freeWorkers, type Situation } from "./rules";

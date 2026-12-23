@@ -1,19 +1,12 @@
 // Small pieces every main-game screen shares.
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { X } from "lucide-react";
-import type { ActionReply, ClientIntent, Scenario } from "@cs/shared";
+import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { errorText, icon, resourceName, signed } from "./look";
-import type { Send } from "./useRoom";
+import { icon, resourceName, signed } from "./look";
+import type { Notice } from "./useNotices";
 
 export function Panel({
   title,
@@ -196,43 +189,6 @@ export function Confirm({
     </Modal>
   );
 }
-
-export type Notice = {
-  id: number;
-  text: string;
-  tone: "good" | "bad" | "info";
-};
-
-// Short messages that clear themselves, plus `act`, which sends an intent and
-// says why when the server refuses it.
-export function useNotices(send: Send) {
-  const [notices, setNotices] = useState<Notice[]>([]);
-  const nextId = useRef(0);
-
-  const dismiss = useCallback(
-    (id: number) => setNotices((list) => list.filter((n) => n.id !== id)),
-    [],
-  );
-  const notify = useCallback(
-    (text: string, tone: Notice["tone"] = "info") => {
-      const id = nextId.current++;
-      setNotices((list) => [...list.slice(-3), { id, text, tone }]);
-      setTimeout(() => dismiss(id), 6000);
-    },
-    [dismiss],
-  );
-  const act = useCallback(
-    async (intent: ClientIntent): Promise<ActionReply> => {
-      const reply = await send(intent);
-      if (!reply.ok) notify(errorText(reply.code), "bad");
-      return reply;
-    },
-    [send, notify],
-  );
-  return { notices, notify, dismiss, act };
-}
-
-export type Act = ReturnType<typeof useNotices>["act"];
 
 export function Notices({
   notices,

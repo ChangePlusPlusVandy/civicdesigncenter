@@ -6,7 +6,8 @@ import type { RoomPlayer, Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { CityDot, Confirm, Modal, Panel, Select, type Act } from "../../ui";
+import { CityDot, Confirm, Modal, Panel, Select } from "../../ui";
+import type { Act } from "../../useNotices";
 import { playersOf, spreadOut } from "./round";
 import type { TabProps } from "./types";
 

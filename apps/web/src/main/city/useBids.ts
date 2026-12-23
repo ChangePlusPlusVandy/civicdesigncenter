@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TeamProjection } from "@cs/engine";
-import type { Act } from "../ui";
+import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { shownBid, type Draft } from "./bids";
 

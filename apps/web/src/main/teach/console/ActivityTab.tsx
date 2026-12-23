@@ -73,7 +73,10 @@ export function ActivityTab({
 
   // Soon after a change, once for a burst of them.
   useEffect(() => {
-    const timer = setTimeout(() => void refresh(), 500);
+    const timer = setTimeout(
+      () => void refresh(),
+      last.current === undefined ? 0 : 500,
+    );
     return () => clearTimeout(timer);
   }, [refresh, version]);
 

@@ -12,7 +12,8 @@ import {
   kindLook,
 } from "../look";
 import { MapView } from "../MapView";
-import { Confirm, type Act } from "../ui";
+import { Confirm } from "../ui";
+import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { Things } from "./BuildingFacts";
 import type { Situation } from "./rules";
