@@ -74,8 +74,11 @@ export type TeamProjection = Progress & {
   // Features with at least one tile in the view (ARCH-029).
   features: Record<string, FeatureState>;
   // The city's part of the last resolution.
+  reportRound: number | null;
   runs: BuildingRun[];
   change: CityChange | null;
+  // Pollution that came back from nature after `change` (RULE-085).
+  spill: number;
   // Gifts the city sent or received.
   gifts: Gift[];
 };
@@ -169,8 +172,10 @@ function cityView(
       bids: {},
       buildings: [],
       features: {},
+      reportRound: null,
       runs: [],
       change: null,
+      spill: 0,
       gifts: [],
     };
   }
@@ -196,8 +201,14 @@ function cityView(
     features: Object.fromEntries(
       Object.entries(state.features).filter(([id]) => inView.has(id)),
     ),
+    reportRound: state.report?.round ?? null,
     runs: state.report?.runs.filter((r) => r.city === cityId) ?? [],
     change: state.report?.cities.find((c) => c.city === cityId) ?? null,
+    spill:
+      state.report?.features.reduce(
+        (sum, f) => sum + (own(f.spill, cityId) ?? 0),
+        0,
+      ) ?? 0,
     gifts: state.gifts.filter((g) => g.from === cityId || g.to === cityId),
   };
 }

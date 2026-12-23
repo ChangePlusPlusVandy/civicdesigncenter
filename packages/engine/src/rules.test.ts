@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyEvent } from "./apply.ts";
 import { mapOf } from "./build.ts";
 import { neighbours } from "./map.ts";
-import { forecast } from "./project.ts";
+import { forecast, project } from "./project.ts";
 import { reduce } from "./reduce.ts";
 import { replay } from "./replay.ts";
 import { regrowthFactors, resolveRound } from "./resolve.ts";
@@ -419,6 +419,25 @@ describe("resolution (RULE-070 – RULE-089)", () => {
       lumber: 110,
       animals: 36,
     });
+  });
+
+  it("passes dirty water on to the cities beside it (RULE-085)", () => {
+    const base = inPhase("build");
+    const lake = scenario.features.find((f) => f.id === "lake")!;
+    const city = cityNear(lake.kind);
+    const dirty = {
+      ...base,
+      features: {
+        ...base.features,
+        lake: { stocks: { fish: 50, pollution: 30 } },
+      },
+    };
+    const next = advance(dirty).state;
+    // floor(30 × 0.7) = 21, then floor(21 / 6) = 3 to each city.
+    expect(next.features.lake!.stocks.pollution).toBe(21);
+    expect(next.cities[city]!.stats.pollution).toBe(3);
+    const view = project(scenario, next, { kind: "team", cityId: city });
+    expect(view).toMatchObject({ spill: 3, reportRound: 1 });
   });
 
   it("forecasts what the running buildings will do", () => {

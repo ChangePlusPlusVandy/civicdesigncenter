@@ -2,7 +2,7 @@
 // only the team's view rectangle (RULE-032); the projector and the teacher
 // see all of it.
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { mapOf, neighbours, type BuildingState, type Cell } from "@cs/engine";
 import type { Rect, Scenario } from "@cs/shared";
 import { buildingName, cityOf, icon, kindLook } from "./look";
@@ -18,6 +18,7 @@ export type MapViewProps = {
   // Makes these tiles buttons. `cellLabel` names each one for screen readers.
   isClickable?: (cell: Cell) => boolean;
   onCell?: (cell: Cell) => void;
+  cellLabel?: (cell: Cell) => string;
   showCityNames?: boolean;
   className?: string;
   children?: ReactNode;
@@ -34,10 +35,12 @@ export function MapView({
   targets = [],
   isClickable,
   onCell,
+  cellLabel,
   showCityNames = false,
   className,
   children,
 }: MapViewProps) {
+  const clip = useId();
   const map = mapOf(scenario);
   const area = view ?? { x: 0, y: 0, width: map.width, height: map.height };
   const kindOf = new Map(scenario.features.map((f) => [f.id, f.kind]));
@@ -102,8 +105,17 @@ export function MapView({
           </text>
         );
       })}
+      {/* Without this, plots half in view would run on past its edge. */}
+      <clipPath id={clip}>
+        <rect
+          x={area.x - 0.05}
+          y={area.y - 0.05}
+          width={area.width + 0.1}
+          height={area.height + 0.1}
+        />
+      </clipPath>
       {scenario.cities.map((c) => (
-        <g key={c.id}>
+        <g key={c.id} clipPath={`url(#${clip})`}>
           <rect
             x={c.plot.x}
             y={c.plot.y}
@@ -235,9 +247,10 @@ export function MapView({
                   role="button"
                   tabIndex={0}
                   aria-label={`Row ${t.y - area.y + 1}, column ${t.x - area.x + 1}: ${
-                    b
+                    cellLabel?.(cell) ??
+                    (b
                       ? `${buildingName(scenario, b.type)}, ${b.running ? "on" : "off"}`
-                      : "empty"
+                      : "empty")
                   }`}
                   aria-pressed={same(selected, cell)}
                   className="cursor-pointer outline-none hover:fill-black/5 focus-visible:stroke-ring focus-visible:[stroke-width:0.1]"

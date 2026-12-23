@@ -168,15 +168,17 @@ export function Confirm({
   action,
   onConfirm,
   onClose,
+  className,
 }: {
   title: string;
   body: ReactNode;
   action: string;
   onConfirm: () => void;
   onClose: () => void;
+  className?: string;
 }) {
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} className={className}>
       <div className="text-sm leading-6 text-muted-foreground">{body}</div>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
