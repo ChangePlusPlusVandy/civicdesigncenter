@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ScenarioSchema } from "@cs/shared";
+import nashville from "../../../scenarios/nashville-v1.json";
 import { applyEvent } from "./apply.ts";
 import { mapOf } from "./build.ts";
 import { neighbours } from "./map.ts";
@@ -7,6 +9,7 @@ import { reduce } from "./reduce.ts";
 import { replay } from "./replay.ts";
 import { regrowthFactors, resolveRound } from "./resolve.ts";
 import { nextInt } from "./rng.ts";
+import { createInitialState } from "./state.ts";
 import {
   AT,
   SEED,
@@ -525,9 +528,12 @@ describe("teacher adjustments (RULE-130 – RULE-136)", () => {
 });
 
 // Whole games of random but legal-looking play (#104).
-describe("simulated games", () => {
+describe.each([
+  ["lc2-default", scenario],
+  ["nashville-v1", ScenarioSchema.parse(nashville)],
+])("simulated games of %s", (_id, scenario) => {
   function simulate(seed: number, rounds: number) {
-    let state: GameState = { ...lobby(), seed, rng: seed };
+    let state: GameState = createInitialState(scenario, seed);
     const log: GameEvent[] = [];
     let rng = seed + 1;
     const rand = (n: number) => {
