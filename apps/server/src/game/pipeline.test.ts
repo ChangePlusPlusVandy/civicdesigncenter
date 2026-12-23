@@ -5,11 +5,11 @@
 
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
-import type { GameState } from "@cs/engine";
+import { replay, type GameEvent, type GameState } from "@cs/engine";
 import {
   GAME_SOCKET_EVENTS,
   type ActionReply,
@@ -29,12 +29,15 @@ import {
 import { demoRouter } from "./demo.ts";
 import { actionPipeline } from "./pipeline.ts";
 import { projectorKeyAuth } from "./projector.ts";
+import { getScenario } from "./scenarios.ts";
 
 type Msg = StateMessage<Record<string, unknown>>;
 
 const SECRET = "test-session-secret";
 const DEMO_SECRET = "test-demo-secret";
 const NOW = 1_800_000_000_000;
+// createDemoGame logs game.started and phase.advanced before any action.
+const START_EVENTS = 2;
 
 let db: TestDb;
 let http: HttpServer;
@@ -159,6 +162,39 @@ describe("demo game creation (ARCH-063)", () => {
       .where(eq(snapshots.game_id, gameId));
     expect(row?.version).toBe(0);
   });
+
+  it("logs the start, so the log rebuilds the game in the auction", async () => {
+    const rows = await db
+      .select()
+      .from(events)
+      .where(eq(events.game_id, gameId))
+      .orderBy(asc(events.seq));
+    expect(rows.slice(0, START_EVENTS).map((r) => [r.seq, r.type])).toEqual([
+      [1, "game.started"],
+      [2, "phase.advanced"],
+    ]);
+    expect(rows.slice(0, START_EVENTS).every((r) => r.version === 0)).toBe(
+      true,
+    );
+
+    const [snap] = await db
+      .select({ state: snapshots.state })
+      .from(snapshots)
+      .where(eq(snapshots.game_id, gameId));
+    const scenario = getScenario("lc2-default")!;
+    const [game] = await db
+      .select({ seed: games.rng_seed })
+      .from(games)
+      .where(eq(games.game_id, gameId));
+    const rebuilt = replay(
+      scenario,
+      game!.seed,
+      rows
+        .slice(0, START_EVENTS)
+        .map((r) => ({ type: r.type, payload: r.payload }) as GameEvent),
+    );
+    expect(rebuilt).toEqual(snap!.state);
+  });
 });
 
 describe("projector sign-in (ARCH-036)", () => {
@@ -212,11 +248,11 @@ describe("one action end to end (#19)", () => {
     const rows = await db
       .select()
       .from(events)
-      .where(eq(events.game_id, gameId))
+      .where(and(eq(events.game_id, gameId), gt(events.seq, START_EVENTS)))
       .orderBy(asc(events.seq));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      seq: 1,
+      seq: 1 + START_EVENTS,
       version: 1,
       type: "trade.gift_sent",
       outcome: "applied",
@@ -262,7 +298,7 @@ describe("one action end to end (#19)", () => {
       .where(eq(events.game_id, gameId))
       .orderBy(asc(events.seq));
     expect(rows.at(-1)).toMatchObject({
-      seq: 2,
+      seq: 2 + START_EVENTS,
       version: 1,
       outcome: "rejected",
       error_code: "NOT_ENOUGH_RESOURCES",
