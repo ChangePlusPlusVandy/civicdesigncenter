@@ -6,6 +6,7 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isHealthResponse } from "@cs/shared";
 import { createApp } from "./app.ts";
+import { parseCorsOrigins } from "./cors.ts";
 
 let server: Server;
 let baseUrl: string;
@@ -19,7 +20,9 @@ beforeAll(async () => {
   );
   server = createApp({
     webDist,
-    corsOrigins: ["https://extra.example.org"],
+    isAllowedOrigin: parseCorsOrigins(
+      "https://extra.example.org/, https://civicdesigncenter-*-changeplusplus.vercel.app",
+    ),
   }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", resolve));
   baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
@@ -57,7 +60,7 @@ describe("server app", () => {
   });
 });
 
-describe("CORS", () => {
+describe("CORS (ARCH-062)", () => {
   const allowedOrigins = [
     "https://civicdesigncenter-abc123-changeplusplus.vercel.app",
     "https://extra.example.org",
@@ -100,7 +103,11 @@ describe("CORS", () => {
   it("sends no CORS headers to unlisted origins", async () => {
     for (const origin of [
       "https://evil.example.com",
-      "http://not-https.vercel.app",
+      "http://civicdesigncenter-abc-changeplusplus.vercel.app",
+      "https://evil.vercel.app",
+      "https://civicdesigncenter-x-attacker.vercel.app",
+      "https://civicdesigncenter-x-changeplusplus.vercel.app.evil.com",
+      "https://civicdesigncenter-x.evil-changeplusplus.vercel.app",
       "not a url",
     ]) {
       const res = await fetch(`${baseUrl}/api/healthz`, {
@@ -109,6 +116,17 @@ describe("CORS", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("access-control-allow-origin")).toBeNull();
     }
+  });
+});
+
+describe("parseCorsOrigins", () => {
+  it("refuses patterns that trust a whole hosting domain", () => {
+    for (const value of ["*", "https://*.vercel.app", "https://a-*.vercel.app"])
+      expect(() => parseCorsOrigins(value)).toThrow("CORS_ORIGINS");
+  });
+
+  it("allows nothing when unset", () => {
+    expect(parseCorsOrigins(undefined)("https://a.vercel.app")).toBe(false);
   });
 });
 

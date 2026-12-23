@@ -17,6 +17,8 @@ To stand up Azure App Service as a fallback, see [`../azure-appservice`](../azur
   goes in `.env`. Compose routes it to `http://server:3000`.
 - **GitHub Environment `droplet`** (`main` only): secrets `DROPLET_SSH_KEY`,
   `DROPLET_KNOWN_HOSTS`, `DROPLET_HOST`; variable `DROPLET_USER`.
+- **GitHub Environment `neon`** (`main` only): secret `DATABASE_URL_DIRECT`,
+  the direct Neon URL. Without it the workflow fails and nothing deploys.
 
 First time, as root: `bash bootstrap.sh --no-user` (installs Docker if
 missing, creates `/opt/citysettlers`, installs `deploy.sh`), then write `.env` (mode 600):
@@ -27,12 +29,13 @@ HOST_PORT=3000
 TUNNEL_TOKEN=<Cloudflare tunnel token>
 DATABASE_URL=<Neon pooled URL>
 SESSION_SECRET=<openssl rand -hex 32>
-CORS_ORIGINS=<Vercel origins, comma-separated>
+CORS_ORIGINS=https://civicdesigncenter-*-<Vercel team>.vercel.app
 ```
 
 ## Deploy
 
-`deploy-droplet.yml` runs after each `Server image` build on `main`. Its SSH
+`deploy-droplet.yml` runs after each `Server image` build on `main`. It waits
+for CI on that commit, migrates Neon (ARCH-075), then deploys. Its SSH
 key is restricted to `deploy.sh`, which downloads the compose file from the
 commit being deployed, pulls with the job's short-lived `GITHUB_TOKEN` (then
 logs out; no registry credential is stored on the host), runs `up -d` and waits

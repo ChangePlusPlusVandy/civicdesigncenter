@@ -1,136 +1,331 @@
 # Architecture
 
-City Settlers is a real-time multiplayer city-planning game played in a
-classroom. Each student has their own device, each team (city) shares a city
-view, and a projector shows the whole world. A teacher runs the game from a
-facilitator console.
+| Field         | Value                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Status        | Active                                                                                                |
+| Applies to    | `apps/web`, `apps/server`, `packages/*`, `deploy/*`                                                   |
+| Last reviewed | 2026-11-01                                                                                            |
+| Related       | #14–#19, #24–#26, #64, PR #75, PR #80, [`INTERACTIONS.md`](INTERACTIONS.md), [`EVENTS.md`](EVENTS.md) |
 
-## Tech stack
+## 1. Scope
 
-| Layer   | Choice                                                                                                                                                        |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`                                                                                    |
-| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                                                                                                    |
-| Engine  | Pure TypeScript package: game rules only, no I/O                                                                                                              |
-| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in the cloud                                                                                         |
-| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped per-player token carrying a role (`seat` default, `trader` later); no student accounts |
-| Tests   | Vitest (engine; server integration on in-memory PGlite), Playwright smoke test                                                                                |
-| Hosting | Server on the DigitalOcean droplet (Docker + Cloudflare Tunnel), Neon Postgres, Vercel previews                                                               |
+This document specifies the system's components, the action pipeline,
+real-time synchronization, identity, persistence and environments. Game rules
+are in [`GAME-RULES.md`](GAME-RULES.md); the event log is in
+[`EVENTS.md`](EVENTS.md); diagrams are in [`INTERACTIONS.md`](INTERACTIONS.md).
 
-## Repository layout
+Deployment model: one or more classroom devices per team, a projector showing
+the whole world, and a teacher running the game from a facilitator console.
+One server instance hosts all games.
+
+## 2. Technology stack
+
+| Layer   | Choice                                                                              | Status                                           |
+| ------- | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented (shell)                              |
+| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | HTTP: Implemented; Socket.IO: Implemented        |
+| Engine  | TypeScript package with no I/O                                                      | Core: Implemented; lifecycle: In review (PR #74) |
+| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                                      |
+| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Planned (#24)                                    |
+| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright smoke test        | Vitest implemented; Playwright planned (#39)     |
+| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                                      |
+
+## 3. Repository layout
+
+| Path               | Contents                                                                                        | Status                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `apps/web/`        | React client                                                                                    | Implemented                                      |
+| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                | Implemented (HTTP)                               |
+| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(state, audience)` | Core: Implemented; lifecycle: In review (PR #74) |
+| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                   | Partial                                          |
+| `scenarios/`       | Scenario JSON: `lc2-default.json` (engine work), `nashville-v1.json` (MVP)                      | `lc2-default`, `nashville-v1` (#38): Implemented |
+| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                          | Implemented                                      |
+| `docs/`            | Specifications                                                                                  | Implemented                                      |
+
+- ARCH-001: Internal packages export TypeScript source. Vite compiles them for
+  the web client; tsup bundles them into the server build.
+- ARCH-002: `packages/engine` MUST NOT import from `apps/*` or perform I/O.
+  `packages/shared` MUST NOT import Node-only modules.
+
+## 4. Action pipeline
+
+The server is authoritative. Clients send intents; only the server
+changes state. Status: Implemented for the per-game mutex
+(ARCH-011), de-duplication (ARCH-012), the conditional snapshot update
+(ARCH-013), `can()` and the logging of its `FORBIDDEN` (ARCH-014,
+ARCH-015) and rehydration (ARCH-053), on top of the validation, `reduce`,
+event and snapshot transaction, broadcast and ack of #19
+(`apps/server/src/game/pipeline.ts`, `apps/server/src/game/active-games.ts`).
+Not implemented: logging of `INVALID` attempts and of the ARCH-019
+refusals (projector, player without a team) required by ARCH-014; the event
+catalog has no type for them.
 
 ```
-apps/web/          React client
-apps/server/       Express + Socket.IO game server; serves apps/web/dist in production
-packages/engine/   reduce(scenario, state, action) -> { state, events } | RuleError
-packages/shared/   zod schemas and types: actions, socket events, projections, scenario
-scenarios/         scenario JSON (lc2-default.json for engine work, nashville-v1.json for the MVP)
-```
-
-Internal packages export TypeScript source. Vite compiles them for the web,
-and tsup bundles them into the server build.
-
-## How a game action flows
-
-The server is authoritative. Clients send intents; only the server changes state.
-
-```
-client  emit("action", { clientActionId, type, payload })
-server  auth middleware          -> actor { player | teacher, gameId, participantId, teamId, role }
-        per-game mutex           -> one action at a time per game
-        zod validation
-        can(role, action.type)   -> no? ack({ ok: false, code: 'FORBIDDEN' })
-        engine.reduce(...)       -> RuleError? ack({ ok: false, code })
-        DB transaction           -> insert events; update snapshot WHERE version = v (then v + 1)
-        broadcast                -> each audience gets its full projected state
+client  emit("action", { clientActionId, type, payload }, ack)
+server  auth middleware        -> session { gameId, teamId?, role } + actor { kind: player | teacher, participantId | teacherId }
+        per-game mutex         -> one action at a time per game
+        zod validation         -> invalid? ack({ ok: false, code: "INVALID" })
+        de-duplication         -> seen clientActionId? ack(original result)
+        can(role, type)        -> no? ack({ ok: false, code: "FORBIDDEN" })
+        team -> city           -> actor.cityId from teams.city_key
+        engine.reduce(...)     -> { ok: false, error }? ack({ ok: false, code: error.code })
+        DB transaction         -> map city ids to team rows; insert events; update snapshot WHERE version = v; version = v + 1
+        broadcast              -> each audience receives its full projection + version
         ack({ ok: true, version })
 ```
 
-- **Full-state projections, no diffs.** After every change, and on every
-  (re)connect, each audience (`player`, `team`, `projector`, `teacher`)
-  receives the complete state it is allowed to see, plus a `version`.
-  Clients ignore older versions.
-- **Hidden information stays on the server.** Sealed bids appear only in the
-  owning team's projection until the auction resolves.
-- **Rejected actions are logged too.** A `FORBIDDEN` or `RuleError` rejection
-  writes one event with `outcome: rejected` and its `error_code`, in its own
-  transaction; state and version do not change.
-- **Retries are safe.** `clientActionId` is de-duplicated per participant.
-- **Restarts are safe.** Active games rehydrate from their latest snapshot on
-  boot. There is one server instance and no Redis.
+- ARCH-010: Every state change MUST go through this pipeline. No other code
+  path writes game state.
+- ARCH-011: The server MUST process at most one action per game at a time.
+- ARCH-012: `clientActionId` MUST be de-duplicated per participant; a retried
+  action returns the original result and changes nothing.
+- ARCH-013: The snapshot update MUST be conditional on the expected
+  `version`. A version conflict aborts the transaction. The server then
+  reloads the snapshot and runs the action once more on it; a second
+  conflict acks `INTERNAL`. The transaction that logs a rejected action
+  checks the version the same way.
+- ARCH-014: A rejected action (`INVALID`, `FORBIDDEN` or a `RuleError`) MUST
+  write exactly one event with `outcome: rejected` and its `error_code`, in
+  its own transaction. State and version do not change.
+- ARCH-015: The `can(role, actionType)` table lives in `packages/shared` and
+  runs before the engine. Every player role is allowed every player action,
+  including gifts. A `players.role` value that is not in the table is
+  allowed no action.
+- ARCH-017: The server MUST translate the team's row id to its scenario city
+  id (`teams.city_key`) before calling the engine, and translate city ids
+  back to `team_id` when writing events (EVT-011).
+- ARCH-016: Acks carry `{ ok: true, version }` or `{ ok: false, code }`. Error
+  codes are stable strings.
+- ARCH-018: `clientActionId` is a string of 1–64 characters. A message
+  without one, or with keys beyond `clientActionId`, `type` and `payload`,
+  is `INVALID`.
+- ARCH-019: An action from a projector session, or from a player without a
+  team, is refused with `FORBIDDEN`. The server broadcasts only after the
+  transaction commits; an unexpected server error acks `INTERNAL` and logs
+  only the error's code or name.
 
-## Engine rules
+## 5. Real-time synchronization
 
-- Deterministic: the RNG seed and RNG state live in game state, and time is
-  passed in with the action. The engine never calls `Math.random()` or `Date.now()`.
-- Replay test: the event log plus the initial seed must reproduce the final snapshot.
-- Scenarios are data (JSON validated by a zod schema): resources, buildings,
-  map, cities, starting stats. Rules are written concretely for the current
-  scenario.
-- Deliberately not built yet: hex grids, pluggable rule modules.
+Status: Implemented. The gateway is `apps/server/src/realtime/`; the
+socket contract (`Audience`, event names, connect error codes) is
+`packages/shared/src/socket.ts`.
 
-## Data
+- ARCH-020: Socket.IO rooms exist per game, per team, per player, and one each
+  for the projector and the teacher.
+- ARCH-021: After every accepted action, and on every (re)connect, each
+  audience receives the complete state it is allowed to see plus `version`.
+  The server never sends diffs.
+- ARCH-022: Clients MUST discard any projection whose `version` is lower than
+  the one they hold.
+- ARCH-023: `project(state, audience)` is the only producer of client-bound
+  state.
 
-- `games`, `players` (with `role`, default `'seat'`), `teams`, `snapshots`
-  (state JSON + `version`), `events` (append-only), plus the Better Auth tables
-  and `game_roles`.
-- The event log is research data. It logs every state-changing game action
-  (not pure UI), at least everything LC2's logger did. Event columns:
-  `game_id`, `seq` (per game, gapless, unique with `game_id`), `round`,
-  `phase`, `ts` (server time), `actor_type`, `participant_id` (pseudonymous),
-  `team_id`, `type` (dotted, e.g. `auction.bid_changed`), `outcome`
-  (`accepted` / `rejected`), `error_code`, `client_action_id`, `payload` (with
-  `before` / `after` for every change) and `schema_version`.
-- System events (per-building production, per-city stats) carry their inputs
-  and the reason, e.g. a building skipped for lack of workers.
-- Snapshots: keep one per round, not only the latest.
-- Event types and payloads: [`EVENTS.md`](EVENTS.md). Never log personal
-  information.
-- The repo is public: no real data, secrets or student information in it. Seed data is synthetic.
+| Audience    | Receives                                                                                                         | Room       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- | ---------- |
+| `team`      | Own resources, stats, plot, storage, own sealed bids, visible map window, public auction state, own gift history | per team   |
+| `player`    | Student view; same data as `team`                                                                                | per player |
+| `projector` | Whole map, every city's public stats, round, phase, ready count; no bid amounts                                  | per game   |
+| `teacher`   | Full state, including all sealed bids                                                                            | per game   |
 
-## Identity
+- ARCH-024: Sealed bids MUST appear only in the owning team's and the
+  teacher's projections until the lot resolves.
+- ARCH-025: The main game uses the default namespace `/`. The server sends
+  `state` with `{ version, state }`, where `state` is the projection; the
+  client sends `action` (§4).
+- ARCH-026: The server MUST authenticate a socket before it joins any room.
+  A refused connection receives a `connect_error` whose message is
+  `UNAUTHORIZED` (missing, unknown, replaced or kicked credentials) or
+  `INTERNAL`.
+- ARCH-027: Every player role receives the `team` audience through its team
+  room. A player without a team receives the `team` projection with
+  `cityId: null` and `city: null` through its player room. The `player`
+  audience is reserved for the per-student trade-only view.
+- ARCH-028: Only the teacher projection contains `seed` and `rng`. Every
+  other projection is built from an allow-list of fields, so new state
+  reaches an audience only when its projection names it.
+- ARCH-029: The `team` projection carries the stocks of the features inside
+  the team's view (RULE-032); the projector and the teacher receive every
+  feature's stocks. Status: Planned (#20); the `team` projection carries no
+  feature stocks until then.
 
-- **Players** join with a room code and a username (unique per game,
-  profanity-filtered). The server returns a token that the client keeps in
-  `localStorage` and sends in the Socket.IO `auth` payload and the
-  `Authorization` header. Teachers can assign teams, kick, rename, reset a
-  seat, and lock the room.
-- **Teachers** sign up with an invite code and log in with email + password or
-  Google. Google sign-in only works on the staging origin (added once staging is
-  live); until then, and on Vercel previews, use email + password. Every teacher action checks `game_roles`.
-- **Player roles (planned).** Each player has a `role`: `seat` (a shared team
-  device: all team actions and the city view; the default) or `trader` (a
-  personal device: the team's trade view and trade actions only). A trader's
-  token inherits from the same game-scoped token, so there are still no
-  student accounts. The `can(role, actionType)` table lives in
-  `packages/shared` and is checked before the engine; for now every role may
-  do everything. The trader view is built after the design conversation.
+| Room                         | Members                         |
+| ---------------------------- | ------------------------------- |
+| `game:<gameId>`              | Every socket of the game        |
+| `game:<gameId>:team:<id>`    | Players of team `teams.team_id` |
+| `game:<gameId>:player:<pid>` | Sockets of one `participantId`  |
+| `game:<gameId>:projector`    | Projector sockets               |
+| `game:<gameId>:teacher`      | Teacher sockets                 |
 
-## Environments
+## 6. Identity and access
+
+### 6.1 Players
+
+- ARCH-030: `POST /api/games/:code/join` with `{ username }` creates a
+  player (username unique per game, profanity-filtered) and returns a
+  game-scoped token and a PIN. The server generates the PIN at random and
+  rejects candidates that fail a filter (offensive or trivially guessable
+  values). With `{ username, pin }` it re-joins (ARCH-033). The server stores
+  only hashes of the token and the PIN. Status: Planned (#24).
+- ARCH-031: Token claims: `gameId`, `participantId`, `teamId`, `role`.
+  `role` defaults to `seat`.
+- ARCH-032: The client keeps the token in `localStorage` and sends it in the
+  Socket.IO `auth` payload and the `Authorization` header.
+- ARCH-033: Re-join: the same username and PIN issue a new token for the same
+  `participantId`. The server overwrites `players.token_hash` with the new
+  token's hash, so the previous token no longer authenticates. The PIN check
+  and the overwrite MUST run as one conditional update in a single
+  transaction.
+- ARCH-034: There are no student accounts. `participantId` is a
+  random UUID and is the only player identifier in logs.
+- ARCH-035: On re-join the server MUST disconnect every socket opened with
+  the previous token.
+
+- ARCH-036: Until projector sign-in exists (#24), a projector authenticates
+  with `auth: { roomCode, projectorKey }`. The key is the base64url
+  HMAC-SHA256 of `projector:<gameId>:<roomCode>` under `SESSION_SECRET`.
+  The session receives only the `projector` audience and cannot act
+  (ARCH-019). With `NODE_ENV=production` and the `.env.example` value of
+  `SESSION_SECRET`, every projector is refused. Status: Implemented;
+  temporary.
+
+### 6.2 Teachers
+
+- ARCH-040: Teachers sign up with an invite code and sign in with email +
+  password or Google, via Better Auth. Google sign-in is enabled only on the
+  staging origin; previews use email + password.
+- ARCH-041: Every teacher action MUST check `game_roles` for the target game.
+- ARCH-042: Teacher moderation: assign teams, kick, rename, reset a seat,
+  lock the room.
+
+## 7. Persistence
+
+- ARCH-050: Tables: `games`, `teams`, `players` (with `role`, text, default
+  `seat`), `game_roles`, `snapshots` (state JSON + `version`), `events`
+  (append-only), plus the Better Auth tables. A team that has events cannot
+  be deleted on its own; deleting its game removes both (EVT-001). The schema is
+  `apps/server/src/db/drizzle-schema.ts`; migrations are in
+  `apps/server/drizzle/`. Status: Implemented.
+- ARCH-051: The database driver is chosen by `DATABASE_URL`: blank selects
+  PGlite in `apps/server/.pglite/`; otherwise `pg`. The PGlite folder and
+  the repo-root `.env` MUST resolve to the same files whether the server
+  runs from source or from the built bundle (`dist/`), and whatever folder it
+  starts in. Outside a repo checkout (a deployed image) no `.env` is read and
+  PGlite uses the working directory.
+- ARCH-052: The server keeps the latest snapshot per game for rehydration
+  (one `snapshots` row per game) and one snapshot per round for research and
+  replay (the `round.snapshot` event, EVT-007).
+- ARCH-053: On boot the server rehydrates every game whose phase is not
+  `ended` from its latest snapshot and keeps it in memory; a game created
+  after boot is loaded on first use. `replay(scenario, seed, events)`
+  (RULE-004) rebuilds the same state from the event log and is the fallback
+  and the audit check. Status: Implemented for the snapshot load;
+  Planned (#21) for unloading ended games; `replay` fallback not
+  implemented.
+- ARCH-054: The event log schema and catalog are specified in
+  [`EVENTS.md`](EVENTS.md).
+- ARCH-055: `games.phase` and `games.paused` hold the latest snapshot's
+  `phase` and `paused` (GAME-RULES §3). The server MUST update them in the
+  same transaction as the snapshot.
+- ARCH-056: Migrations and `drizzle-kit` manage only the tables in ARCH-050.
+  `drizzle.config.ts` excludes `sandbox_*`, so `drizzle-kit` never alters or
+  drops the sandbox tables (ARCH-091).
+
+## 8. HTTP surface
+
+| Method | Path                       | Purpose                                 | Status        |
+| ------ | -------------------------- | --------------------------------------- | ------------- |
+| GET    | `/healthz`, `/api/healthz` | `{ ok: true, engineVersion }`           | Implemented   |
+| POST   | `/api/games/:code/join`    | Player join and re-join                 | Planned (#24) |
+| POST   | `/api/demo/games`          | Temporary demo game creation (ARCH-063) | Implemented   |
+| *      | `/api/auth/*`              | Better Auth                             | Planned (#24) |
+| GET    | any other non-API path     | SPA `index.html` fallback (production)  | Implemented   |
+
+- ARCH-060: Unknown `/api/*` paths return `404 { error: "not_found" }`.
+- ARCH-061: In production the server serves `apps/web/dist` and leaves `/api`
+  and `/socket.io` to their handlers.
+- ARCH-062: CORS, for HTTP and Socket.IO, allows only the server's own
+  origin and the origins in `CORS_ORIGINS`. An entry may hold one `*` between
+  two fixed parts of a host label, to match this project's Vercel previews.
+  The server MUST refuse to start on a pattern that matches a whole hosting
+  domain, such as `https://*.vercel.app`.
+- ARCH-063: Until the facilitator console and player join exist (#24, #36),
+  `POST /api/demo/games` with `Authorization: Bearer <DEMO_SECRET>` creates
+  a game of `lc2-default` in one transaction: one team and one seat per
+  scenario city, and the snapshot at version 0. It returns
+  `{ roomCode, projectorKey, seats: [{ cityId, cityName, token }] }`. A
+  wrong or missing secret returns `401`. The route exists only while
+  `DEMO_SECRET` is set. Status: Implemented; temporary.
+
+## 9. Environments
 
 | Env        | Web                                         | API        | DB                                         |
 | ---------- | ------------------------------------------- | ---------- | ------------------------------------------ |
 | Local      | Vite :5173, proxies `/api` and `/socket.io` | :3000      | PGlite in `./.pglite/`, or optional Docker |
-| CI         | —                                           | tests only | in-memory PGlite                           |
+| CI         | —                                           | tests only | In-memory PGlite                           |
 | PR preview | Vercel (`VITE_API_URL` = staging)           | Droplet    | Neon                                       |
 | Staging    | Served by the server (same origin)          | Droplet    | Neon                                       |
 | Production | Served by the server (same origin)          | Droplet    | Neon                                       |
 
-- **Database:** Neon Postgres is the shared database for demos and staging.
-  Local development and CI never touch it.
-- **Migrations:** on push to `main`, after CI passes, GitHub Actions runs
-  migrations against Neon (`DATABASE_URL_DIRECT` secret).
-- **Server hosting:** staging, and production for playtests, run on the
-  stakeholder's existing DigitalOcean droplet: the server image from GHCR
-  behind a Cloudflare Tunnel. GitHub Actions redeploys after every image build on
-  `main` through the GitHub Environment `droplet` and a deploy key limited to
-  `deploy.sh`. It is a shared machine, so changes there are additive only. See
-  `deploy/droplet/README.md`.
-- **Fallback:** none running. Azure App Service was the interim host and was
-  retired once the droplet was live; `deploy/azure-appservice/README.md`
-  recreates it if needed.
-  For local demos: `npm run build && NODE_ENV=production npm start` with
-  `DATABASE_URL` set to Neon.
-- CORS allows only the server's own origin and Vercel preview URLs.
-- Configuration is in `.env.example`. Real values live in GitHub Actions,
-  Vercel and the server's environment, never in the repo.
+- ARCH-070: Local development and CI MUST NOT connect to Neon.
+- ARCH-071: On push to `main`, GitHub Actions builds the server image to
+  GHCR (`image.yml`) and then redeploys the droplet through the `droplet`
+  environment (`deploy-droplet.yml`). Status: Implemented. See
+  [`deploy/droplet/README.md`](../deploy/droplet/README.md).
+- ARCH-075: On push to `main`, after CI passes, GitHub Actions MUST run
+  migrations against Neon using `DATABASE_URL_DIRECT` before the deploy. The
+  `migrate` job of `deploy-droplet.yml` does this in the `neon` environment
+  (`main` only); the deploy job needs it to succeed. Status: Implemented.
+- ARCH-072: The droplet is a shared host: changes there are additive only.
+- ARCH-073: No fallback host is running. `deploy/azure-appservice/README.md`
+  recreates Azure App Service if needed. For a local demo:
+  `npm run build && NODE_ENV=production npm start` with `DATABASE_URL` set to
+  Neon.
+- ARCH-074: Configuration variables are listed in `.env.example`. Real values
+  live in GitHub Actions, Vercel and the server environment, never in the
+  repository.
+
+## 10. Security requirements
+
+Derived from LC2's known defects (no server-side checks, all data published to
+all clients, hard-coded credentials).
+
+- ARCH-080: The server MUST authenticate every socket connection and HTTP
+  request that touches a game.
+- ARCH-081: The server MUST validate every action payload with zod before it
+  reaches the engine.
+- ARCH-082: The server MUST NOT send password hashes, token hashes, other
+  teams' private data or sealed bids outside ARCH-024.
+- ARCH-083: Credentials and secrets MUST come from the environment.
+- ARCH-084: Phases and turn order MUST be enforced by the engine on the
+  server, never only in the UI.
+
+## 11. Idle-builder sandbox
+
+Status: Implemented. The sandbox is a separate prototype game
+(`packages/idle`, `apps/server/src/sandbox`) that runs beside the main game
+without sharing its engine, tables or routes. The design is in
+[`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md); its events are in
+[`EVENTS.md`](EVENTS.md) §7.
+
+| Part      | Value                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------- |
+| REST      | `/api/sandbox/games`, `/api/sandbox/games/:code`, `…/join`, `…/log`, `…/export/:kind`    |
+| Socket.IO | Namespace `/sandbox`; client events `action`, `admin`; server events `state`, `events`   |
+| Tables    | `sandbox_games` (one snapshot per game), `sandbox_events` (the log)                      |
+| Config    | `DATABASE_URL`, or a PGlite folder in `SANDBOX_PGLITE_DIR` (default `./.pglite-sandbox`) |
+
+- ARCH-090: The sandbox follows the action pipeline rules ARCH-010, ARCH-012,
+  ARCH-021, ARCH-022 and ARCH-081 within its own namespace and tables.
+- ARCH-091: The sandbox MUST NOT read or write the main game's tables, and
+  its tables carry the `sandbox_` prefix.
+- ARCH-092: The server MUST reject any sandbox socket message larger than
+  16 KB.
+- ARCH-093: An error while handling one sandbox message MUST fail only that
+  message, with code `INTERNAL`, and MUST NOT stop the process.
+- ARCH-094: The server MUST remember each participant's recent
+  `clientActionId`s in the saved game, so a retry after a restart is not
+  applied twice.
+- ARCH-095: A failed save MUST keep its unsaved log rows for the next save.
+  Rows are written at most 1,000 per statement.
+- ARCH-096: With `NODE_ENV=production`, the server MUST exit at startup with
+  a message when neither `DATABASE_URL` nor `SANDBOX_PGLITE_DIR` is set.

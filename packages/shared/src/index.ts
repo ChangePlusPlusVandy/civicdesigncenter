@@ -24,3 +24,9 @@ export function normalizeRoomCode(code: string | undefined): string | null {
   const normalizedCode = code.trim().toUpperCase();
   return ROOM_CODE_PATTERN.test(normalizedCode) ? normalizedCode : null;
 }
+
+export * from "./actions.ts";
+export * from "./demo.ts";
+export * from "./permissions.ts";
+export * from "./scenario.ts";
+export * from "./socket.ts";
