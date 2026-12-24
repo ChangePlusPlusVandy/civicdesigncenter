@@ -7,7 +7,7 @@ import type { Live } from "../useRoom";
 import { AuctionPanel } from "./AuctionPanel";
 import { BuildPanel } from "./BuildPanel";
 import { CityMap } from "./CityMap";
-import { Tabs, Warning } from "./controls";
+import { Offline, Tabs } from "./controls";
 import { GiftNotice, GiftPanel } from "./GiftPanel";
 import { LotResults } from "./LotResults";
 import { PhaseBar } from "./PhaseBar";
@@ -158,14 +158,7 @@ export function CityScreen({
   return (
     <main className="flex min-h-dvh flex-col gap-3 bg-background p-3 lg:h-dvh lg:min-h-[36rem]">
       <PhaseBar {...{ live, seat, now, act }} />
-      {connected ? null : (
-        <div role="status">
-          <Warning>
-            You&apos;re offline. You can look around, but nothing you do counts
-            until you&apos;re connected again.
-          </Warning>
-        </div>
-      )}
+      {connected ? null : <Offline />}
       <StatusStrip live={live} city={state.city} />
       <div className="flex flex-1 flex-col gap-3 lg:grid lg:min-h-0 lg:grid-cols-[2fr_3fr] lg:grid-rows-1">
         {mapFirst ? [mapColumn, panelColumn] : [panelColumn, mapColumn]}

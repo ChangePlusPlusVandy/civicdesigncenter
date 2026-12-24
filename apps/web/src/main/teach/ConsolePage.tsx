@@ -11,6 +11,7 @@ import { useRoom } from "../useRoom";
 import { ActivityTab } from "./console/ActivityTab";
 import { AuctionTab } from "./console/AuctionTab";
 import { CitiesTab } from "./console/CitiesTab";
+import { DebugTab } from "./console/DebugTab";
 import { Header } from "./console/Header";
 import { Lobby } from "./console/Lobby";
 import { MapTab } from "./console/MapTab";
@@ -27,6 +28,7 @@ const TABS = [
   { id: "nature", name: "Nature" },
   { id: "activity", name: "Activity" },
   { id: "tools", name: "Tools" },
+  { id: "debug", name: "Debug" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -162,6 +164,14 @@ function Console({ game }: { game: GameDetails }) {
               ) : null}
               {active === "tools" ? (
                 <ToolsTab {...parts} game={game} notify={notify} />
+              ) : null}
+              {active === "debug" ? (
+                <DebugTab
+                  live={live}
+                  gameId={game.gameId}
+                  hideBids={hideBids}
+                  onHideBids={setHideBids}
+                />
               ) : null}
             </div>
           </div>

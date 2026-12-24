@@ -12,25 +12,31 @@ To stand up Azure App Service as a fallback, see [`../azure-appservice`](../azur
 - **Ports:** 80/443 are already bound by another app, so traffic comes in
   through a Cloudflare named tunnel (no inbound ports). The server also binds
   `127.0.0.1:${HOST_PORT}` (default 3000) for debugging.
-- **Tunnel:** `cloudflared tunnel login`, `tunnel create citysettlers`,
-  `tunnel route dns citysettlers <subdomain>`; `tunnel token citysettlers`
-  goes in `.env`. Compose routes it to `http://server:3000`.
+- **Tunnel:** use the existing Cloudflare tunnel; do not create another. In
+  the Cloudflare dashboard, its public hostname (the subdomain) must point to
+  `http://server:3000`. Its token is `TUNNEL_TOKEN` in `.env`.
 - **GitHub Environment `droplet`** (`main` only): secrets `DROPLET_SSH_KEY`,
   `DROPLET_KNOWN_HOSTS`, `DROPLET_HOST`; variable `DROPLET_USER`.
 - **GitHub Environment `neon`** (`main` only): secret `DATABASE_URL_DIRECT`,
   the direct Neon URL. Without it the workflow fails and nothing deploys.
 
-First time, as root: `bash bootstrap.sh --no-user` (installs Docker if
-missing, creates `/opt/citysettlers`, installs `deploy.sh`), then write `.env` (mode 600):
+First time, as root on the droplet:
 
 ```sh
-COMPOSE_FILE=compose.tunnel.yml
-HOST_PORT=3000
-TUNNEL_TOKEN=<Cloudflare tunnel token>
-DATABASE_URL=<Neon pooled URL>
-SESSION_SECRET=<openssl rand -hex 32>
-CORS_ORIGINS=https://civicdesigncenter-*-<Vercel team>.vercel.app
+base=https://raw.githubusercontent.com/ChangePlusPlusVandy/civicdesigncenter/main/deploy/droplet
+curl -fsSLO "$base/bootstrap.sh" && curl -fsSLO "$base/configure.sh"
+bash bootstrap.sh --no-user
+bash configure.sh
 ```
+
+`bootstrap.sh` installs Docker if missing, creates `/opt/citysettlers` and
+installs `deploy.sh`. `configure.sh` asks for the public address, the tunnel
+token, the Neon pooled URL and the teacher invite code, writes `.env`
+(mode 600) with a new `SESSION_SECRET`, starts the containers and checks the
+public address. Run it again to change a setting. It keeps `SESSION_SECRET`,
+because a new one signs every teacher out and voids every PIN. Optional
+settings (`CORS_ORIGINS`, Google sign-in) go in `.env` by hand; see
+[`.env.example`](../../.env.example).
 
 ## Deploy
 

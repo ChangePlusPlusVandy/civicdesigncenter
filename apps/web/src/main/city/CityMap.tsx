@@ -54,12 +54,14 @@ export function CityMap({
   const label = (cell: Cell) => {
     const content = contentOf(scenario, state.buildings, cell);
     if (content.kind === "building") {
-      const { type, running, city: owner } = content.building;
-      const whose = owner === city.id ? "" : `, ${cityName(scenario, owner)}`;
-      return `${buildingName(scenario, type)}${whose}, ${running ? "on" : "off"}`;
+      const { type, running } = content.building;
+      return `${buildingName(scenario, type)}, ${running ? "on" : "off"}`;
     }
     if (content.kind === "feature") {
       return featureName(scenario, content.feature);
+    }
+    if (content.city && content.city !== city.id) {
+      return `land of ${cityName(scenario, content.city)}`;
     }
     const touches = content.touches.map((id) => featureName(scenario, id));
     return touches.length > 0

@@ -100,8 +100,17 @@ function join(auth: Record<string, unknown>) {
   return { socket, received, first };
 }
 
-const nextState = (socket: Socket) =>
-  new Promise<Msg>((resolve) => socket.once(GAME_SOCKET_EVENTS.state, resolve));
+// A joining player makes the server resend the current version (ARCH-037), so
+// wait for the version, not for the next message.
+const stateAt = (socket: Socket, version: number) =>
+  new Promise<Msg>((resolve) => {
+    const check = (m: Msg) => {
+      if (m.version < version) return;
+      socket.off(GAME_SOCKET_EVENTS.state, check);
+      resolve(m);
+    };
+    socket.on(GAME_SOCKET_EVENTS.state, check);
+  });
 
 const send = (socket: Socket, message: unknown) =>
   socket
@@ -206,8 +215,8 @@ describe("one action end to end (#19)", () => {
     expect(r0.state).toMatchObject({ audience: "team", cityId: "red" });
     expect(g0.state).toMatchObject({ audience: "team", cityId: "green" });
 
-    const projectorNext = nextState(projector.socket);
-    const greenNext = nextState(green.socket);
+    const projectorNext = stateAt(projector.socket, 1);
+    const greenNext = stateAt(green.socket, 1);
     const reply = await send(red.socket, gift("skeleton-1", 1));
     expect(reply).toEqual({ ok: true, version: 1 });
 

@@ -56,9 +56,6 @@ changes state. Status: Implemented for the per-game mutex
 ARCH-015) and rehydration (ARCH-053), on top of the validation, `reduce`,
 event and snapshot transaction, broadcast and ack of #19
 (`apps/server/src/game/pipeline.ts`, `apps/server/src/game/active-games.ts`).
-Not implemented: logging of `INVALID` attempts and of the ARCH-019
-refusals (projector, player without a team) required by ARCH-014; the event
-catalog has no type for them.
 
 ```
 client  emit("action", { clientActionId, type, payload }, ack)
@@ -78,15 +75,19 @@ server  auth middleware        -> session { gameId, teamId?, role } + actor { ki
   path writes game state.
 - ARCH-011: The server MUST process at most one action per game at a time.
 - ARCH-012: `clientActionId` MUST be de-duplicated per participant; a retried
-  action returns the original result and changes nothing.
+  action returns the original result and changes nothing, also when its
+  payload differs.
 - ARCH-013: The snapshot update MUST be conditional on the expected
   `version`. A version conflict aborts the transaction. The server then
   reloads the snapshot and runs the action once more on it; a second
   conflict acks `INTERNAL`. The transaction that logs a rejected action
   checks the version the same way.
-- ARCH-014: A rejected action (`INVALID`, `FORBIDDEN` or a `RuleError`) MUST
-  write exactly one event with `outcome: rejected` and its `error_code`, in
-  its own transaction. State and version do not change.
+- ARCH-014: An action that `can()` or the engine rejects (`FORBIDDEN` or a
+  `RuleError`) MUST write exactly one event with `outcome: rejected` and its
+  `error_code`, in its own transaction. State and version do not change. The
+  engine returns only the error; the server builds the event. `INVALID`
+  messages and the ARCH-019 refusals are acked and not logged: they are not
+  decisions a student made.
 - ARCH-015: The `can(role, actionType)` table lives in `packages/shared` and
   runs before the engine. Every player role is allowed every player action,
   including gifts. A `players.role` value that is not in the table is
@@ -123,7 +124,7 @@ socket contract (`Audience`, event names, connect error codes) is
 | Audience    | Receives                                                                                                                                                      | Room       |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | `team`      | Own resources, stats, plot, storage, own sealed bids, visible map window, public auction state, own gift history                                              | per team   |
-| `player`    | Student view; same data as `team`                                                                                                                             | per player |
+| `player`    | Same data as `team`; no screen uses it                                                                                                                        | per player |
 | `projector` | Whole map, every city's public stats and wealth, round, phase, ready count, lots and their results, who gave to whom; no open bids, resources or gift amounts | per game   |
 | `teacher`   | Full state, including all sealed bids                                                                                                                         | per game   |
 
@@ -140,7 +141,7 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-027: Every player role receives the `team` audience through its team
   room. A player without a team receives the `team` projection with
   `cityId: null` and `city: null` through its player room. The `player`
-  audience is reserved for the per-student trade-only view.
+  audience is unused: the trade view (REQ-004) shows the `team` projection.
 - ARCH-028: Only the teacher projection contains `seed` and `rng`. Every
   other projection is built from an allow-list of fields, so new state
   reaches an audience only when its projection names it.
@@ -238,10 +239,10 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-053: On boot the server rehydrates every game whose phase is not
   `ended` from its latest snapshot and keeps it in memory; a game created
   after boot is loaded on first use. `replay(scenario, seed, events)`
-  (RULE-004) rebuilds the same state from the event log and is the fallback
-  and the audit check. Status: Implemented for the snapshot load;
-  Planned (#21) for unloading ended games; `replay` fallback not
-  implemented.
+  (RULE-004) rebuilds the same state from the event log; the tests use it and
+  the server does not. In production without `DATABASE_URL` (a sandbox-only
+  server) boot skips this step. Status: Implemented; Planned (#21) for
+  unloading ended games.
 - ARCH-054: The event log schema and catalog are specified in
   [`EVENTS.md`](EVENTS.md).
 - ARCH-055: `games.phase` and `games.paused` hold the latest snapshot's

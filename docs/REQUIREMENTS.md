@@ -1,11 +1,11 @@
 # Product requirements
 
-| Field         | Value                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------- |
-| Status        | Active                                                                                |
-| Applies to    | The whole product                                                                     |
-| Last reviewed | 2026-11-01                                                                            |
-| Related       | [`GAME-RULES.md`](GAME-RULES.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), #27, #43, #50 |
+| Field         | Value                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| Status        | Active                                                                           |
+| Applies to    | The whole product                                                                |
+| Last reviewed | 2026-11-01                                                                       |
+| Related       | [`GAME-RULES.md`](GAME-RULES.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), #27, #43 |
 
 ## 1. Scope
 
@@ -43,7 +43,7 @@ Out of scope:
 | REQ-001 | Home                | `/`                        | —                   | Implemented                                                       |
 | REQ-002 | Join                | `/join`                    | —                   | Implemented                                                       |
 | REQ-003 | City view           | `/city/:code`              | `team`              | Implemented                                                       |
-| REQ-004 | Student view        | `/play/:code`              | `player`            | Deferred (#43, #34, #67)                                          |
+| REQ-004 | Trade view          | `/play/:code`              | `team`              | Implemented                                                       |
 | REQ-005 | Projector view      | `/projector/:code`         | `projector`         | Implemented                                                       |
 | REQ-006 | Facilitator console | `/teach`, `/teach/:gameId` | `teacher`           | Implemented                                                       |
 | REQ-007 | Walking skeleton    | —                          | —                   | Withdrawn (#91)                                                   |
@@ -56,8 +56,7 @@ Out of scope:
 - REQ-011: The form MUST accept a username of 2–24 characters, unique within
   the game and passing a profanity filter (server-side, #24).
 - REQ-012: On success the client MUST store the player token in
-  `localStorage` and open the city view. Until the student view (REQ-004) is
-  designed, `/play/:code` and `/city/:code` render the same city view.
+  `localStorage` and open the city view.
 - REQ-013: On first join the server MUST issue the player a random PIN
   (ARCH-030). A player MUST be able to re-join the same game with the same
   username and PIN.
@@ -80,11 +79,21 @@ The shared team view. Join lands every player here. It MUST provide:
 - REQ-028: After the auction, the result of every lot; after resolution, what
   each of the team's buildings made or why it was skipped.
 
+### 3.2.1 Trade view (REQ-004)
+
+LC2's player screen: only the trading, for a student's own device.
+
+- REQ-029: It MUST show the phase, the city's status and gifting (REQ-023 –
+  REQ-026). Every player may open it and trade; there is no trader role and no
+  approval (RULE-102). The player's name button switches between this view and
+  the city view.
+
 ### 3.3 Projector view (REQ-005)
 
 - REQ-030: MUST show the whole world map with every city.
 - REQ-031: MUST show the room code, round, phase and each city's public stats.
-- REQ-032: MUST NOT show sealed bid amounts or any team-private data.
+- REQ-032: MUST NOT show sealed bid amounts or any team-private data. As in
+  LC2, it shows who gave to whom, newest first, without amounts.
 - REQ-033: MUST NOT accept input.
 
 ### 3.3.1 Walking skeleton (REQ-007)
@@ -108,13 +117,15 @@ projector view and the facilitator console replace these screens.
 - REQ-046: Hide sealed bids by default, because a teacher may mirror the
   screen.
 - REQ-047: Show the game's event log and download it (§3.6).
+- REQ-048: Show the raw projection and the raw event log, live, for debugging.
+  They hold sealed bids, so they stay hidden while bids are hidden (REQ-046).
 
 ### 3.5 Scenarios
 
 - REQ-050: Rules data (resources, buildings, map, cities, starting stats) MUST
   come from a scenario JSON file validated by a zod schema.
 - REQ-051: Teachers SHOULD be able to upload and download a scenario JSON file
-  (#49).
+  from the new-game form.
 - REQ-052: The new-game form MUST let a teacher change a built-in scenario
   before creating the game: cities, starting stock and stats, auction
   parameters, buildings, features and city rules (GAME-RULES §13). It MUST
@@ -143,7 +154,7 @@ Status: Implemented in the facilitator console.
 | REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (load test #30).                                                                                              |
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                             |
 | REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                    |
-| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA (audit #50). The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles.                                          |
+| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles.                                                       |
 | REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username. Logs use pseudonymous IDs (EVENTS §2).                                                         |
 | REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                          |
 | REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                 |

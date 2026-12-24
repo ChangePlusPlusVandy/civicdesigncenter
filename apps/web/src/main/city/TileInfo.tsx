@@ -128,36 +128,26 @@ function BuildingInfo({
   building,
   touches,
 }: Props & { building: BuildingState; touches: string[] }) {
-  const { scenario, state } = live;
+  const { scenario } = live;
   const [removing, setRemoving] = useState(false);
-  const own = building.city === state.cityId;
   const name = buildingName(scenario, building.type);
   const near = buildingOf(scenario, building.type)?.adjacency;
   const reason = blocked("removeBuilding", now);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <Title
-          icon={icon(building.type)}
-          name={own ? name : `${name} (${cityName(scenario, building.city)})`}
-        />
-        {own ? (
-          <div className="flex items-center gap-1">
-            <BuildingSwitch {...{ live, now, act, building }} />
-            <Button
-              variant="outline"
-              className="h-11 px-3"
-              disabled={reason !== null}
-              onClick={() => setRemoving(true)}
-            >
-              Remove
-            </Button>
-          </div>
-        ) : (
-          <span className="text-sm font-semibold">
-            {building.running ? "On" : "Off"}
-          </span>
-        )}
+        <Title icon={icon(building.type)} name={name} />
+        <div className="flex items-center gap-1">
+          <BuildingSwitch {...{ live, now, act, building }} />
+          <Button
+            variant="outline"
+            className="h-11 px-3"
+            disabled={reason !== null}
+            onClick={() => setRemoving(true)}
+          >
+            Remove
+          </Button>
+        </div>
       </div>
       {/* Two columns on a short laptop window, so the map keeps its size. */}
       <BuildingFacts
@@ -173,7 +163,7 @@ function BuildingInfo({
           </Fact>
         ) : null}
       </BuildingFacts>
-      {own && reason ? (
+      {reason ? (
         <p className="mt-1 text-sm leading-5 text-muted-foreground">{reason}</p>
       ) : null}
       {removing ? (

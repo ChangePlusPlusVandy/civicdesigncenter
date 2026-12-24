@@ -24,7 +24,8 @@ and the input to replay (RULE-004) and export (#48).
 - EVT-002: Pure UI interactions MUST NOT be logged: opening panels, hovering,
   scrolling, marking a gift notification as read.
 - EVT-003: Rejected attempts MUST be logged with `outcome: rejected` and an
-  `error_code`, in their own transaction, with no state change (ARCH-014).
+  `error_code`, in their own transaction, with no state change. Malformed
+  messages and players without a team are exempt (ARCH-014).
 - EVT-004: Every change MUST record the value before and after, or the delta
   when the full value is large.
 - EVT-005: Events caused by a player action MUST carry `team_id` and the

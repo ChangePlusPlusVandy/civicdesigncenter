@@ -1,5 +1,6 @@
 import { Check, Pause, Users } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import type { TeamProjection } from "@cs/engine";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,11 +17,13 @@ export function PhaseBar({
   seat,
   now,
   act,
+  tradeOnly = false,
 }: {
   live: Live<TeamProjection>;
   seat: Seat;
   now: Situation;
   act: Act;
+  tradeOnly?: boolean;
 }) {
   const { scenario, state, room } = live;
   const [showTeam, setShowTeam] = useState(false);
@@ -126,6 +129,14 @@ export function PhaseBar({
               </li>
             ))}
           </ul>
+          <Button asChild variant="outline" className="mt-4 h-11 w-full">
+            <Link
+              to={`/${tradeOnly ? "city" : "play"}/${room.roomCode}`}
+              onClick={() => setShowTeam(false)}
+            >
+              {tradeOnly ? "Show the whole city" : "Show only trading"}
+            </Link>
+          </Button>
         </Modal>
       ) : null}
     </header>
