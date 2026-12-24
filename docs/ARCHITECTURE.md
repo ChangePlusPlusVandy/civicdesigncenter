@@ -20,27 +20,27 @@ One server instance hosts all games.
 
 ## 2. Technology stack
 
-| Layer   | Choice                                                                              | Status                                           |
-| ------- | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented (shell)                              |
-| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | HTTP: Implemented; Socket.IO: Implemented        |
-| Engine  | TypeScript package with no I/O                                                      | Core: Implemented; lifecycle: In review (PR #74) |
-| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                                      |
-| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Planned (#24)                                    |
-| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright smoke test        | Vitest implemented; Playwright planned (#39)     |
-| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                                      |
+| Layer   | Choice                                                                              | Status                                     |
+| ------- | ----------------------------------------------------------------------------------- | ------------------------------------------ |
+| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented                                |
+| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | Implemented                                |
+| Engine  | TypeScript package with no I/O                                                      | Implemented                                |
+| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                                |
+| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Implemented; Google untested               |
+| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright smoke test        | Implemented; Playwright runs locally (#39) |
+| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                                |
 
 ## 3. Repository layout
 
-| Path               | Contents                                                                                        | Status                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `apps/web/`        | React client                                                                                    | Implemented                                      |
-| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                | Implemented (HTTP)                               |
-| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(state, audience)` | Core: Implemented; lifecycle: In review (PR #74) |
-| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                   | Partial                                          |
-| `scenarios/`       | Scenario JSON: `lc2-default.json` (engine work), `nashville-v1.json` (MVP)                      | `lc2-default`, `nashville-v1` (#38): Implemented |
-| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                          | Implemented                                      |
-| `docs/`            | Specifications                                                                                  | Implemented                                      |
+| Path               | Contents                                                                                                  | Status                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `apps/web/`        | React client                                                                                              | Implemented                                      |
+| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                          | Implemented                                      |
+| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(scenario, state, audience)` | Implemented                                      |
+| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                             | Implemented                                      |
+| `scenarios/`       | Scenario JSON: `lc2-default.json` (engine work), `nashville-v1.json` (MVP)                                | `lc2-default`, `nashville-v1` (#38): Implemented |
+| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                                    | Implemented                                      |
+| `docs/`            | Specifications                                                                                            | Implemented                                      |
 
 - ARCH-001: Internal packages export TypeScript source. Vite compiles them for
   the web client; tsup bundles them into the server build.
@@ -117,21 +117,22 @@ socket contract (`Audience`, event names, connect error codes) is
   The server never sends diffs.
 - ARCH-022: Clients MUST discard any projection whose `version` is lower than
   the one they hold.
-- ARCH-023: `project(state, audience)` is the only producer of client-bound
+- ARCH-023: `project(scenario, state, audience)` is the only producer of client-bound
   state.
 
-| Audience    | Receives                                                                                                         | Room       |
-| ----------- | ---------------------------------------------------------------------------------------------------------------- | ---------- |
-| `team`      | Own resources, stats, plot, storage, own sealed bids, visible map window, public auction state, own gift history | per team   |
-| `player`    | Student view; same data as `team`                                                                                | per player |
-| `projector` | Whole map, every city's public stats, round, phase, ready count; no bid amounts                                  | per game   |
-| `teacher`   | Full state, including all sealed bids                                                                            | per game   |
+| Audience    | Receives                                                                                                                                                      | Room       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `team`      | Own resources, stats, plot, storage, own sealed bids, visible map window, public auction state, own gift history                                              | per team   |
+| `player`    | Student view; same data as `team`                                                                                                                             | per player |
+| `projector` | Whole map, every city's public stats and wealth, round, phase, ready count, lots and their results, who gave to whom; no open bids, resources or gift amounts | per game   |
+| `teacher`   | Full state, including all sealed bids                                                                                                                         | per game   |
 
 - ARCH-024: Sealed bids MUST appear only in the owning team's and the
   teacher's projections until the lot resolves.
-- ARCH-025: The main game uses the default namespace `/`. The server sends
-  `state` with `{ version, state }`, where `state` is the projection; the
-  client sends `action` (§4).
+- ARCH-025: The main game uses the default namespace `/`. On every connection
+  the server sends `scenario`, the game's scenario (RULE-121), and then
+  `state` with `{ version, state, room }`, where `state` is the projection and
+  `room` is ARCH-037. The client sends `action` (§4).
 - ARCH-026: The server MUST authenticate a socket before it joins any room.
   A refused connection receives a `connect_error` whose message is
   `UNAUTHORIZED` (missing, unknown, replaced or kicked credentials) or
@@ -145,8 +146,7 @@ socket contract (`Audience`, event names, connect error codes) is
   reaches an audience only when its projection names it.
 - ARCH-029: The `team` projection carries the stocks of the features inside
   the team's view (RULE-032); the projector and the teacher receive every
-  feature's stocks. Status: Planned (#20); the `team` projection carries no
-  feature stocks until then.
+  feature's stocks.
 
 | Room                         | Members                         |
 | ---------------------------- | ------------------------------- |
@@ -165,7 +165,11 @@ socket contract (`Audience`, event names, connect error codes) is
   game-scoped token and a PIN. The server generates the PIN at random and
   rejects candidates that fail a filter (offensive or trivially guessable
   values). With `{ username, pin }` it re-joins (ARCH-033). The server stores
-  only hashes of the token and the PIN. Status: Planned (#24).
+  only hashes of the token and the PIN; the PIN hash is an HMAC keyed with
+  `SESSION_SECRET`. A new player is put on the smallest team (RULE-021).
+  Joining is refused after the game ends, for a kicked player, and for a new
+  player while the room is locked. The server limits joins per IP address,
+  and wrong PINs per name and per IP address. Status: Implemented.
 - ARCH-031: Token claims: `gameId`, `participantId`, `teamId`, `role`.
   `role` defaults to `seat`.
 - ARCH-032: The client keeps the token in `localStorage` and sends it in the
@@ -180,22 +184,37 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-035: On re-join the server MUST disconnect every socket opened with
   the previous token.
 
-- ARCH-036: Until projector sign-in exists (#24), a projector authenticates
-  with `auth: { roomCode, projectorKey }`. The key is the base64url
-  HMAC-SHA256 of `projector:<gameId>:<roomCode>` under `SESSION_SECRET`.
-  The session receives only the `projector` audience and cannot act
-  (ARCH-019). With `NODE_ENV=production` and the `.env.example` value of
-  `SESSION_SECRET`, every projector is refused. Status: Implemented;
-  temporary.
+- ARCH-036: A projector authenticates with `auth: { roomCode, projectorKey }`.
+  The key is the base64url HMAC-SHA256 of `projector:<gameId>:<roomCode>`
+  under `SESSION_SECRET`; only the game's teacher can read it. The session
+  receives only the `projector` audience and cannot act (ARCH-019). With
+  `NODE_ENV=production` and no `SESSION_SECRET`, or its `.env.example` value,
+  the server refuses every projector, sign-in and join. Status: Implemented.
+- ARCH-037: `room` holds the room code, the lock, the number of players per
+  city and a player list with `participantId`, username, city and whether the
+  player is connected. The teacher receives every player, a team receives its
+  own players, and the projector receives an empty list. A change of players
+  or connections resends the current state with the same `version`.
 
 ### 6.2 Teachers
 
 - ARCH-040: Teachers sign up with an invite code and sign in with email +
   password or Google, via Better Auth. Google sign-in is enabled only on the
-  staging origin; previews use email + password.
+  staging origin; previews use email + password. Sign-up needs
+  `TEACHER_INVITE_CODE`; without it, production accepts no new account.
+  Status: Implemented; the Google flow is untested against Google.
 - ARCH-041: Every teacher action MUST check `game_roles` for the target game.
+  A game that is not the teacher's answers `404`.
 - ARCH-042: Teacher moderation: assign teams, kick, rename, reset a seat,
   lock the room.
+- ARCH-043: Moderation intents (`assignTeam`, `renamePlayer`, `kickPlayer`,
+  `resetSeat`, `lockRoom`) go through the action pipeline. The server changes
+  rows, logs the `teacher.*` event and raises the snapshot version in one
+  transaction; the engine state does not change. They work in every phase
+  except `ended`. `resetSeat` returns the new PIN only in the teacher's ack.
+- ARCH-044: Requests that act on the session cookie MUST come from an origin in
+  the CORS allow-list (ARCH-062) and MUST be JSON. Teacher sockets check the
+  origin too.
 
 ## 7. Persistence
 
@@ -232,13 +251,18 @@ socket contract (`Audience`, event names, connect error codes) is
 
 ## 8. HTTP surface
 
-| Method | Path                       | Purpose                                 | Status        |
-| ------ | -------------------------- | --------------------------------------- | ------------- |
-| GET    | `/healthz`, `/api/healthz` | `{ ok: true, engineVersion }`           | Implemented   |
-| POST   | `/api/games/:code/join`    | Player join and re-join                 | Planned (#24) |
-| POST   | `/api/demo/games`          | Temporary demo game creation (ARCH-063) | Implemented   |
-| *      | `/api/auth/*`              | Better Auth                             | Planned (#24) |
-| GET    | any other non-API path     | SPA `index.html` fallback (production)  | Implemented   |
+| Method    | Path                              | Purpose                                            | Status      |
+| --------- | --------------------------------- | -------------------------------------------------- | ----------- |
+| GET       | `/healthz`, `/api/healthz`        | `{ ok: true, engineVersion }`                      | Implemented |
+| POST      | `/api/games/:code/join`           | Player join and re-join                            | Implemented |
+| GET       | `/api/me`                         | The signed-in teacher                              | Implemented |
+| GET       | `/api/scenarios`                  | Built-in scenarios                                 | Implemented |
+| GET, POST | `/api/games`                      | The teacher's games; create a game from a scenario | Implemented |
+| GET       | `/api/games/:gameId`              | One game, with its scenario and projector key      | Implemented |
+| GET       | `/api/games/:gameId/events`       | Event log, 200 rows a page                         | Implemented |
+| GET       | `/api/games/:gameId/export/:file` | `events.csv` and `snapshots.csv`                   | Implemented |
+| *         | `/api/auth/*`                     | Better Auth                                        | Implemented |
+| GET       | any other non-API path            | SPA `index.html` fallback (production)             | Implemented |
 
 - ARCH-060: Unknown `/api/*` paths return `404 { error: "not_found" }`.
 - ARCH-061: In production the server serves `apps/web/dist` and leaves `/api`
@@ -248,13 +272,9 @@ socket contract (`Audience`, event names, connect error codes) is
   two fixed parts of a host label, to match this project's Vercel previews.
   The server MUST refuse to start on a pattern that matches a whole hosting
   domain, such as `https://*.vercel.app`.
-- ARCH-063: Until the facilitator console and player join exist (#24, #36),
-  `POST /api/demo/games` with `Authorization: Bearer <DEMO_SECRET>` creates
-  a game of `lc2-default` in one transaction: one team and one seat per
-  scenario city, and the snapshot at version 0. It returns
-  `{ roomCode, projectorKey, seats: [{ cityId, cityName, token }] }`. A
-  wrong or missing secret returns `401`. The route exists only while
-  `DEMO_SECRET` is set. Status: Implemented; temporary.
+- ARCH-063: Withdrawn (#91).
+- ARCH-064: Bodies are JSON types in `packages/shared/src/api.ts`. An error is
+  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`.
 
 ## 9. Environments
 

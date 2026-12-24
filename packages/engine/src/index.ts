@@ -8,7 +8,9 @@ export { resourcesExhausted } from "./end.ts";
 export { RULES } from "./permissions.ts";
 export { reduce } from "./reduce.ts";
 export { replay } from "./replay.ts";
-export { project } from "./project.ts";
+export { forecast, project } from "./project.ts";
+export { buildingDef, mapOf, placementError, usableFeatures } from "./build.ts";
+export { adjacentCities, wealthOf } from "./resolve.ts";
 export type {
   PlayerProjection,
   ProjectorProjection,

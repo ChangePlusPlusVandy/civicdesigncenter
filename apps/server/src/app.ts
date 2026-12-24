@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import express, { type Router } from "express";
+import express, { type RequestHandler, type Router } from "express";
 import { ENGINE_VERSION } from "@cs/engine";
 import type { HealthResponse } from "@cs/shared";
 import { cors, parseCorsOrigins, type OriginCheck } from "./cors.ts";
+import { jsonErrors } from "./http-error.ts";
 import type { Sandbox } from "./sandbox/index.ts";
 
 type AppOptions = {
@@ -11,8 +12,8 @@ type AppOptions = {
   webDist?: string;
   // The idle-builder prototype's games (docs/IDLE-PROTOTYPE.md).
   sandbox?: Sandbox;
-  // Temporary demo game creation (ARCH-063, #19); mounted at /api/demo.
-  demo?: Router;
+  // The main game's API and teacher sign-in (ARCHITECTURE §8).
+  main?: { auth: RequestHandler; api: Router };
   // Browser origins allowed by CORS (ARCH-062). Defaults to CORS_ORIGINS.
   isAllowedOrigin?: OriginCheck;
 };
@@ -20,12 +21,20 @@ type AppOptions = {
 export function createApp({
   webDist,
   sandbox,
-  demo,
+  main,
   isAllowedOrigin = parseCorsOrigins(process.env.CORS_ORIGINS),
 }: AppOptions = {}) {
   const app = express();
   app.disable("x-powered-by");
+  // The deployed server is reached through a proxy on its own host
+  // (deploy/droplet), so X-Forwarded-For counts only from a private address.
+  app.set("trust proxy", "loopback, linklocal, uniquelocal");
   app.use(cors(isAllowedOrigin));
+  if (main) {
+    // Before express.json(): both read their own request bodies.
+    app.all("/api/auth/*path", main.auth, jsonErrors);
+    app.use("/api", main.api);
+  }
   app.use(express.json());
 
   app.get(["/healthz", "/api/healthz"], (_req, res) => {
@@ -35,9 +44,6 @@ export function createApp({
 
   if (sandbox) {
     app.use("/api/sandbox", sandbox.router());
-  }
-  if (demo) {
-    app.use("/api/demo", demo);
   }
 
   app.use("/api", (_req, res) => {

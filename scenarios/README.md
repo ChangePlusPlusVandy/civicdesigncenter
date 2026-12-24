@@ -22,9 +22,10 @@ live in `packages/engine`.
   feature: whether the building needs one to be placed (`required`), what it
   takes from the feature (`draws`), what it adds to it (`affects`), and the
   extra output it gets (`bonusOutput`).
-- A feature's `regrowth` is each stock's regrowth factor. `lc2-default`
-  holds LC2's starting factors; GAME-RULES §9.3 replaces them with a base,
-  a minimum and pollution penalties, which the scenario format gains in #29.
+- A feature's `regrowth` holds, per stock, a `base` factor, a `min` factor and
+  the `penalties` that lower it (GAME-RULES §9.3).
+- `auction` and `stats` hold the rule parameters of GAME-RULES §13. A teacher
+  can change all of them in the new-game form at `/teach`.
 
 ## How lc2-default was ported
 

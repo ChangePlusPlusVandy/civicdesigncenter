@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app.ts";
-import { parseCorsOrigins } from "./cors.ts";
+import { teacherAuth } from "./auth/teacher-auth.ts";
+import { isLoopbackOrigin, parseCorsOrigins } from "./cors.ts";
 import { Sandbox } from "./sandbox/index.ts";
 import { openStore } from "./sandbox/store.ts";
 import {
@@ -9,9 +10,11 @@ import {
   errorKind,
   playerTokenAuth,
   Realtime,
+  rosterLoader,
 } from "./realtime/index.ts";
 import { ActiveGames } from "./game/active-games.ts";
-import { demoRouter } from "./game/demo.ts";
+import { teacherCookieAuth } from "./game/access.ts";
+import { gameRouter } from "./game/http.ts";
 import { actionPipeline } from "./game/pipeline.ts";
 import { projectorKeyAuth } from "./game/projector.ts";
 
@@ -51,40 +54,77 @@ const sandbox = await Sandbox.open({
   ),
 });
 // Opened on first use. Boot opens it to rehydrate games (ARCH-053) except in
-// production without DATABASE_URL. Teacher sign-in arrives with #24.
+// production without DATABASE_URL.
 const getDb = () => import("./db/index.ts").then((m) => m.db);
 
-// TEMPORARY until #24: projector keys are signed with SESSION_SECRET
-// (ARCH-036), and DEMO_SECRET enables demo game creation (ARCH-063). The
-// example value of SESSION_SECRET is the development default and is refused
-// in production.
+// SESSION_SECRET signs teacher sessions, PIN hashes and projector keys
+// (ARCH-036). The example value is the development default and is refused in
+// production.
 const DEV_SESSION_SECRET = "dev-only-change-me"; // .env.example
-const sessionSecret = process.env.SESSION_SECRET || undefined;
-const projectorSecret = isProduction
-  ? sessionSecret === DEV_SESSION_SECRET
+const givenSecret = process.env.SESSION_SECRET || undefined;
+const secret = isProduction
+  ? givenSecret === DEV_SESSION_SECRET
     ? undefined
-    : sessionSecret
-  : (sessionSecret ?? DEV_SESSION_SECRET);
-const demoSecret = process.env.DEMO_SECRET || undefined;
-const demo =
-  demoSecret && projectorSecret
-    ? demoRouter({ getDb, demoSecret, projectorSecret })
-    : undefined;
+    : givenSecret
+  : (givenSecret ?? DEV_SESSION_SECRET);
+if (!secret) {
+  console.error(
+    "SESSION_SECRET is missing or the example value: teacher sign-in, joining and projectors are off.",
+  );
+}
 
 // ARCH-062: one allow-list for HTTP and Socket.IO.
-const isAllowedOrigin = parseCorsOrigins(process.env.CORS_ORIGINS);
+const isListed = parseCorsOrigins(process.env.CORS_ORIGINS);
+const isAllowedOrigin = isProduction
+  ? isListed
+  : (origin: string) => isListed(origin) || isLoopbackOrigin(origin);
+
+// The main game's active games live in memory (ARCH-053).
+const activeGames = new ActiveGames(getDb);
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+const teachers =
+  secret === undefined
+    ? undefined
+    : teacherAuth({
+        getDb,
+        secret,
+        isProduction,
+        isAllowedOrigin,
+        inviteCode: process.env.TEACHER_INVITE_CODE || undefined,
+        publicUrl: process.env.PUBLIC_URL || undefined,
+        google:
+          GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+            ? {
+                clientId: GOOGLE_CLIENT_ID,
+                clientSecret: GOOGLE_CLIENT_SECRET,
+              }
+            : undefined,
+      });
+
 const app = createApp({
   webDist: isProduction ? webDist : undefined,
   sandbox,
-  demo,
+  main:
+    secret && teachers
+      ? {
+          auth: teachers.handler,
+          api: gameRouter({
+            getDb,
+            games: activeGames,
+            secret,
+            live: () => realtime,
+            teacherOf: teachers.teacherOf,
+            isAllowedOrigin,
+          }),
+        }
+      : undefined,
   isAllowedOrigin,
 });
 const server = createServer(app);
 
-// ARCH-053: the main game's active games live in memory, rehydrated from
-// their snapshots on boot. A production server with no DATABASE_URL has no
-// writable game database, so it skips this and loads games on first use.
-const activeGames = new ActiveGames(getDb);
+// ARCH-053: active games are rehydrated from their snapshots on boot. A
+// production server with no DATABASE_URL has no writable game database, so
+// it skips this and loads games on first use.
 if (!isProduction || process.env.DATABASE_URL) {
   try {
     const count = await activeGames.rehydrate();
@@ -100,12 +140,24 @@ const io = sandbox.attach(server, isAllowedOrigin);
 export const realtime: Realtime = new Realtime(io, {
   authenticate: anyOf(
     playerTokenAuth(getDb),
-    projectorKeyAuth(getDb, projectorSecret),
+    projectorKeyAuth(getDb, secret),
+    ...(teachers
+      ? [
+          teacherCookieAuth({
+            getDb,
+            teacherOf: teachers.teacherOf,
+            isAllowedOrigin,
+          }),
+        ]
+      : []),
   ),
   loadSnapshot: activeGames.snapshotLoader(),
+  loadRoster: rosterLoader(getDb),
   onAction: actionPipeline({
     getDb,
     games: activeGames,
+    secret,
+    live: () => realtime,
     broadcast: (gameId, state, version) =>
       realtime.broadcast(gameId, state, version),
   }),

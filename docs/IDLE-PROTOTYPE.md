@@ -140,15 +140,15 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 
 ## Screens
 
-| Route              | Who                     | What                                                                                     |
-| ------------------ | ----------------------- | ---------------------------------------------------------------------------------------- |
-| `/join`            | Students                | Code + name; `/join?code=ABCDE` pre-fills the code                                       |
-| `/play/:code`      | Students (also `/city`) | 3D city, resource HUD, Build / Market / Trade / City tabs, spot picker, meeting, reports |
-| `/teach`           | Teacher                 | Create a game: pick the map and 2–5 cities                                               |
-| `/teach/:code`     | Teacher                 | Join code, guide, start/pause/speed, roster, meeting, events, reflections, downloads     |
-| `/projector/:code` | Classroom screen        | Whole world, leaderboards, region health, meeting status and results                     |
-| `/debug/:code`     | Anyone                  | Raw projection and live event log for this device                                        |
-| `/dev/lab`         | Developers (dev only)   | One click: teacher, projector and 4 students side by side                                |
+| Route                      | Who                             | What                                                                                     |
+| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                               |
+| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / City tabs, spot picker, meeting, reports |
+| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                               |
+| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, reflections, downloads     |
+| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                     |
+| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                        |
+| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                |
 
 **Devices.** Every route is blocked on phones: a screen whose short side is
 under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
@@ -178,7 +178,7 @@ migrations. Folding them into Drizzle later is a table move.
 npm run dev                  # web on :5173, server on :3000
 ```
 
-Then open `/dev/lab` and click **Create test class**, or go to `/teach` and
+Then open `/sandbox/lab` and click **Create test class**, or go to `/sandbox/teach` and
 create a game for real.
 
 | Check                                               | What it proves                                                                                                                                                                                                                                                        |

@@ -1,32 +1,86 @@
-import type { Audience, StatId } from "@cs/shared";
-import type { CityState, FeatureState, GameState } from "./types.ts";
+import type { Audience, Scenario, StatId } from "@cs/shared";
+import { buildingDef, mapOf, usableFeatures, workersUsed } from "./build.ts";
+import { isVisibleTo, visibleTiles } from "./map.ts";
+import { foodNeed, production, wealthOf } from "./resolve.ts";
+import { own } from "./result.ts";
+import type {
+  Amounts,
+  BuildingRun,
+  BuildingState,
+  CityChange,
+  CityState,
+  EndReason,
+  FeatureState,
+  GameState,
+  Gift,
+  Lot,
+  LotResult,
+  Phase,
+} from "./types.ts";
 
-// project(state, audience) is the only producer of client-bound state
-// (ARCH-023). Every projection except the teacher's is built field by field
-// from an allow-list, so state added later (sealed bids, ARCH-024) stays
-// out of the other audiences' projections until a projection names it.
+// project(scenario, state, audience) is the only producer of client-bound
+// state (ARCH-023). Every projection except the teacher's is built field by
+// field from an allow-list, so sealed bids (ARCH-024) and anything added later
+// stay out of the other audiences' projections until a projection names them.
 // Each projection is a fresh copy and never shares objects with `state`.
 
 export type TeacherProjection = { audience: "teacher" } & GameState;
 
-export type ProjectorProjection = {
-  audience: "projector";
+// What every audience may know about the game's progress.
+type Progress = {
   scenarioId: string;
   round: number;
-  // Every city's public stats (ARCHITECTURE §5); no resources.
-  cities: Record<string, { stats: Record<StatId, number> }>;
-  features: Record<string, FeatureState>;
+  phase: Phase;
+  paused: boolean;
+  endReason: EndReason | null;
+  phaseStartedAt: number | null;
+  // RULE-052: the count is public.
+  ready: { count: number; total: number };
+  lots: Lot[];
+  // Public once the auction has resolved (RULE-053).
+  lotResults: LotResult[];
 };
 
-export type TeamProjection = {
+export type ProjectorProjection = Progress & {
+  audience: "projector";
+  // Every city's public stats and wealth (RULE-042), not its resources.
+  cities: Record<
+    string,
+    { stats: Record<StatId, number>; wealth: number; ready: boolean }
+  >;
+  features: Record<string, FeatureState>;
+  // Placed buildings only.
+  buildings: BuildingState[];
+  // Who gave to whom, without the amounts.
+  gifts: Pick<Gift, "round" | "from" | "to">[];
+};
+
+export type TeamProjection = Progress & {
   audience: "team";
-  scenarioId: string;
-  round: number;
   // Null while the seat has no team (lobby).
   cityId: string | null;
   city: CityState | null;
-  // No feature stocks yet: a team sees only what is in its view
-  // (RULE-032), which arrives with map visibility (#20).
+  wealth: number;
+  // People at work, out of `city.stats.population` (RULE-063).
+  workers: number;
+  // LC2's "expected change": what the running buildings would add to each
+  // resource and to pollution if the round resolved now, less the food people
+  // eat. Sharing nature with other cities can still change the outcome.
+  forecast: Amounts;
+  // The city's own sealed bids, lot id -> amount (ARCH-024).
+  bids: Record<string, number>;
+  // The city's buildings, and other cities' that stand in its view (RULE-032).
+  buildings: BuildingState[];
+  // Features with at least one tile in the view (ARCH-029).
+  features: Record<string, FeatureState>;
+  // The city's part of the last resolution.
+  reportRound: number | null;
+  runs: BuildingRun[];
+  change: CityChange | null;
+  // Pollution that came back from nature after `change` (RULE-085).
+  spill: number;
+  // Gifts the city sent or received.
+  gifts: Gift[];
 };
 
 // Reserved for the per-student trade-only view; the same data as `team`
@@ -47,38 +101,142 @@ type ProjectionFor<A extends Audience> = Extract<
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 export function project<A extends Audience>(
+  scenario: Scenario,
   state: GameState,
   audience: A,
 ): ProjectionFor<A>;
-export function project(state: GameState, audience: Audience): Projection {
+export function project(
+  scenario: Scenario,
+  state: GameState,
+  audience: Audience,
+): Projection {
   switch (audience.kind) {
     case "teacher":
       // Full state, including every sealed bid (ARCH-024).
       return { audience: "teacher", ...copy(state) };
     case "projector":
-      return {
+      return copy({
         audience: "projector",
-        scenarioId: state.scenarioId,
-        round: state.round,
+        ...progress(state),
         cities: Object.fromEntries(
-          Object.entries(state.cities).map(([id, city]) => [
+          Object.entries(state.cities).map(([id, c]) => [
             id,
-            { stats: copy(city.stats) },
+            { stats: c.stats, wealth: wealthOf(c.resources), ready: c.ready },
           ]),
         ),
-        features: copy(state.features),
-      };
+        features: state.features,
+        buildings: state.buildings.filter((b) => b.cell),
+        gifts: state.gifts.map(({ round, from, to }) => ({ round, from, to })),
+      });
     case "team":
-    case "player": {
-      const { cityId } = audience;
-      const city = cityId === null ? undefined : state.cities[cityId];
-      return {
+    case "player":
+      return copy({
         audience: audience.kind,
-        scenarioId: state.scenarioId,
-        round: state.round,
-        cityId,
-        city: city ? copy(city) : null,
-      };
+        ...progress(state),
+        ...cityView(scenario, state, audience.cityId),
+      });
+  }
+}
+
+function progress(state: GameState): Progress {
+  const cities = Object.values(state.cities);
+  return {
+    scenarioId: state.scenarioId,
+    round: state.round,
+    phase: state.phase,
+    paused: state.paused,
+    endReason: state.endReason,
+    phaseStartedAt: state.phaseStartedAt,
+    ready: {
+      count: cities.filter((c) => c.ready).length,
+      total: cities.length,
+    },
+    lots: state.lots,
+    lotResults: state.lotResults,
+  };
+}
+
+function cityView(
+  scenario: Scenario,
+  state: GameState,
+  cityId: string | null,
+): Omit<TeamProjection, "audience" | keyof Progress> {
+  const city = cityId === null ? undefined : own(state.cities, cityId);
+  if (cityId === null || !city) {
+    return {
+      cityId,
+      city: null,
+      wealth: 0,
+      workers: 0,
+      forecast: {},
+      bids: {},
+      buildings: [],
+      features: {},
+      reportRound: null,
+      runs: [],
+      change: null,
+      spill: 0,
+      gifts: [],
+    };
+  }
+  const map = mapOf(scenario);
+  const inView = new Set(visibleTiles(map, cityId).map((t) => t.featureId));
+  return {
+    cityId,
+    city,
+    wealth: wealthOf(city.resources),
+    workers: workersUsed(scenario, state, cityId),
+    forecast: forecast(scenario, state, cityId),
+    bids: Object.fromEntries(
+      Object.entries(state.bids).flatMap(([lot, bids]) => {
+        const amount = own(bids, cityId);
+        return amount === undefined ? [] : [[lot, amount]];
+      }),
+    ),
+    buildings: state.buildings.filter(
+      (b) =>
+        b.city === cityId ||
+        (b.cell && isVisibleTo(map, cityId, b.cell.x, b.cell.y)),
+    ),
+    features: Object.fromEntries(
+      Object.entries(state.features).filter(([id]) => inView.has(id)),
+    ),
+    reportRound: state.report?.round ?? null,
+    runs: state.report?.runs.filter((r) => r.city === cityId) ?? [],
+    change: state.report?.cities.find((c) => c.city === cityId) ?? null,
+    spill:
+      state.report?.features.reduce(
+        (sum, f) => sum + (own(f.spill, cityId) ?? 0),
+        0,
+      ) ?? 0,
+    gifts: state.gifts.filter((g) => g.from === cityId || g.to === cityId),
+  };
+}
+
+export function forecast(
+  scenario: Scenario,
+  state: GameState,
+  cityId: string,
+): Amounts {
+  const city = state.cities[cityId]!;
+  const change: Amounts = { pollution: 0 };
+  for (const id of Object.keys(city.resources)) change[id] = 0;
+  for (const b of state.buildings) {
+    if (b.city !== cityId || !b.running || !b.cell) continue;
+    const def = buildingDef(scenario, b.type)!;
+    const draws = Object.entries(def.adjacency?.draws ?? {});
+    const fed = usableFeatures(scenario, def, b.cell).some((id) =>
+      draws.every(([k, n]) => (state.features[id]!.stocks[k] ?? 0) >= n),
+    );
+    if (def.adjacency?.required && !fed) continue;
+    const { inputs, outputs } = production(def, fed);
+    for (const [k, n] of Object.entries(inputs)) change[k]! -= n;
+    for (const [k, n] of Object.entries(outputs)) {
+      change[k] = (change[k] ?? 0) + n;
     }
   }
+  if (change.food !== undefined) {
+    change.food -= foodNeed(scenario, city.stats.population);
+  }
+  return change;
 }

@@ -38,15 +38,16 @@ Out of scope:
 
 ## 3. Interfaces
 
-| ID      | Interface           | Route                                                            | Audience projection | Status                         |
-| ------- | ------------------- | ---------------------------------------------------------------- | ------------------- | ------------------------------ |
-| REQ-001 | Home                | `/`                                                              | —                   | Implemented                    |
-| REQ-002 | Join                | `/join`                                                          | —                   | Implemented (mock submit, #24) |
-| REQ-003 | City view           | `/city/:code`                                                    | `team`              | Planned (#32, #33, #35)        |
-| REQ-004 | Student view        | `/play/:code`                                                    | `player`            | Deferred (#43, #34, #67)       |
-| REQ-005 | Projector view      | `/projector/:code`                                               | `projector`         | Planned (#37)                  |
-| REQ-006 | Facilitator console | `/teach`, `/teach/:gameId`                                       | `teacher`           | Planned (#36)                  |
-| REQ-007 | Walking skeleton    | `/skeleton`, `/skeleton/city/:code`, `/skeleton/projector/:code` | `team`, `projector` | Implemented; temporary         |
+| ID      | Interface           | Route                      | Audience projection | Status                                                            |
+| ------- | ------------------- | -------------------------- | ------------------- | ----------------------------------------------------------------- |
+| REQ-001 | Home                | `/`                        | —                   | Implemented                                                       |
+| REQ-002 | Join                | `/join`                    | —                   | Implemented                                                       |
+| REQ-003 | City view           | `/city/:code`              | `team`              | Implemented                                                       |
+| REQ-004 | Student view        | `/play/:code`              | `player`            | Deferred (#43, #34, #67)                                          |
+| REQ-005 | Projector view      | `/projector/:code`         | `projector`         | Implemented                                                       |
+| REQ-006 | Facilitator console | `/teach`, `/teach/:gameId` | `teacher`           | Implemented                                                       |
+| REQ-007 | Walking skeleton    | —                          | —                   | Withdrawn (#91)                                                   |
+| REQ-008 | Idle sandbox        | `/sandbox/*`               | —                   | Implemented; prototype ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)) |
 
 ### 3.1 Join (REQ-002)
 
@@ -69,10 +70,14 @@ The shared team view. Join lands every player here. It MUST provide:
 - REQ-021: Building storage: won buildings not yet placed.
 - REQ-022: The auction: open lots, the team's sealed bids, ready-up.
 - REQ-023: A city status panel: resources, population, pollution, happiness.
-- REQ-024: A phase bar: round, phase, paused state.
+- REQ-024: A phase bar: round, phase, paused state, ready toggle and count.
 - REQ-025: Gifting resources to another team, in every running phase (auction, build, resolve),
   with a notification when the team receives a gift.
 - REQ-026: Gift history for the team.
+- REQ-027: The expected change of each resource and of pollution if the round
+  resolved now, as in LC2.
+- REQ-028: After the auction, the result of every lot; after resolution, what
+  each of the team's buildings made or why it was skipped.
 
 ### 3.3 Projector view (REQ-005)
 
@@ -83,19 +88,11 @@ The shared team view. Join lands every player here. It MUST provide:
 
 ### 3.3.1 Walking skeleton (REQ-007)
 
-Temporary main-game screens, removed when REQ-003, REQ-005 and REQ-006 are
-implemented for the main game.
+Withdrawn (#91): REQ-007, REQ-034, REQ-036 and REQ-037. The city view, the
+projector view and the facilitator console replace these screens.
 
-- REQ-034: `/skeleton` MUST create a game through `POST /api/demo/games`
-  (ARCH-063) and list one link per seat and one projector link.
-- REQ-035: Seat and projector links MUST carry their credential in the URL
-  fragment. The page MUST store it in `localStorage` (ARCH-032) and remove
-  it from the address bar.
-- REQ-036: `/skeleton/city/:code` MUST show the team's resources and send a
-  gift of 1 of a chosen resource to a chosen city.
-- REQ-037: `/skeleton/projector/:code` MUST show the room code, round,
-  version and each city's public stats, and MUST NOT accept input
-  (REQ-032, REQ-033).
+- REQ-035: A projector link MUST carry its credential in the URL fragment. The
+  page MUST store it in `localStorage` and remove it from the address bar.
 
 ### 3.4 Facilitator console (REQ-006)
 
@@ -105,20 +102,33 @@ implemented for the main game.
 - REQ-042: Start the game, advance the phase, pause and resume, end the game.
 - REQ-043: Show the full game state, including sealed bids.
 - REQ-044: Open the projector view for the same game.
+- REQ-045: Adjust a running game (GAME-RULES §12.1): lots, buildings, city
+  resources and stats, feature stocks, and resets.
+- REQ-046: Hide sealed bids by default, because a teacher may mirror the
+  screen.
+- REQ-047: Show the game's event log and download it (§3.6).
 
 ### 3.5 Scenarios
 
 - REQ-050: Rules data (resources, buildings, map, cities, starting stats) MUST
   come from a scenario JSON file validated by a zod schema.
-- REQ-051: Teachers SHOULD be able to upload a scenario JSON file (#49).
-  A scenario editor UI is a stretch goal.
+- REQ-051: Teachers SHOULD be able to upload and download a scenario JSON file
+  (#49).
+- REQ-052: The new-game form MUST let a teacher change a built-in scenario
+  before creating the game: cities, starting stock and stats, auction
+  parameters, buildings, features and city rules (GAME-RULES §13). It MUST
+  show the cities, starting values and auction first and keep the rest
+  collapsed.
+- REQ-053: The form MUST validate the draft with `ScenarioSchema` and MUST NOT
+  create a game from an invalid one.
 
 ### 3.6 Data export
 
-Status: Planned (#48).
+Status: Implemented in the facilitator console.
 
-- REQ-060: A command-line export MUST produce, per game, the event log and the
-  per-round snapshots as CSV files (#48).
+- REQ-060: The teacher MUST be able to download, per game, the event log
+  (`events.csv`) and the per-round snapshots (`snapshots.csv`) as CSV files
+  (EVENTS §5.3).
 - REQ-061: Exports MUST identify players only by pseudonymous
   `participant_id`.
 

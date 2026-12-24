@@ -126,8 +126,23 @@ describe("ScenarioSchema", () => {
     const missing = ["lumber", "clay", "copper", "food", "fish"].find(
       (k) => !(k in feature.stocks),
     )!;
-    feature.regrowth[missing] = 1.1;
+    feature.regrowth[missing] = { base: 1.1, min: 0, penalties: [] };
     expect(issues(s)).toMatch(new RegExp(`"${missing}"`));
+  });
+
+  it("rejects a penalty for a stock the feature does not hold", () => {
+    const s = scenario();
+    const lake = s.features.find((f) => f.id === "lake")!;
+    lake.regrowth.fish!.penalties = [
+      { kind: "stock", stock: "gold", perUnit: 1 },
+    ];
+    expect(issues(s)).toMatch(/no stock "gold"/);
+  });
+
+  it("rejects an auction range that is upside down", () => {
+    const s = scenario();
+    s.auction.lots = { min: 5, max: 2 };
+    expect(issues(s)).toMatch(/min must not be more than max/);
   });
 
   it("rejects a map with the wrong number of rows or columns", () => {

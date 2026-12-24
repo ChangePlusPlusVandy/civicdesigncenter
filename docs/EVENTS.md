@@ -82,32 +82,40 @@ and the input to replay (RULE-004) and export (#48).
 City ids, building ids, resource ids and lot ids are strings from the
 scenario or the game state.
 
-| `type`                    | Actor           | Emitted when                               | Payload                                                                                                                   | LC2 key (`acts`)     | Status             |
-| ------------------------- | --------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------ |
-| `game.started`            | teacher         | `startGame`                                | `scenario` (scenario id string), `seed` (uint32), `at`                                                                    | (new)                | In review (PR #74) |
-| `game.paused`             | teacher         | `pauseGame`                                | `at`                                                                                                                      | (new)                | In review (PR #74) |
-| `game.resumed`            | teacher         | `resumeGame`                               | `at`                                                                                                                      | (new)                | In review (PR #74) |
-| `game.ended`              | teacher, system | `endGame`, or RULE-090 at round end        | `reason` (§4), `at`                                                                                                       | (new)                | In review (PR #74) |
-| `phase.advanced`          | teacher         | Any phase transition                       | `from`, `to` (§4 phases), `round` (round in effect after the change), `at`                                                | (new)                | In review (PR #74) |
-| `round.ended`             | system          | Leaving `resolve`                          | `round`                                                                                                                   | (new)                | In review (PR #74) |
-| `round.snapshot`          | system          | End of every round (snapshot row)          | Full state: `teams`, `ownedFactories`, `publicFactories` (arrays of records)                                              | (end-of-round state) | Planned (#64)      |
-| `round.city_stats`        | system          | Per city, during resolution                | `team`, `before`, `after` (each `{ resources, population, happiness, pollution }`), `happinessFactor`, `populationFactor` | `cityStatUpdate`     | Planned (#29)      |
-| `production.building_ran` | system          | Per running building, during resolution    | `team`, `building`, `inputs`, `outputs`, `natureBefore`, `natureAfter`, `notes`, `skipReason` (optional)                  | `buildingRun`        | Planned (#23)      |
-| `auction.lot_added`       | system          | Lot drawn into the auction                 | `lot`, `buildingType`, `resource`, `rng` (state after the draw), `location` (optional)                                    | `addBuilding`        | Planned (#22)      |
-| `auction.bid_changed`     | player          | City changes a sealed bid                  | `lot`, `resource`, `before`, `after`, `delta`, `requested`                                                                | `BidAct`             | Planned (#22)      |
-| `auction.ready_set`       | player          | City sets or clears ready                  | `ready`, `before`                                                                                                         | `bidCommit`          | Planned (#22)      |
-| `auction.lot_won`         | system          | Lot resolves to a winner                   | `lot`, `team`, `resource`, `amount`, `resourcesBefore`, `resourcesAfter`                                                  | `BuildingAcquire`    | Planned (#22)      |
-| `auction.lot_unsold`      | system          | Lot ties or has no bids                    | `lot`, `tiedTeams`, `reason` (§4)                                                                                         | (new)                | Planned (#22)      |
-| `building.placed`         | player          | Building placed on a tile                  | `building`, `cell` (`{ x, y }`), `adjacency` (array of `{ building, cell }`, empty when none)                             | `buildingPlace`      | Planned (#20)      |
-| `building.removed`        | player          | Building removed                           | `building`, `cell`                                                                                                        | `removeBuilding`     | Planned (#20)      |
-| `building.toggled`        | player          | Running state changed or attempted         | `building`, `before`, `after`, `applied`                                                                                  | `buildingToggle`     | Planned (#23)      |
-| `trade.gift_sent`         | player          | Gift applied or attempted (running phases) | `fromTeam`, `toTeam` (city ids), `resource`, `amount`, `fromBefore`, `toBefore`                                           | `tradeResource`      | Implemented        |
-| `teacher.team_assigned`   | teacher         | Player moved to, from or between teams     | `participant`, `before`, `after` (city ids; null = no team)                                                               | (new)                | Planned (#36)      |
-| `teacher.player_kicked`   | teacher         | Player kicked                              | `participant`, `team` (city id; null = no team)                                                                           | (new)                | Planned (#36)      |
-| `teacher.player_renamed`  | teacher         | Player renamed                             | `participant`                                                                                                             | (new)                | Planned (#36)      |
-| `teacher.team_renamed`    | teacher         | Team renamed                               | `team`                                                                                                                    | (new)                | Planned (#36)      |
-| `teacher.seat_reset`      | teacher         | Seat reset                                 | `participant`                                                                                                             | (new)                | Planned (#36)      |
-| `teacher.room_locked`     | teacher         | Room locked or unlocked                    | `before`, `after` (`games.locked`)                                                                                        | (new)                | Planned (#36)      |
+| `type`                      | Actor           | Emitted when                               | Payload                                                                                                                                                                              | LC2 key (`acts`)     | Status      |
+| --------------------------- | --------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ----------- |
+| `game.started`              | teacher         | `startGame`                                | `scenario` (scenario id string), `seed` (uint32), `at`                                                                                                                               | (new)                | Implemented |
+| `game.paused`               | teacher         | `pauseGame`                                | `at`                                                                                                                                                                                 | (new)                | Implemented |
+| `game.resumed`              | teacher         | `resumeGame`                               | `at`                                                                                                                                                                                 | (new)                | Implemented |
+| `game.ended`                | teacher, system | `endGame`, or RULE-090 at round end        | `reason` (§4), `at`                                                                                                                                                                  | (new)                | Implemented |
+| `phase.advanced`            | teacher         | Any phase transition                       | `from`, `to` (§4 phases), `round` (round in effect after the change), `at`                                                                                                           | (new)                | Implemented |
+| `round.ended`               | system          | Leaving `resolve`                          | `round`                                                                                                                                                                              | (new)                | Implemented |
+| `round.snapshot`            | system          | End of every round (snapshot row)          | `teams`, `features`, `ownedFactories`, `publicFactories` (arrays of records)                                                                                                         | (end-of-round state) | Implemented |
+| `round.city_stats`          | system          | Per city, during resolution                | `team`, `before`, `after` (each `{ resources, population, happiness, pollution }`), `happinessFactor`, `populationFactor` (null when the denominator is 0), `stopped` (building ids) | `cityStatUpdate`     | Implemented |
+| `production.building_ran`   | system          | Per running building, during resolution    | `team`, `building`, `buildingType`, `inputs`, `outputs`, `feature` (id or null), `natureBefore`, `natureAfter` (stocks of that feature), `skipReason` (optional)                     | `buildingRun`        | Implemented |
+| `auction.lot_added`         | system, teacher | Lot drawn into the auction, or `addLot`    | `lot`, `buildingType`, `resource`, `rng` (state after the draw), `location` (optional)                                                                                               | `addBuilding`        | Implemented |
+| `auction.bid_changed`       | player          | City changes a sealed bid                  | `team`, `lot`, `resource`, `before`, `after`, `delta`, `requested`                                                                                                                   | `BidAct`             | Implemented |
+| `auction.ready_set`         | player          | City sets or clears ready                  | `team`, `ready`, `before`                                                                                                                                                            | `bidCommit`          | Implemented |
+| `auction.lot_won`           | system          | Lot resolves to a winner                   | `lot`, `team`, `buildingType`, `resource`, `amount`, `resourcesBefore`, `resourcesAfter`                                                                                             | `BuildingAcquire`    | Implemented |
+| `auction.lot_unsold`        | system          | Lot ties or has no bids                    | `lot`, `buildingType`, `resource`, `tiedTeams`, `cost` (paid by each tied team), `reason` (§4)                                                                                       | (new)                | Implemented |
+| `building.placed`           | player          | Building placed on a tile                  | `team`, `building`, `cell` (`{ x, y }`), `adjacency` (array of `{ building, cell }`), `features` (ids of the features it touches)                                                    | `buildingPlace`      | Implemented |
+| `building.removed`          | player, teacher | Building removed                           | `team`, `building`, `cell` (null when it was in storage)                                                                                                                             | `removeBuilding`     | Implemented |
+| `building.toggled`          | player, teacher | Running state changed or attempted         | `team`, `building`, `before`, `after`, `applied`                                                                                                                                     | `buildingToggle`     | Implemented |
+| `trade.gift_sent`           | player          | Gift applied or attempted (running phases) | `fromTeam`, `toTeam` (city ids), `resource`, `amount`, `fromBefore`, `toBefore`                                                                                                      | `tradeResource`      | Implemented |
+| `teacher.team_assigned`     | teacher         | Player moved to, from or between teams     | `participant`, `before`, `after` (city ids; null = no team)                                                                                                                          | (new)                | Implemented |
+| `teacher.player_kicked`     | teacher         | Player kicked                              | `participant`, `team` (city id; null = no team)                                                                                                                                      | (new)                | Implemented |
+| `teacher.player_renamed`    | teacher         | Player renamed                             | `participant`                                                                                                                                                                        | (new)                | Implemented |
+| `teacher.team_renamed`      | teacher         | Team renamed                               | `team`                                                                                                                                                                               | (new)                | Implemented |
+| `teacher.seat_reset`        | teacher         | Seat reset                                 | `participant`                                                                                                                                                                        | (new)                | Implemented |
+| `teacher.room_locked`       | teacher         | Room locked or unlocked                    | `before`, `after` (`games.locked`)                                                                                                                                                   | (new)                | Implemented |
+| `round.feature_regrown`     | system          | Per feature with stocks, during resolution | `feature`, `before`, `after`, `factors` (stock → factor), `spill` (city → pollution added)                                                                                           | (new)                | Implemented |
+| `teacher.lot_removed`       | teacher         | `removeLot`                                | `lot`                                                                                                                                                                                | (new)                | Implemented |
+| `teacher.building_granted`  | teacher         | `grantBuilding`                            | `team`, `building`, `buildingType`, `cell` (null = storage)                                                                                                                          | (new)                | Implemented |
+| `teacher.city_adjusted`     | teacher         | `adjustCity`                               | `team`, `key`, `before`, `after`                                                                                                                                                     | (new)                | Implemented |
+| `teacher.feature_adjusted`  | teacher         | `adjustFeature`                            | `feature`, `stock`, `before`, `after`                                                                                                                                                | (new)                | Implemented |
+| `teacher.cities_reset`      | teacher         | `reset` cities                             | `start` (`{ resources, stats }`)                                                                                                                                                     | (new)                | Implemented |
+| `teacher.features_reset`    | teacher         | `reset` features                           | `features` (feature → stocks)                                                                                                                                                        | (new)                | Implemented |
+| `teacher.buildings_cleared` | teacher         | `reset` buildings                          | `count`                                                                                                                                                                              | (new)                | Implemented |
 
 - EVT-020: `auction.bid_changed.delta` MUST equal `after − before`.
   `requested` is the bid the player asked for; on a rejected attempt
@@ -135,6 +143,11 @@ scenario or the game state.
   listed for its type. Rejected attempts are exempt (EVT-003).
 - EVT-029: `game.ended` has `actor_type: teacher` for reason `teacher` and
   `actor_type: system` for reason `resources_exhausted`.
+- EVT-030: Payloads hold everything `replay` needs, so a game's applied events
+  rebuild its state without the `teams` table (RULE-004). Moderation events
+  (`teacher.team_assigned`, `teacher.player_*`, `teacher.team_renamed`,
+  `teacher.seat_reset`, `teacher.room_locked`) change server rows only and are
+  not replayed.
 
 ### 5.1 Shared payload shapes
 
@@ -153,14 +166,23 @@ scenario or the game state.
 These payloads are implemented in the catalog but may change once the game
 design settles them.
 
-| Field                                                  | Current shape       | Would change if                                                                                     |
-| ------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------- |
-| `auction.lot_added.location`                           | Any value, optional | The real LC2 shape is confirmed                                                                     |
-| `building.placed.adjacency`                            | Array of neighbours | Adjacency is defined as a bonus number                                                              |
-| `round.city_stats.happinessFactor`, `populationFactor` | Single number       | A factor is a breakdown of several causes                                                           |
-| `round.snapshot` records                               | Loose records       | The game state shape is fixed                                                                       |
-| `teacher.team_renamed`                                 | `team` only         | Names come from a fixed list, so they are safe to log                                               |
-| `auction.ready_set.ready`                              | Boolean             | LC2 `commitState` turns out to be a string; the server maps it to a boolean when building the event |
+| Field                        | Current shape       | Would change if                                                                                     |
+| ---------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |
+| `auction.lot_added.location` | Any value, optional | The real LC2 shape is confirmed                                                                     |
+| `building.placed.adjacency`  | Array of neighbours | Adjacency is defined as a bonus number                                                              |
+| `round.snapshot` records     | Loose records       | The game state shape is fixed                                                                       |
+| `teacher.team_renamed`       | `team` only         | Names come from a fixed list, so they are safe to log                                               |
+| `auction.ready_set.ready`    | Boolean             | LC2 `commitState` turns out to be a string; the server maps it to a boolean when building the event |
+
+### 5.3 CSV export
+
+- EVT-031: `events.csv` has one row per event in `seq` order: the envelope (§3)
+  without `event_id`, with the scenario city id in `city` in place of
+  `team_id`, and the payload as JSON.
+- EVT-032: `snapshots.csv` has one row per city per round from
+  `round.snapshot`: `game_id`, `round`, `server_timestamp`, `city`,
+  `population`, `happiness`, `pollution`, one column per resource,
+  `buildings` and `buildings_running`.
 
 ## 6. LC2 parity
 
@@ -208,8 +230,8 @@ city stats factors.
 | `tradeResource`   | `resource`, `amount`                        | `resource`, `amount`                                     |
 | `tradeResource`   | `from.res[resource]`, `to.res[resource]`    | `fromBefore`, `toBefore`                                 |
 | `tradeResource`   | `success`                                   | Envelope `outcome` and `error_code`                      |
-| `buildingRun`     | `building._id`, `game.notes`                | `building`, `notes`                                      |
-| `buildingRun`     | `game.pollution` before and after           | `natureBefore`, `natureAfter`                            |
+| `buildingRun`     | `building._id`, `game.notes`                | `building`, `skipReason`                                 |
+| `buildingRun`     | `game.pollution` before and after           | `outputs.pollution`, `round.city_stats`                  |
 | `buildingRun`     | `game.res.*`                                | `inputs`, `outputs` and `round.snapshot`                 |
 | `cityStatUpdate`  | `newRes.*`, `newPop`, `happiness`           | `after.resources`, `after.population`, `after.happiness` |
 

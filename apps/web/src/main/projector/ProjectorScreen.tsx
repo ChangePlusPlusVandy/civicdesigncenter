@@ -1,0 +1,326 @@
+import type { ReactNode } from "react";
+import { Check, Pause, WifiOff } from "lucide-react";
+import type { ProjectorProjection } from "@cs/engine";
+import type { Scenario } from "@cs/shared";
+import { cn } from "@/lib/utils";
+import { buildingName, cityName, icon, PHASES, resourceName } from "../look";
+import { MapView } from "../MapView";
+import { CityDot } from "../ui";
+import type { Live } from "../useRoom";
+import { recentGifts } from "./recentGifts";
+
+type Props = { live: Live<ProjectorProjection> };
+
+// The class's shared screen (REQ-030 – REQ-033). Everything is sized in em
+// from one font size that follows the window, so it fills any projector
+// without scrolling. It has no controls.
+export function ProjectorScreen({
+  live,
+  connected,
+}: Props & { connected: boolean }) {
+  const { scenario, state, room } = live;
+  const running = state.phase !== "lobby" && state.phase !== "ended";
+  const showLots = state.phase === "auction" || state.phase === "lobby";
+  return (
+    <main className="flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
+      <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
+        <p>
+          <span className="block text-muted-foreground">
+            Join at {window.location.host}/join
+          </span>
+          <span className="text-[2.6em] leading-[1.1] font-bold tracking-[0.12em]">
+            {room.roomCode}
+          </span>
+        </p>
+        <div aria-live="polite" className="flex-1">
+          <p className="flex items-center gap-[0.6em] text-[1.9em] leading-[1.25] font-semibold tracking-tight">
+            {running ? (
+              <span className="tabular-nums">Round {state.round}</span>
+            ) : null}
+            <span className="rounded-lg bg-secondary px-[0.4em]">
+              {PHASES[state.phase].name}
+            </span>
+            {state.paused ? (
+              <span className="inline-flex items-center gap-[0.3em] rounded-lg bg-warn-soft px-[0.4em] text-accent-foreground">
+                <Pause className="size-[0.8em]" aria-hidden="true" /> Paused
+              </span>
+            ) : null}
+          </p>
+          <p className="text-muted-foreground">
+            {state.phase === "ended" &&
+            state.endReason === "resources_exhausted"
+              ? "Nature has nothing left to take. Talk about what happened."
+              : PHASES[state.phase].student}
+          </p>
+        </div>
+        {connected ? null : (
+          <p
+            role="status"
+            className="inline-flex items-center gap-[0.4em] font-semibold text-accent-foreground"
+          >
+            <WifiOff className="size-[1.2em]" aria-hidden="true" />
+            Reconnecting…
+          </p>
+        )}
+        {state.phase === "auction" || state.phase === "build" ? (
+          <p className="text-right">
+            <span className="block text-[1.9em] leading-[1.25] font-semibold tabular-nums">
+              {state.ready.count} of {state.ready.total}
+            </span>
+            <span className="text-muted-foreground">cities ready</span>
+          </p>
+        ) : null}
+      </header>
+      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-[0.8em]">
+        <MapView
+          scenario={scenario}
+          buildings={state.buildings}
+          showCityNames
+          className="h-full max-w-[52vw]"
+        />
+        <div className="flex min-h-0 flex-col gap-[0.8em]">
+          <Cities live={live} />
+          <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
+            {showLots ? <Lots live={live} /> : <Results live={live} />}
+            <div className="flex min-h-0 flex-col gap-[0.8em]">
+              <Nature live={live} />
+              <Gifts live={live} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Box({
+  title,
+  note,
+  className,
+  children,
+}: {
+  title: string;
+  note?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className={cn(
+        "overflow-hidden rounded-2xl border bg-card px-[1em] py-[0.6em]",
+        className,
+      )}
+    >
+      <h2 className="text-[1.1em] font-semibold tracking-tight">
+        {title}
+        {note ? (
+          <span className="text-[0.85em] font-normal text-muted-foreground">
+            {" "}
+            · {note}
+          </span>
+        ) : null}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+const STATS = ["population", "happiness", "pollution"] as const;
+
+// REQ-031.
+function Cities({ live: { scenario, state, room } }: Props) {
+  const canReady = state.phase === "auction" || state.phase === "build";
+  const waiting = room.counts[""] ?? 0;
+  return (
+    <section
+      aria-label="Cities"
+      className="rounded-2xl border bg-card px-[1em] py-[0.5em]"
+    >
+      <table className="w-full tabular-nums">
+        <thead>
+          <tr className="text-right text-[0.85em] text-muted-foreground [&>th]:font-normal">
+            <th className="text-left">
+              {waiting > 0
+                ? `${waiting} ${waiting === 1 ? "player has" : "players have"} no city yet`
+                : "City"}
+            </th>
+            {[...STATS, "wealth"].map((id) => (
+              <th key={id} className="pl-[0.8em]">
+                <span aria-hidden="true">{icon(id)}</span>{" "}
+                {resourceName(scenario, id)}
+              </th>
+            ))}
+            <th className="pl-[0.8em]">Players</th>
+            {canReady ? <th className="pl-[0.8em]">Ready</th> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {scenario.cities.map((c) => {
+            const city = state.cities[c.id];
+            if (!city) return null;
+            return (
+              <tr
+                key={c.id}
+                className="border-t text-right text-[1.25em] leading-[1.5]"
+              >
+                <th className="text-left font-semibold whitespace-nowrap">
+                  <CityDot color={c.color} /> {c.name}
+                </th>
+                {STATS.map((id) => (
+                  <td key={id}>{city.stats[id]}</td>
+                ))}
+                <td>{city.wealth}</td>
+                <td>{room.counts[c.id] ?? 0}</td>
+                {canReady ? (
+                  <td>
+                    {city.ready ? (
+                      <Check
+                        className="ml-auto size-[1.1em] text-positive"
+                        strokeWidth={3}
+                        role="img"
+                        aria-label="Ready"
+                      />
+                    ) : (
+                      <span className="text-muted-foreground">–</span>
+                    )}
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+// As many as fit at the smallest text size.
+const MOST_ROWS = 6;
+
+function More({ all }: { all: number }) {
+  return all > MOST_ROWS ? (
+    <li className="py-[0.3em] text-muted-foreground">
+      and {all - MOST_ROWS} more
+    </li>
+  ) : null;
+}
+
+function Lots({ live: { scenario, state } }: Props) {
+  return (
+    <Box title="Up for auction">
+      {state.lots.length === 0 ? (
+        <p className="text-muted-foreground">Nothing yet.</p>
+      ) : null}
+      <ul className="divide-y">
+        {state.lots.slice(0, MOST_ROWS).map((lot) => (
+          <li
+            key={lot.id}
+            className="flex justify-between gap-[1em] py-[0.3em]"
+          >
+            <span className="font-semibold">
+              <span aria-hidden="true">{icon(lot.buildingType)}</span>{" "}
+              {buildingName(scenario, lot.buildingType)}
+            </span>
+            <span className="whitespace-nowrap text-muted-foreground">
+              pay in {resourceName(scenario, lot.resource).toLowerCase()}{" "}
+              <span aria-hidden="true">{icon(lot.resource)}</span>
+            </span>
+          </li>
+        ))}
+        <More all={state.lots.length} />
+      </ul>
+    </Box>
+  );
+}
+
+// Winning bids are public only once the auction has resolved, and the
+// projection holds nothing before that (REQ-032, RULE-053).
+function Results({ live: { scenario, state } }: Props) {
+  return (
+    <Box title="Auction results">
+      {state.lotResults.length === 0 ? (
+        <p className="text-muted-foreground">No results.</p>
+      ) : null}
+      <ul aria-live="polite" className="divide-y">
+        {state.lotResults.slice(0, MOST_ROWS).map((r) => (
+          <li key={r.id} className="py-[0.3em] leading-[1.3]">
+            <span className="block font-semibold">
+              <span aria-hidden="true">{icon(r.buildingType)}</span>{" "}
+              {buildingName(scenario, r.buildingType)}
+            </span>
+            {r.result === "won" ? (
+              <>
+                {cityName(scenario, r.city)} paid {paid(scenario, r, r.amount)}
+              </>
+            ) : r.result === "tie" ? (
+              <>
+                Tie: {r.tiedCities.map((c) => cityName(scenario, c)).join(", ")}
+                . Each paid {paid(scenario, r, r.cost)}
+              </>
+            ) : (
+              <span className="text-muted-foreground">No bids</span>
+            )}
+          </li>
+        ))}
+        <More all={state.lotResults.length} />
+      </ul>
+    </Box>
+  );
+}
+
+const paid = (scenario: Scenario, r: { resource: string }, n: number) =>
+  `${n} ${resourceName(scenario, r.resource).toLowerCase()}`;
+
+function Nature({ live: { scenario, state } }: Props) {
+  const features = scenario.features.filter(
+    (f) => Object.keys(f.stocks).length > 0,
+  );
+  return (
+    <Box title="Nature" note="small number: at the start" className="shrink-0">
+      <ul className="divide-y tabular-nums">
+        {features.map((f) => (
+          <li
+            key={f.id}
+            className="flex flex-wrap justify-between gap-x-[0.6em] py-[0.25em]"
+          >
+            <span className="font-semibold">{f.name}</span>
+            <span className="flex gap-[0.6em]">
+              {Object.entries(f.stocks).map(([id, start]) => (
+                <span key={id} className="whitespace-nowrap">
+                  <span aria-hidden="true">{icon(id)}</span>
+                  <span className="sr-only">
+                    {resourceName(scenario, id)}
+                  </span>{" "}
+                  <span className="text-[1.15em] font-semibold">
+                    {state.features[f.id]?.stocks[id] ?? 0}
+                  </span>{" "}
+                  <span className="text-[0.8em] text-muted-foreground">
+                    {start}
+                  </span>
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Box>
+  );
+}
+
+function Gifts({ live: { scenario, state } }: Props) {
+  return (
+    <Box title="Gifts" className="min-h-0 flex-1">
+      {state.gifts.length === 0 ? (
+        <p className="text-muted-foreground">No gifts yet.</p>
+      ) : null}
+      <ul aria-live="polite">
+        {recentGifts(state.gifts, 5).map(({ id, from, to }) => (
+          <li key={id}>
+            🎁 {cityName(scenario, from)} gave to {cityName(scenario, to)}
+          </li>
+        ))}
+      </ul>
+    </Box>
+  );
+}

@@ -33,7 +33,7 @@ describe("startGame", () => {
     expect(state.phase).toBe("auction");
     expect(state.round).toBe(1);
     expect(state.phaseStartedAt).toBe(AT);
-    expect(events).toEqual([
+    expect(events.filter((e) => e.type !== "auction.lot_added")).toEqual([
       {
         type: "game.started",
         payload: { scenario: "lc2-default", seed: 42, at: AT },
@@ -67,13 +67,25 @@ describe("advancePhase", () => {
       inPhase("resolve"),
       lifecycle("advancePhase", AT + 5),
     );
-    expect(events).toEqual([
+    expect(events.filter((e) => e.type !== "auction.lot_added")).toEqual([
       { type: "round.ended", payload: { round: 1 } },
       {
         type: "phase.advanced",
         payload: { from: "resolve", to: "auction", round: 2, at: AT + 5 },
       },
     ]);
+  });
+
+  it("refuses to leave a phase the game has already left (RULE-013)", () => {
+    const leave: Parameters<typeof run>[1] = {
+      type: "advancePhase",
+      payload: { from: "auction" },
+      actor: teacher,
+      at: AT,
+    };
+    const { state } = run(playing(), leave);
+    expect(state.phase).toBe("build");
+    expect(errorCode(state, leave)).toBe("WRONG_PHASE");
   });
 
   it("is not available in the lobby", () => {
@@ -222,7 +234,7 @@ describe("who may do what", () => {
     paused: boolean,
   ): string | undefined {
     if (phase === "ended") return "GAME_ENDED";
-    const rule = RULES[type];
+    const rule = Object.values(RULES[type])[0]!;
     if (rule.paused === "never" && paused) return "GAME_PAUSED";
     if (rule.paused === "only" && !paused) return "NOT_PAUSED";
     if (!rule.phases.includes(phase)) return "WRONG_PHASE";
@@ -265,6 +277,19 @@ describe("who may do what", () => {
     expect(errorCode(playing(), gift("green", "clay", 1, teacher))).toBe(
       "FORBIDDEN",
     );
+  });
+
+  it("lets the teacher adjust a running game, paused or not", () => {
+    const grant: Parameters<typeof errorCode>[1] = {
+      type: "grantBuilding",
+      payload: { city: "red", buildingType: "farm" },
+      actor: teacher,
+      at: AT,
+    };
+    expect(errorCode(playing(), grant)).toBeUndefined();
+    expect(errorCode({ ...playing(), paused: true }, grant)).toBeUndefined();
+    expect(errorCode(lobby(), grant)).toBe("WRONG_PHASE");
+    expect(errorCode(playing(), { ...grant, actor: red })).toBe("FORBIDDEN");
   });
 
   it("changes nothing on a rejection", () => {

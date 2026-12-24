@@ -715,32 +715,32 @@
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/teach</span>Sign up with invite code; log in
                   by email or Google <span class="i">#24</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/teach</span>Create a game from a scenario,
                   get a room code <span class="i">#36 #49</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/teach/:gameId</span>Lobby: assign teams,
                   lock room <span class="i">#36</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/teach/:gameId</span>Run: start, advance
                   phase, pause, kick, rename, reset seat, end
                   <span class="i">#36</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/projector/:code</span>Open on the classroom
                   screen <span class="i">#37</span></span
                 >
@@ -758,38 +758,38 @@
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">POST /api/games/:code/join</span>Unique,
                   filtered name and a PIN → token in localStorage
                   <span class="i">#24</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/city/:code</span>Lobby: wait for the
                   teacher, see team <span class="i">#32 #35</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   >Auction: sealed bids against team stock, ready-up
                   <span class="i">#33 #35</span></span
                 >
               </li>
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   >Build: place, remove, toggle buildings on the grid
                   <span class="i">#32</span></span
                 >
               </li>
               <li class="loop">
-                <span class="chip planned"
+                <span class="chip built"
                   >Resolve: city status panel shows money, population,
                   pollution, happiness <span class="i">#35</span></span
                 >
               </li>
               <li>
-                <span class="chip planned">Next round, back to auction</span>
+                <span class="chip built">Next round, back to auction</span>
               </li>
             </ol>
             <p class="gap-note">
@@ -819,7 +819,7 @@
             </div>
             <ol class="steps">
               <li>
-                <span class="chip planned"
+                <span class="chip built"
                   ><span class="r">/projector/:code</span>Public world view:
                   map, phase, city stats; never sealed bids
                   <span class="i">#37 #44</span></span
@@ -1090,7 +1090,7 @@
             h: 80,
             t: "Teacher console",
             s: ["/teach", "/teach/:gameId"],
-            st: "planned",
+            st: "built",
             iss: [36, 24],
             d: "The facilitator’s laptop. Signs in, creates a game, assigns teams, then advances phases and moderates during play.",
             c: ["Teacher sign-in", "Game views (console)"],
@@ -1102,7 +1102,7 @@
             h: 80,
             t: "Student device",
             s: ["/city/:code", "every player lands here"],
-            st: "planned",
+            st: "built",
             iss: [32, 33, 35],
             d: "Where Join sends every player for now. Shows the city map, auction, status panel and ready-up. Any player can gift from here in the auction, build and resolve phases, with no team approval.",
             c: ["Join form", "Game views (city)"],
@@ -1126,7 +1126,7 @@
             h: 80,
             t: "Classroom projector",
             s: ["/projector/:code", "read-only"],
-            st: "planned",
+            st: "built",
             iss: [37],
             d: "The whole-room display. Receives the public projection: map, phase, city stats. Never sees sealed bids.",
             c: ["Game views (projector)"],
@@ -1151,7 +1151,7 @@
             h: 64,
             t: "Teacher sign-in",
             s: ["Better Auth client"],
-            st: "planned",
+            st: "built",
             iss: [24],
             d: "Invite-code signup, then email + password or Google. Google sign-in only works on the staging origin; Vercel previews use email + password.",
             c: ["Teacher console", "Better Auth + game_roles"],
@@ -1173,9 +1173,9 @@
             lane: 1,
             y: 370,
             h: 80,
-            t: "useGame hook",
+            t: "useRoom hook",
             s: ["socket.io-client", "latest version wins"],
-            st: "planned",
+            st: "built",
             iss: [26],
             d: "Opens the socket with the token in the auth payload, keeps the newest projection and ignores stale versions, handles reconnects and action acks. Ships with a debug page showing raw state and the live event log.",
             c: ["Socket.IO gateway", "Projections", "Game views"],
@@ -1187,10 +1187,10 @@
             h: 100,
             t: "Game views",
             s: ["city map · auction", "status · trade", "console · projector"],
-            st: "planned",
+            st: "built",
             iss: [31, 32, 33, 34, 35, 36, 37],
-            d: "The MVP screens, themed with the design tokens (#31). Each renders only from the projection useGame holds and sends intents back through it.",
-            c: ["useGame hook", "every device"],
+            d: "The MVP screens, themed with the design tokens (#31). Each renders only from the projection useRoom holds and sends intents back through it.",
+            c: ["useRoom hook", "every device"],
           },
 
           {
@@ -1200,7 +1200,7 @@
             h: 64,
             t: "Better Auth + game_roles",
             s: ["teacher sessions"],
-            st: "planned",
+            st: "built",
             iss: [24],
             d: "Teacher accounts and sessions. Every teacher action checks game_roles before it runs.",
             c: ["Teacher sign-in"],
@@ -1224,10 +1224,10 @@
             h: 70,
             t: "Socket.IO gateway",
             s: ["token auth middleware", "rooms per audience"],
-            st: "planned",
+            st: "built",
             iss: [17],
             d: "Reads the token from the socket auth payload and builds the actor { gameId, participantId, teamId, role }. Joins rooms per game, team, player, projector and teacher. Sends the full projection on every (re)connect.",
-            c: ["useGame hook", "Action pipeline"],
+            c: ["useRoom hook", "Action pipeline"],
           },
           {
             id: "srv-pipe",
@@ -1236,7 +1236,7 @@
             h: 90,
             t: "Action pipeline",
             s: ["mutex → zod → can()", "→ reduce → tx → ack"],
-            st: "planned",
+            st: "built",
             iss: [19, 25],
             d: "One action at a time per game. Validates with zod, checks can(role, type), runs the engine, writes events and the next snapshot in one transaction with an optimistic version check, broadcasts, then acks. Rejections are logged in their own transaction.",
             c: ["Socket.IO gateway", "@cs/engine", "Postgres", "Projections"],
@@ -1248,10 +1248,10 @@
             h: 64,
             t: "Projections",
             s: ["project(state, audience)"],
-            st: "planned",
+            st: "built",
             iss: [17],
             d: "Cuts the full state down to what each audience may see (team, player, projector, teacher) and broadcasts it to that room with the version.",
-            c: ["Action pipeline", "useGame hook"],
+            c: ["Action pipeline", "useRoom hook"],
           },
           {
             id: "srv-static",
@@ -1285,7 +1285,7 @@
             h: 80,
             t: "@cs/engine",
             s: ["reduce(scenario, state,", "action) → { ok, events }"],
-            st: "planned",
+            st: "built",
             iss: [15, 20, 21, 22, 23, 29],
             d: "Pure and deterministic: reduce returns { ok: true, state, events } or { ok: false, error }; applyEvent is the only state mutation; the mulberry32 RNG state and time (action.at) are inputs. Works in scenario city ids; the server maps teams through teams.city_key. Covers phases (lobby, auction, build, resolve, ended, plus a paused flag), permissions, gifts, auctions, the grid map, production and city stats (LC2 formulas, scenario values). replay(scenario, seed, events) reproduces state exactly.",
             c: ["Action pipeline", "Scenarios"],
@@ -1297,7 +1297,7 @@
             h: 60,
             t: "Scenarios",
             s: ["nashville-v1.json"],
-            st: "planned",
+            st: "built",
             iss: [27, 38, 49],
             d: "Scenario JSON validated by a zod schema: resources, buildings, map, cities, starting stats. lc2-default.json for engine work, nashville-v1.json for the MVP. Teachers can upload scenario JSON.",
             c: ["@cs/engine"],
@@ -1319,9 +1319,9 @@
             lane: 3,
             y: 540,
             h: 60,
-            t: "Data export CLI",
+            t: "CSV export",
             s: ["CSV per game"],
-            st: "planned",
+            st: "built",
             iss: [48, 65],
             d: "For researchers: events and per-round snapshots, pseudonymous participant IDs only. A logging parity test checks coverage against LC2 (#65).",
             c: ["Postgres"],
@@ -1782,7 +1782,7 @@
           el("path", { d: "M0,0 L10,5 L0,10 z", class: cls }, m);
         });
         const P = [
-          { id: "dev", t: "Team device", s: "useGame" },
+          { id: "dev", t: "Team device", s: "useRoom" },
           { id: "gw", t: "Socket.IO", s: "auth middleware" },
           { id: "pipe", t: "Action pipeline", s: "per-game mutex" },
           { id: "eng", t: "@cs/engine", s: "reduce()" },

@@ -15,4 +15,7 @@ const url = process.env.DATABASE_URL;
 
 export const db = url
   ? drizzlePg({ client: new Pool({ connectionString: url }), schema }) //pg
-  : drizzlePglite({ client: new PGlite(paths.pglite), schema }); //pglite
+  : drizzlePglite({
+      client: new PGlite(process.env.PGLITE_DIR || paths.pglite),
+      schema,
+    }); //pglite

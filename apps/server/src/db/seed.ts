@@ -11,6 +11,7 @@
 
 import { pathToFileURL } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { createInitialState, type GameState } from "@cs/engine";
 import type { EventPayload, EventType } from "@cs/shared/catalog";
 import type * as dbModule from "./index";
 import {
@@ -21,6 +22,7 @@ import {
   snapshots,
   events,
 } from "./drizzle-schema";
+import { getScenario } from "../game/scenarios";
 import { hashToken } from "./tokens";
 
 type Db = typeof dbModule.db;
@@ -38,6 +40,16 @@ const TEACHER = "seed-teacher-1"; // placeholder Better Auth user id
 const startCity = () => ({
   resources: { lumber: 4, clay: 4, copper: 4, food: 4 },
   stats: { population: 3, happiness: 5, pollution: 0 },
+  ready: false,
+});
+
+// The engine's initial lc2-default state, with only the seeded teams' cities
+const initialState = (
+  seed: number,
+  cities: GameState["cities"],
+): GameState => ({
+  ...createInitialState(getScenario("lc2-default")!, seed),
+  cities,
 });
 
 // Typed so a seeded payload that drifts from the catalog fails to compile
@@ -70,7 +82,7 @@ export async function seed(db: Db) {
       ])
       .returning()) as [Game, Game];
 
-    //GAME ROLES: user_id is a placeholder until the Better Auth user table exists
+    //GAME ROLES: placeholder user ids, so no real teacher account sees the seeded games
     await tx.insert(game_roles).values([
       { game_id: lobbyGame.game_id, user_id: TEACHER, role: "owner" },
       { game_id: activeGame.game_id, user_id: TEACHER, role: "owner" },
@@ -191,34 +203,25 @@ export async function seed(db: Db) {
       {
         game_id: lobbyGame.game_id,
         version: 0,
-        state: {
-          scenarioId: "lc2-default",
-          round: 1,
-          phase: "lobby",
-          paused: false,
-          endReason: null,
-          phaseStartedAt: null,
-          seed: 12345,
-          rng: 12345,
-          cities: { red: startCity(), green: startCity() },
-          features: {},
-        },
+        state: initialState(12345, { red: startCity(), green: startCity() }),
       },
       {
         game_id: activeGame.game_id,
         version: 2,
         state: {
-          scenarioId: "lc2-default",
-          round: 1,
+          ...initialState(67890, activeCities),
           phase: "auction",
-          paused: false,
-          endReason: null,
           phaseStartedAt: STARTED_AT,
-          seed: 67890,
-          rng: 67890,
-          cities: activeCities,
-          features: {},
-        },
+          gifts: [
+            {
+              round: 1,
+              from: "red",
+              to: "blue",
+              resource: "lumber",
+              amount: 2,
+            },
+          ],
+        } satisfies GameState,
       },
     ]);
 

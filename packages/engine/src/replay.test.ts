@@ -77,13 +77,13 @@ describe("replay", () => {
       lumber: 0,
       clay: 1,
       copper: 4,
-      food: 5,
+      food: 2, // people ate 1, then 2 (RULE-080)
     });
     expect(state.cities.green!.resources).toEqual({
       lumber: 4,
       clay: 7,
       copper: 1,
-      food: 3,
+      food: 0,
     });
   });
 
@@ -104,7 +104,7 @@ describe("replay", () => {
 
   it("keeps the RNG state in step", () => {
     expect(replay(scenario, SEED, log).rng).toBe(state.rng);
-    expect(state.rng).toBe(SEED);
+    expect(state.rng).not.toBe(SEED);
   });
 
   it("gives the same result for the same seed and actions", () => {

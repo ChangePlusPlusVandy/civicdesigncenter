@@ -27,6 +27,7 @@ import {
   anyOf,
   playerTokenAuth,
   Realtime,
+  rosterLoader,
   snapshotLoader,
   type Authenticator,
   type Db,
@@ -34,8 +35,8 @@ import {
 
 const scenario = ScenarioSchema.parse(lc2);
 
-// Stand-in until teacher and projector sign-in exist (#24): a test-only
-// authenticator keyed by a fixed secret.
+// A test-only authenticator keyed by a fixed secret; main.test.ts covers the
+// real teacher and projector sign-in.
 const testStaff: Authenticator = async ({ auth }) => {
   if (auth.secret !== "staff-secret" || typeof auth.gameId !== "number") {
     return null;
@@ -85,6 +86,7 @@ beforeAll(async () => {
   realtime = new Realtime(new Server(http), {
     authenticate: anyOf(playerTokenAuth(getDb), testStaff),
     loadSnapshot: snapshotLoader(getDb),
+    loadRoster: rosterLoader(getDb),
     // Echoes the session, standing in for the action pipeline (#19, #25).
     onAction: (session, raw, ack) => ack({ session, raw }),
   });
