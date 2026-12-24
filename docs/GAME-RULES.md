@@ -138,8 +138,10 @@ The running phases are `auction`, `build` and `resolve`.
   buildings only on empty tiles of its own plot. Plots do not overlap each
   other or a feature.
 - RULE-032: Each city has a rectangular view that contains its plot. A
-  city's projection includes only the tiles in its view (`visibleTiles`). The projector
-  and the teacher see the whole map.
+  city's projection includes only the tiles in its view (`visibleTiles`), with
+  the full stocks of every feature that is at least partly in view and the
+  city's own buildings. As in LC2, a city does not see other cities'
+  buildings. The projector and the teacher see the whole map.
 - RULE-033: Features have a `kind` (`woods`, `water`, `clay-deposit`,
   `copper-deposit`), finite `stocks` shared by all cities, and a per-stock
   regrowth factor applied once per round (§9.3).

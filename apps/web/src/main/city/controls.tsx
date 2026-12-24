@@ -200,3 +200,14 @@ export function Warning({ children }: { children: ReactNode }) {
     </p>
   );
 }
+
+export function Offline() {
+  return (
+    <div role="status">
+      <Warning>
+        You&apos;re offline. You can look around, but nothing you do counts
+        until you&apos;re connected again.
+      </Warning>
+    </div>
+  );
+}

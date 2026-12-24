@@ -31,8 +31,7 @@ function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="city/:code" element={<CityPage />} />
-          {/* The same view until the student view exists (REQ-012). */}
-          <Route path="play/:code" element={<CityPage />} />
+          <Route path="play/:code" element={<CityPage tradeOnly />} />
           <Route path="teach/:gameId" element={<ConsolePage />} />
           <Route path="projector/:code" element={<ProjectorPage />} />
           {/* The idle-builder prototype (docs/IDLE-PROTOTYPE.md). */}

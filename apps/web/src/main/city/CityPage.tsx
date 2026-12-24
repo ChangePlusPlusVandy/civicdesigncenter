@@ -8,23 +8,27 @@ import { FullMessage, Notices } from "../ui";
 import { useNotices } from "../useNotices";
 import { useRoom } from "../useRoom";
 import { CityScreen } from "./CityScreen";
+import { TradeScreen } from "./TradeScreen";
 
-export function CityPage() {
+// The city view (REQ-003), or only its trading (REQ-004).
+export function CityPage({ tradeOnly = false }: { tradeOnly?: boolean }) {
   const params = useParams();
   const code = normalizeRoomCode(params.code) ?? "";
-  return <SeatGate key={code} code={code} />;
+  return <SeatGate key={code} {...{ code, tradeOnly }} />;
 }
 
-function SeatGate({ code }: { code: string }) {
+type View = { tradeOnly: boolean };
+
+function SeatGate({ code, tradeOnly }: View & { code: string }) {
   const [seat] = useState(() => loadSeat(code));
   return seat ? (
-    <ConnectedCity seat={seat} />
+    <ConnectedCity {...{ seat, tradeOnly }} />
   ) : (
     <Navigate to={`/join?code=${code}`} replace />
   );
 }
 
-function ConnectedCity({ seat }: { seat: Seat }) {
+function ConnectedCity({ seat, tradeOnly }: View & { seat: Seat }) {
   const auth = useMemo(() => ({ token: seat.token }), [seat.token]);
   const { live, connected, error, send } = useRoom<TeamProjection>(auth);
   const { notices, notify, dismiss, act } = useNotices(send);
@@ -80,9 +84,10 @@ function ConnectedCity({ seat }: { seat: Seat }) {
       </FullMessage>
     );
   }
+  const Screen = tradeOnly ? TradeScreen : CityScreen;
   return (
     <>
-      <CityScreen {...{ live, seat, connected, act, notify }} />
+      <Screen {...{ live, seat, connected, act, notify }} />
       <Notices notices={notices} onDismiss={dismiss} />
     </>
   );

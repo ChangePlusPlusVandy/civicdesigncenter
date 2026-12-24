@@ -1,6 +1,6 @@
 import type { Audience, Scenario, StatId } from "@cs/shared";
 import { buildingDef, mapOf, usableFeatures, workersUsed } from "./build.ts";
-import { isVisibleTo, visibleTiles } from "./map.ts";
+import { visibleTiles } from "./map.ts";
 import { foodNeed, production, wealthOf } from "./resolve.ts";
 import { own } from "./result.ts";
 import type {
@@ -69,7 +69,7 @@ export type TeamProjection = Progress & {
   forecast: Amounts;
   // The city's own sealed bids, lot id -> amount (ARCH-024).
   bids: Record<string, number>;
-  // The city's buildings, and other cities' that stand in its view (RULE-032).
+  // The city's own buildings only, as in LC2 (RULE-032).
   buildings: BuildingState[];
   // Features with at least one tile in the view (ARCH-029).
   features: Record<string, FeatureState>;
@@ -83,8 +83,8 @@ export type TeamProjection = Progress & {
   gifts: Gift[];
 };
 
-// Reserved for the per-student trade-only view; the same data as `team`
-// for now (ARCHITECTURE §5).
+// The same data as `team`. No screen uses it: the trade view reads the
+// team projection (ARCH-027).
 export type PlayerProjection = Omit<TeamProjection, "audience"> & {
   audience: "player";
 };
@@ -193,11 +193,7 @@ function cityView(
         return amount === undefined ? [] : [[lot, amount]];
       }),
     ),
-    buildings: state.buildings.filter(
-      (b) =>
-        b.city === cityId ||
-        (b.cell && isVisibleTo(map, cityId, b.cell.x, b.cell.y)),
-    ),
+    buildings: state.buildings.filter((b) => b.city === cityId),
     features: Object.fromEntries(
       Object.entries(state.features).filter(([id]) => inView.has(id)),
     ),

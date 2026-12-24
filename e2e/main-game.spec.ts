@@ -141,6 +141,27 @@ test("a teacher customizes a game and a class plays a round", async ({
   );
   expect(overflow, "sideways scrolling on a phone").toBeLessThanOrEqual(0);
 
+  // REQ-004: Ben opens only the trading and gives without any approval.
+  await ben.page.getByRole("button", { name: /my PIN and team/ }).click();
+  await ben.page.getByRole("link", { name: "Show only trading" }).click();
+  await expect(ben.page).toHaveURL(new RegExp(`/play/${code}$`));
+  await expect(ben.page.getByRole("group", { name: "Map" })).toHaveCount(0);
+  await ben.page.getByRole("button", { name: /^Give 1 / }).click();
+  await expect(ana.page.getByText(/gave you 1 /).first()).toBeVisible();
+  await expectAccessible(ben.page);
+
+  // #26: the raw data shows the gift, and stays shut until bids are shown.
+  await teacher.getByRole("tab", { name: "Debug" }).click();
+  await expect(teacher.getByText("trade.gift_sent")).toHaveCount(0);
+  await teacher.getByRole("button", { name: "Show raw data and bids" }).click();
+  await expect(teacher.getByText(/#\d+ trade\.gift_sent/)).toBeVisible();
+  const raw = teacher
+    .getByRole("group")
+    .filter({ has: teacher.getByText(/^buildings/) });
+  await raw.getByText(/^buildings/).click();
+  await expect(raw.getByText('"city": "red"')).toBeVisible();
+  await expectAccessible(teacher);
+
   // Ana comes back on another device; the first one stops.
   const again = await newPage(browser);
   await again.goto(`/join?code=${code}`);

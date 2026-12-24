@@ -52,6 +52,23 @@ export function MapView({
       t.x < area.x + area.width &&
       t.y < area.y + area.height,
   );
+  // One path per kind of nature and one for the grid: a shape per tile makes
+  // the first draw about twice as slow (#95).
+  const nature = new Map<string, string>();
+  for (const t of tiles) {
+    const kind = t.featureId && kindOf.get(t.featureId);
+    if (!kind) continue;
+    // Overlaps its right and lower neighbour, so no seams show.
+    const square = `M${t.x} ${t.y}h1.02v1.02h-1.02z`;
+    nature.set(kind, (nature.get(kind) ?? "") + square);
+  }
+  let grid = "";
+  for (let i = 0; i <= area.width; i++) {
+    grid += `M${area.x + i} ${area.y}v${area.height}`;
+  }
+  for (let i = 0; i <= area.height; i++) {
+    grid += `M${area.x} ${area.y + i}h${area.width}`;
+  }
   const placed = buildings.filter(
     (b): b is BuildingState & { cell: Cell } => b.cell !== null,
   );
@@ -79,21 +96,9 @@ export function MapView({
         height={area.height}
         fill="#e6eedd"
       />
-      {tiles.map((t) => {
-        const kind = t.featureId && kindOf.get(t.featureId);
-        if (!kind) return null;
-        // Overlaps its right and lower neighbour, so no seams show.
-        return (
-          <rect
-            key={`${t.x},${t.y}`}
-            x={t.x}
-            y={t.y}
-            width={1.02}
-            height={1.02}
-            fill={kindLook(kind).color}
-          />
-        );
-      })}
+      {[...nature].map(([kind, d]) => (
+        <path key={kind} d={d} fill={kindLook(kind).color} />
+      ))}
       {tiles.map((t) => {
         const kind = t.featureId && kindOf.get(t.featureId);
         // A sparse icon texture: every other tile, inside the feature.
@@ -139,19 +144,13 @@ export function MapView({
           />
         </g>
       ))}
-      {tiles.map((t) => (
-        <rect
-          key={`g${t.x},${t.y}`}
-          x={t.x}
-          y={t.y}
-          width={1}
-          height={1}
-          fill="none"
-          stroke="#16241b"
-          strokeOpacity={0.08}
-          strokeWidth={0.02}
-        />
-      ))}
+      <path
+        d={grid}
+        fill="none"
+        stroke="#16241b"
+        strokeOpacity={0.15}
+        strokeWidth={0.02}
+      />
       {targets.map((c) => (
         <rect
           key={`t${c.x},${c.y}`}

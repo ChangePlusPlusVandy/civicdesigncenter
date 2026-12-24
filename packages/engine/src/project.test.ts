@@ -56,6 +56,25 @@ describe("project (ARCH-023)", () => {
     expect(JSON.stringify(p)).not.toContain("green");
     expect(p).not.toHaveProperty("rng");
     expect(p).not.toHaveProperty("seed");
+    // RULE-032: a neighbour's building stays hidden, even inside the view.
+    const { x, y } = scenario.cities.find((c) => c.id === "red")!.view;
+    const near = project(
+      scenario,
+      {
+        ...withSecret,
+        buildings: [
+          {
+            id: "b3",
+            type: "farm",
+            city: "green",
+            cell: { x, y },
+            running: true,
+          },
+        ],
+      },
+      { kind: "team", cityId: "red" },
+    );
+    expect(near.buildings).toEqual([]);
     // RULE-032: only features in the city's view.
     const seen = Object.keys(p.features);
     expect(seen.length).toBeGreaterThan(0);
