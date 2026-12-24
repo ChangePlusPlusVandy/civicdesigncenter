@@ -20,15 +20,15 @@ One server instance hosts all games.
 
 ## 2. Technology stack
 
-| Layer   | Choice                                                                              | Status                                     |
-| ------- | ----------------------------------------------------------------------------------- | ------------------------------------------ |
-| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented                                |
-| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | Implemented                                |
-| Engine  | TypeScript package with no I/O                                                      | Implemented                                |
-| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                                |
-| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Implemented; Google untested               |
-| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright smoke test        | Implemented; Playwright runs locally (#39) |
-| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                                |
+| Layer   | Choice                                                                              | Status                                   |
+| ------- | ----------------------------------------------------------------------------------- | ---------------------------------------- |
+| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented                              |
+| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | Implemented                              |
+| Engine  | TypeScript package with no I/O                                                      | Implemented                              |
+| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                              |
+| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Implemented; Google untested             |
+| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright smoke test        | Implemented; Playwright runs in CI (#39) |
+| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                              |
 
 ## 3. Repository layout
 
@@ -170,8 +170,9 @@ socket contract (`Audience`, event names, connect error codes) is
   Joining is refused after the game ends, for a kicked player, and for a new
   player while the room is locked. The server limits joins per IP address,
   and wrong PINs per name and per IP address. Status: Implemented.
-- ARCH-031: Token claims: `gameId`, `participantId`, `teamId`, `role`.
-  `role` defaults to `seat`.
+- ARCH-031: The token is an opaque random value; it carries no data. The
+  server hashes it and reads the session's `gameId`, `participantId`, `teamId`
+  and `role` from the `players` row. `role` defaults to `seat`.
 - ARCH-032: The client keeps the token in `localStorage` and sends it in the
   Socket.IO `auth` payload and the `Authorization` header.
 - ARCH-033: Re-join: the same username and PIN issue a new token for the same
@@ -201,7 +202,8 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-040: Teachers sign up with an invite code and sign in with email +
   password or Google, via Better Auth. Google sign-in is enabled only on the
   staging origin; previews use email + password. Sign-up needs
-  `TEACHER_INVITE_CODE`; without it, production accepts no new account.
+  `TEACHER_INVITE_CODE`; without it, production accepts no new account. Sign-in and
+  sign-up are each limited to 30 requests a minute per IP address.
   Status: Implemented; the Google flow is untested against Google.
 - ARCH-041: Every teacher action MUST check `game_roles` for the target game.
   A game that is not the teacher's answers `404`.

@@ -39,6 +39,7 @@ import {
   rosterLoader,
   type Db,
 } from "../realtime/index.ts";
+import { eventTypes } from "@cs/shared/catalog";
 import { teacherCookieAuth } from "./access.ts";
 import { ActiveGames } from "./active-games.ts";
 import { gameRouter } from "./http.ts";
@@ -939,5 +940,78 @@ describe("moderation (ARCH-042)", () => {
     expect(
       await teacher.send("kickPlayer", { participant: other.participantId }),
     ).toEqual({ ok: false, code: "UNKNOWN_PLAYER" });
+  });
+});
+
+// #65: one scripted game that emits every type in the catalog. A new type
+// fails here until the game emits it.
+describe("event log parity (EVT-001, EVT-003)", () => {
+  it("emits every catalogued event with a valid payload", async () => {
+    const scenario = structuredClone(getScenario("lc2-default")!);
+    const plain = scenario.buildings.find((b) => !b.adjacency?.required)!;
+    scenario.buildings = [plain];
+    scenario.auction.lots = { min: 3, max: 3 };
+    scenario.start.resources = { lumber: 50, clay: 50, copper: 50, food: 50 };
+    const game = await newGame(scenario);
+    const teacher = await teacherOf(game);
+    const ana = await join(game, "Ana");
+    const { participantId: participant } = await join(game, "Bo");
+    const red = await seat(ana);
+    const { plot } = scenario.cities[0]!;
+
+    await teacher.ok("lockRoom", { locked: true });
+    await teacher.ok("assignTeam", { participant, city: "pink" });
+    await teacher.ok("renamePlayer", { participant, name: "Bob" });
+    await teacher.ok("resetSeat", { participant });
+    await teacher.ok("kickPlayer", { participant });
+
+    await teacher.ok("startGame");
+    await red.until((m) => m.state.phase === "auction");
+    const [first, second] = red.latest!.state.lots; // the third stays unsold
+    await red.ok("placeBid", { lot: first!.id, amount: 1 });
+    await red.ok("setReady", { ready: true });
+    await red.ok("giftResource", { to: "green", resource: "clay", amount: 1 });
+    await teacher.ok("removeLot", { lot: second!.id });
+    await teacher.ok("addLot");
+    await teacher.ok("pauseGame");
+    expect(
+      await red.send("placeBid", { lot: first!.id, amount: 2 }),
+    ).toMatchObject({ ok: false });
+    await teacher.ok("resumeGame");
+
+    await teacher.ok("advancePhase");
+    const cell = { x: plot.x, y: plot.y };
+    await red.ok("placeBuilding", { building: first!.id, cell });
+    await red.ok("toggleBuilding", { building: first!.id });
+    await teacher.ok("advancePhase"); // resolves the round
+    await teacher.ok("advancePhase");
+
+    await teacher.ok("grantBuilding", { city: "red", buildingType: plain.id });
+    await teacher.ok("removeBuilding", { building: first!.id });
+    await teacher.ok("adjustCity", { city: "red", key: "food", value: 9 });
+    const [feature] = scenario.features;
+    const stock = Object.keys(feature!.stocks)[0];
+    await teacher.ok("adjustFeature", {
+      feature: feature!.id,
+      stock,
+      value: 5,
+    });
+    for (const what of ["cities", "features", "buildings"]) {
+      await teacher.ok("reset", { what });
+    }
+    await teacher.ok("endGame");
+
+    const rows = await logOf(game.gameId);
+    for (const row of rows) expect(parseEvent(row).type).toBe(row.type);
+    const applied = rows.filter((r) => r.outcome === "applied");
+    expect([...new Set(applied.map((r) => r.type))].sort()).toEqual(
+      [...eventTypes].sort(),
+    );
+    expect(rows.filter((r) => r.outcome === "rejected")).toEqual([
+      expect.objectContaining({
+        type: "auction.bid_changed",
+        error_code: "GAME_PAUSED",
+      }),
+    ]);
   });
 });

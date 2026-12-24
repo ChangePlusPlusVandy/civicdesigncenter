@@ -2,10 +2,11 @@
 // only the team's view rectangle (RULE-032); the projector and the teacher
 // see all of it.
 
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { mapOf, neighbours, type BuildingState, type Cell } from "@cs/engine";
 import type { Rect, Scenario } from "@cs/shared";
 import { buildingName, cityOf, icon, kindLook } from "./look";
+import { isArrow, tileInDirection } from "./tile-keys";
 
 export type MapViewProps = {
   scenario: Scenario;
@@ -54,6 +55,15 @@ export function MapView({
   const placed = buildings.filter(
     (b): b is BuildingState & { cell: Cell } => b.cell !== null,
   );
+  const buttons = onCell
+    ? tiles.filter((t) => !isClickable || isClickable(t))
+    : [];
+  // One Tab stop for the whole map; arrow keys move between the tiles.
+  const [focused, setFocused] = useState<Cell | null>(null);
+  const tabStop =
+    buttons.find((t) => same(focused, t)) ??
+    buttons.find((t) => same(selected, t)) ??
+    buttons[0];
 
   return (
     <svg
@@ -231,39 +241,47 @@ export function MapView({
         : null}
       {children}
       {onCell
-        ? tiles
-            .filter((t) => !isClickable || isClickable(t))
-            .map((t) => {
-              const cell = { x: t.x, y: t.y };
-              const b = placed.find((p) => same(p.cell, cell));
-              return (
-                <rect
-                  key={`c${t.x},${t.y}`}
-                  x={t.x}
-                  y={t.y}
-                  width={1}
-                  height={1}
-                  fill="transparent"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Row ${t.y - area.y + 1}, column ${t.x - area.x + 1}: ${
-                    cellLabel?.(cell) ??
-                    (b
-                      ? `${buildingName(scenario, b.type)}, ${b.running ? "on" : "off"}`
-                      : "empty")
-                  }`}
-                  aria-pressed={same(selected, cell)}
-                  className="cursor-pointer outline-none hover:fill-black/5 focus-visible:stroke-ring focus-visible:[stroke-width:0.1]"
-                  onClick={() => onCell(cell)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onCell(cell);
-                    }
-                  }}
-                />
-              );
-            })
+        ? buttons.map((t) => {
+            const cell = { x: t.x, y: t.y };
+            const b = placed.find((p) => same(p.cell, cell));
+            return (
+              <rect
+                key={`c${t.x},${t.y}`}
+                x={t.x}
+                y={t.y}
+                width={1}
+                height={1}
+                fill="transparent"
+                role="button"
+                tabIndex={t === tabStop ? 0 : -1}
+                data-cell={`${t.x},${t.y}`}
+                onFocus={() => setFocused(cell)}
+                aria-label={`Row ${t.y - area.y + 1}, column ${t.x - area.x + 1}: ${
+                  cellLabel?.(cell) ??
+                  (b
+                    ? `${buildingName(scenario, b.type)}, ${b.running ? "on" : "off"}`
+                    : "empty")
+                }`}
+                aria-pressed={same(selected, cell)}
+                className="cursor-pointer outline-none hover:fill-black/5 focus-visible:stroke-ring focus-visible:[stroke-width:0.1]"
+                onClick={() => onCell(cell)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onCell(cell);
+                  } else if (isArrow(e.key)) {
+                    e.preventDefault(); // no scrolling
+                    const next = tileInDirection(buttons, cell, e.key);
+                    e.currentTarget.ownerSVGElement
+                      ?.querySelector<SVGElement>(
+                        `[data-cell="${next?.x},${next?.y}"]`,
+                      )
+                      ?.focus();
+                  }
+                }}
+              />
+            );
+          })
         : null}
     </svg>
   );

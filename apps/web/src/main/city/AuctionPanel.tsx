@@ -9,6 +9,7 @@ import { BuildingFacts } from "./BuildingFacts";
 import { Blocked, Stepper, Warning } from "./controls";
 import { LotResults } from "./LotResults";
 import { blocked, type Situation } from "./rules";
+import { targetTiles } from "./tiles";
 import type { Bids } from "./useBids";
 
 // REQ-022, RULE-050 – RULE-055.
@@ -83,6 +84,15 @@ export function AuctionPanel({
               held={held[lot.resource] ?? 0}
               bid={open ? bids.bidOn(lot.id) : null}
               disabled={blocked("placeBid", now) !== null}
+              noPlace={
+                !!state.cityId &&
+                targetTiles(
+                  scenario,
+                  state.buildings,
+                  state.cityId,
+                  lot.buildingType,
+                ).length === 0
+              }
               onBid={(amount) => bids.setBid(lot.id, amount)}
             />
           </li>
@@ -98,6 +108,7 @@ function LotCard({
   held,
   bid,
   disabled,
+  noPlace,
   onBid,
 }: {
   scenario: Scenario;
@@ -106,6 +117,8 @@ function LotCard({
   // Null outside the auction: the card only shows the building.
   bid: number | null;
   disabled: boolean;
+  // The city has no free tile that this building may stand on.
+  noPlace: boolean;
   onBid: (amount: number) => void;
 }) {
   const name = buildingName(scenario, lot.buildingType);
@@ -154,6 +167,11 @@ function LotCard({
             ) : null}
           </div>
         )}
+        {bid !== null && noPlace ? (
+          <p className="mt-1 text-sm text-accent-foreground">
+            Your city has no free place for this building.
+          </p>
+        ) : null}
         {bid !== null && bid > held ? (
           <p className="mt-1 text-sm text-accent-foreground">
             You only have {held} now. This bid will fail.
