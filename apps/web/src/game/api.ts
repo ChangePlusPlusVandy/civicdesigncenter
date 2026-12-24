@@ -5,9 +5,10 @@ import type {
   JoinResponse,
   MapId,
 } from "@cs/idle";
+import { API_BASE_URL } from "@/lib/api";
 
 // Blank locally and when the server serves the client (same origin).
-export const API_URL: string = import.meta.env.VITE_API_URL ?? "";
+export const API_URL = API_BASE_URL;
 
 export class RequestError extends Error {
   constructor(

@@ -243,8 +243,11 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-060: Unknown `/api/*` paths return `404 { error: "not_found" }`.
 - ARCH-061: In production the server serves `apps/web/dist` and leaves `/api`
   and `/socket.io` to their handlers.
-- ARCH-062: CORS allows only the server's own origin and the origins in
-  `CORS_ORIGINS` (Vercel previews).
+- ARCH-062: CORS, for HTTP and Socket.IO, allows only the server's own
+  origin and the origins in `CORS_ORIGINS`. An entry may hold one `*` between
+  two fixed parts of a host label, to match this project's Vercel previews.
+  The server MUST refuse to start on a pattern that matches a whole hosting
+  domain, such as `https://*.vercel.app`.
 - ARCH-063: Until the facilitator console and player join exist (#24, #36),
   `POST /api/demo/games` with `Authorization: Bearer <DEMO_SECRET>` creates
   a game of `lc2-default` in one transaction: one team and one seat per
@@ -269,8 +272,9 @@ socket contract (`Audience`, event names, connect error codes) is
   environment (`deploy-droplet.yml`). Status: Implemented. See
   [`deploy/droplet/README.md`](../deploy/droplet/README.md).
 - ARCH-075: On push to `main`, after CI passes, GitHub Actions MUST run
-  migrations against Neon using `DATABASE_URL_DIRECT` before the deploy.
-  Status: Planned (#18).
+  migrations against Neon using `DATABASE_URL_DIRECT` before the deploy. The
+  `migrate` job of `deploy-droplet.yml` does this in the `neon` environment
+  (`main` only); the deploy job needs it to succeed. Status: Implemented.
 - ARCH-072: The droplet is a shared host: changes there are additive only.
 - ARCH-073: No fallback host is running. `deploy/azure-appservice/README.md`
   recreates Azure App Service if needed. For a local demo:

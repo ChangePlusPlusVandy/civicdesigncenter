@@ -3,6 +3,7 @@ import path from "node:path";
 import express, { type Router } from "express";
 import { ENGINE_VERSION } from "@cs/engine";
 import type { HealthResponse } from "@cs/shared";
+import { cors, parseCorsOrigins, type OriginCheck } from "./cors.ts";
 import type { Sandbox } from "./sandbox/index.ts";
 
 type AppOptions = {
@@ -12,11 +13,19 @@ type AppOptions = {
   sandbox?: Sandbox;
   // Temporary demo game creation (ARCH-063, #19); mounted at /api/demo.
   demo?: Router;
+  // Browser origins allowed by CORS (ARCH-062). Defaults to CORS_ORIGINS.
+  isAllowedOrigin?: OriginCheck;
 };
 
-export function createApp({ webDist, sandbox, demo }: AppOptions = {}) {
+export function createApp({
+  webDist,
+  sandbox,
+  demo,
+  isAllowedOrigin = parseCorsOrigins(process.env.CORS_ORIGINS),
+}: AppOptions = {}) {
   const app = express();
   app.disable("x-powered-by");
+  app.use(cors(isAllowedOrigin));
   app.use(express.json());
 
   app.get(["/healthz", "/api/healthz"], (_req, res) => {

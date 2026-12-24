@@ -5,7 +5,9 @@ name: Deploy (droplet)
 # things sent are the commit being deployed (deploy.sh fetches the compose
 # file from it) and this job's GITHUB_TOKEN, so the host can pull the private
 # image without a stored credential. See deploy/droplet/README.md.
-# Migrations stay with the Neon migrations job (#18).
+# The database is migrated first, and only for a commit that passed CI
+# (ARCH-075). A failed migration stops the deploy, so new code never runs on
+# an old schema.
 
 on:
   workflow_run:
@@ -16,12 +18,51 @@ on:
 
 concurrency: { group: deploy-droplet, cancel-in-progress: false }
 
-permissions: { contents: read, packages: read }
+permissions: { contents: read }
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+  migrate:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: neon
+    permissions: { contents: read, actions: read }
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=$(gh run list --workflow ci.yml --branch main --commit "$SHA" --event push --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$run" || { echo "No CI run for $SHA"; exit 1; }
+          gh run watch "$run" --exit-status > /dev/null
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # drizzle-kit falls back to a local PGlite folder without a URL, which
+      # would pass without migrating anything.
+      - env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+        run: |
+          test -n "$DATABASE_URL_DIRECT" || { echo "DATABASE_URL_DIRECT is not set in the neon environment"; exit 1; }
+          npm run -w apps/server db:migrate
+
+  deploy:
+    needs: migrate
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read }
     environment: droplet
     steps:
       - env:
@@ -29,7 +70,6 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.DROPLET_KNOWN_HOSTS }}
           TARGET: ${{ vars.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519

@@ -19,6 +19,7 @@ import {
   type MapId,
 } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
+import type { OriginCheck } from "../cors.ts";
 import { GameRoom, type Identity } from "./room.ts";
 import { EXPORT_KINDS, exportCsv, type ExportKind } from "./export.ts";
 import { MemoryStore, type GameStore } from "./store.ts";
@@ -294,10 +295,16 @@ export class Sandbox {
   // authenticates with a token (or as the projector), gets its projection and
   // recent events, then sends actions and admin messages. Every message is
   // validated before use (ARCH-081).
-  attach(server: HttpServer): SocketServer {
+  attach(
+    server: HttpServer,
+    isAllowedOrigin: OriginCheck = () => false,
+  ): SocketServer {
     this.io = new SocketServer(server, {
-      // The web client is served from the same origin (or proxied by Vite).
-      cors: { origin: false },
+      // Usually the same origin (or proxied by Vite); ARCH-062 otherwise.
+      cors: {
+        origin: (origin, done) =>
+          done(null, origin !== undefined && isAllowedOrigin(origin)),
+      },
       // Projections repeat a lot between ticks, so they compress well.
       perMessageDeflate: { threshold: 1024 },
       // Caps what one client can send, so junk can't fill memory.

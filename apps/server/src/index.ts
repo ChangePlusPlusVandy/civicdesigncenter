@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app.ts";
+import { parseCorsOrigins } from "./cors.ts";
 import { Sandbox } from "./sandbox/index.ts";
 import { openStore } from "./sandbox/store.ts";
 import {
@@ -70,10 +71,13 @@ const demo =
     ? demoRouter({ getDb, demoSecret, projectorSecret })
     : undefined;
 
+// ARCH-062: one allow-list for HTTP and Socket.IO.
+const isAllowedOrigin = parseCorsOrigins(process.env.CORS_ORIGINS);
 const app = createApp({
   webDist: isProduction ? webDist : undefined,
   sandbox,
   demo,
+  isAllowedOrigin,
 });
 const server = createServer(app);
 
@@ -92,7 +96,7 @@ if (!isProduction || process.env.DATABASE_URL) {
 }
 
 // One Socket.IO server: the sandbox on /sandbox, the main game on / (ARCH-020).
-const io = sandbox.attach(server);
+const io = sandbox.attach(server, isAllowedOrigin);
 export const realtime: Realtime = new Realtime(io, {
   authenticate: anyOf(
     playerTokenAuth(getDb),
