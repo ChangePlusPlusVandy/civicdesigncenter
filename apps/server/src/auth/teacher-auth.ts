@@ -128,6 +128,14 @@ function build(options: TeacherAuthOptions, db: Db) {
       defaultCookieAttributes: { sameSite: https ? "none" : "lax" },
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
+    // The default is 3 per 10 seconds per IP, but a school is often one IP
+    // address. This still stops guessing a password.
+    rateLimit: {
+      customRules: {
+        "/sign-in/*": { window: 60, max: 30 },
+        "/sign-up/*": { window: 60, max: 30 },
+      },
+    },
     // ARCH-082: Better Auth's messages can quote an email address, and a
     // query error its parameters. Refusals (a wrong password) are not logged.
     onAPIError: {

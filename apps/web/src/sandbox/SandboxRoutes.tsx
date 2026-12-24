@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
+import { DeviceGate } from "@/components/DeviceGate";
 import { AppLayout } from "@/components/AppLayout";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
@@ -25,22 +26,27 @@ const LabPage = lazy(() =>
   import("./LabPage").then((m) => ({ default: m.LabPage })),
 );
 
-// Every screen of the idle-builder prototype, under /sandbox.
+// Every screen of the idle-builder prototype, under /sandbox. Its 3D map needs
+// more than a phone screen; the main game runs on phones too (REQ-100).
 export default function SandboxRoutes() {
   return (
-    <Routes>
-      <Route path="play/:code" element={<PlayPage />} />
-      <Route path="city/:code" element={<PlayPage />} />
-      <Route path="teach/:code" element={<TeacherConsolePage />} />
-      <Route path="projector/:code" element={<ProjectorPage />} />
-      <Route path="debug/:code" element={<DebugPage />} />
-      {import.meta.env.DEV ? <Route path="lab" element={<LabPage />} /> : null}
-      <Route element={<AppLayout />}>
-        <Route index element={<TeachHomePage />} />
-        <Route path="join" element={<JoinPage />} />
-        <Route path="teach" element={<TeachHomePage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+    <DeviceGate>
+      <Routes>
+        <Route path="play/:code" element={<PlayPage />} />
+        <Route path="city/:code" element={<PlayPage />} />
+        <Route path="teach/:code" element={<TeacherConsolePage />} />
+        <Route path="projector/:code" element={<ProjectorPage />} />
+        <Route path="debug/:code" element={<DebugPage />} />
+        {import.meta.env.DEV ? (
+          <Route path="lab" element={<LabPage />} />
+        ) : null}
+        <Route element={<AppLayout />}>
+          <Route index element={<TeachHomePage />} />
+          <Route path="join" element={<JoinPage />} />
+          <Route path="teach" element={<TeachHomePage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </DeviceGate>
   );
 }

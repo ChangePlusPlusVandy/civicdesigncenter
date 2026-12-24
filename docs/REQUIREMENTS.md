@@ -68,7 +68,8 @@ The shared team view. Join lands every player here. It MUST provide:
 
 - REQ-020: The team's map plot, with placed buildings and their running state.
 - REQ-021: Building storage: won buildings not yet placed.
-- REQ-022: The auction: open lots, the team's sealed bids, ready-up.
+- REQ-022: The auction: open lots, the team's sealed bids, ready-up. A lot that
+  the city has no free place for MUST say so.
 - REQ-023: A city status panel: resources, population, pollution, happiness.
 - REQ-024: A phase bar: round, phase, paused state, ready toggle and count.
 - REQ-025: Gifting resources to another team, in every running phase (auction, build, resolve),
@@ -142,7 +143,7 @@ Status: Implemented in the facilitator console.
 | REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (load test #30).                                                                                              |
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                             |
 | REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                    |
-| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA (audit #50).                                                                                                                                       |
+| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA (audit #50). The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles.                                          |
 | REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username. Logs use pseudonymous IDs (EVENTS §2).                                                         |
 | REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                          |
 | REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                 |
