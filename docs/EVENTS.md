@@ -105,7 +105,6 @@ scenario or the game state.
 | `teacher.team_assigned`     | teacher         | Player moved to, from or between teams     | `participant`, `before`, `after` (city ids; null = no team)                                                                                                                          | (new)                | Implemented |
 | `teacher.player_kicked`     | teacher         | Player kicked                              | `participant`, `team` (city id; null = no team)                                                                                                                                      | (new)                | Implemented |
 | `teacher.player_renamed`    | teacher         | Player renamed                             | `participant`                                                                                                                                                                        | (new)                | Implemented |
-| `teacher.team_renamed`      | teacher         | Team renamed                               | `team`                                                                                                                                                                               | (new)                | Implemented |
 | `teacher.seat_reset`        | teacher         | Seat reset                                 | `participant`                                                                                                                                                                        | (new)                | Implemented |
 | `teacher.room_locked`       | teacher         | Room locked or unlocked                    | `before`, `after` (`games.locked`)                                                                                                                                                   | (new)                | Implemented |
 | `round.feature_regrown`     | system          | Per feature with stocks, during resolution | `feature`, `before`, `after`, `factors` (stock → factor), `spill` (city → pollution added)                                                                                           | (new)                | Implemented |
@@ -133,9 +132,9 @@ scenario or the game state.
 - EVT-025: Who acted is fixed by `actor_type`: `player` events set only
   `participant_id`, `teacher` events set only `teacher_id`, and `system` events
   set neither. The `events` table enforces this with a `CHECK` constraint.
-- EVT-026: Typed names MUST NOT be logged, so `teacher.player_renamed` and
-  `teacher.team_renamed` carry no before or after name (EVT-008). Token hashes
-  are never logged.
+- EVT-026: Typed names MUST NOT be logged, so `teacher.player_renamed`
+  carries no before or after name (EVT-008). Token hashes are never logged.
+  City names are part of the scenario; no action changes them during a game.
 - EVT-027: The catalog validates payload shape only, not game rules, because
   rejected attempts carry invalid values and must still be logged.
 - EVT-028: The catalog lists the actors each type allows (Actor column). The
@@ -145,7 +144,7 @@ scenario or the game state.
   `actor_type: system` for reason `resources_exhausted`.
 - EVT-030: Payloads hold everything `replay` needs, so a game's applied events
   rebuild its state without the `teams` table (RULE-004). Moderation events
-  (`teacher.team_assigned`, `teacher.player_*`, `teacher.team_renamed`,
+  (`teacher.team_assigned`, `teacher.player_*`,
   `teacher.seat_reset`, `teacher.room_locked`) change server rows only and are
   not replayed.
 
@@ -171,7 +170,6 @@ design settles them.
 | `auction.lot_added.location` | Any value, optional | The real LC2 shape is confirmed                                                                     |
 | `building.placed.adjacency`  | Array of neighbours | Adjacency is defined as a bonus number                                                              |
 | `round.snapshot` records     | Loose records       | The game state shape is fixed                                                                       |
-| `teacher.team_renamed`       | `team` only         | Names come from a fixed list, so they are safe to log                                               |
 | `auction.ready_set.ready`    | Boolean             | LC2 `commitState` turns out to be a string; the server maps it to a boolean when building the event |
 
 ### 5.3 CSV export

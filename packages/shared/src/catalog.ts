@@ -344,11 +344,6 @@ export const eventPayloads = {
     // DECISION: no before / after names. Usernames are typed by students and the "no personal information" rule
     //   wins over before/after here. The event still records that and when the rename happened.
   }),
-  "teacher.team_renamed": z.object({
-    team: CityId,
-    // DECISION: no before / after names, same reason as teacher.player_renamed (team names are typed text).
-    // OPEN: if team names are picked from a fixed list, they are safe to log as before / after.
-  }),
   "teacher.seat_reset": z.object({
     participant: ParticipantId,
     // Token hashes are never logged.
@@ -427,7 +422,6 @@ export const eventActors: Record<EventType, readonly ActorType[]> = {
   "teacher.team_assigned": ["teacher"],
   "teacher.player_kicked": ["teacher"],
   "teacher.player_renamed": ["teacher"],
-  "teacher.team_renamed": ["teacher"],
   "teacher.seat_reset": ["teacher"],
   "teacher.room_locked": ["teacher"],
   "teacher.lot_removed": ["teacher"],
