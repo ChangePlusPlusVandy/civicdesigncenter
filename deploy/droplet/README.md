@@ -12,9 +12,9 @@ To stand up Azure App Service as a fallback, see [`../azure-appservice`](../azur
 - **Ports:** 80/443 are already bound by another app, so traffic comes in
   through a Cloudflare named tunnel (no inbound ports). The server also binds
   `127.0.0.1:${HOST_PORT}` (default 3000) for debugging.
-- **Tunnel:** in the Cloudflare dashboard, create a tunnel `citysettlers`
-  with a public hostname (the subdomain) that points to `http://server:3000`,
-  and copy its token.
+- **Tunnel:** use the existing Cloudflare tunnel; do not create another. In
+  the Cloudflare dashboard, its public hostname (the subdomain) must point to
+  `http://server:3000`. Its token is `TUNNEL_TOKEN` in `.env`.
 - **GitHub Environment `droplet`** (`main` only): secrets `DROPLET_SSH_KEY`,
   `DROPLET_KNOWN_HOSTS`, `DROPLET_HOST`; variable `DROPLET_USER`.
 - **GitHub Environment `neon`** (`main` only): secret `DATABASE_URL_DIRECT`,

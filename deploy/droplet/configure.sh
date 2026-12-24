@@ -30,7 +30,7 @@ ask() {
 ask PUBLIC_URL "Public address, like https://game.example.org"
 url=$(get PUBLIC_URL)
 [[ $url =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "Use https:// and a host name only" >&2; exit 2; }
-ask TUNNEL_TOKEN "Cloudflare tunnel token" secret
+ask TUNNEL_TOKEN "Token of the existing Cloudflare tunnel" secret
 ask DATABASE_URL "Neon pooled database URL" secret
 ask TEACHER_INVITE_CODE "Code teachers type to create an account"
 # Never replaced: a new one signs everyone out and voids every PIN (ARCH-036).
