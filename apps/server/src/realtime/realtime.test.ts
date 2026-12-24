@@ -120,8 +120,17 @@ function join(auth: Record<string, unknown>) {
   return { socket, received, first };
 }
 
-const nextState = (socket: Socket) =>
-  new Promise<Msg>((resolve) => socket.once(GAME_SOCKET_EVENTS.state, resolve));
+// A joining player makes the server resend the current version (ARCH-037), so
+// wait for the version, not for the next message.
+const stateAt = (socket: Socket, version: number) =>
+  new Promise<Msg>((resolve) => {
+    const check = (m: Msg) => {
+      if (m.version < version) return;
+      socket.off(GAME_SOCKET_EVENTS.state, check);
+      resolve(m);
+    };
+    socket.on(GAME_SOCKET_EVENTS.state, check);
+  });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -188,7 +197,7 @@ describe("broadcast (ARCH-020, ARCH-021)", () => {
     next.cities.red!.resources.lumber = 99;
     next.cities.green!.resources.lumber = 55;
     const pending = [red1, red2, green, teacher].map((c) =>
-      nextState(c.socket),
+      stateAt(c.socket, 4),
     );
     realtime.broadcast(ids.game, next, 4);
     const [r1, r2, g, t] = await Promise.all(pending);
