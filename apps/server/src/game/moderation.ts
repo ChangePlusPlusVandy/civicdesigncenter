@@ -4,6 +4,7 @@
 
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import type { ModerationIntent } from "@cs/shared";
+import { CLOSE_REASON } from "@cs/shared";
 import { games, players, teams } from "../db/drizzle-schema.ts";
 import { hashPin, hashToken, newPin, newToken } from "../db/tokens.ts";
 import type { Db, Realtime } from "../realtime/index.ts";
@@ -126,7 +127,12 @@ export async function planModeration(
         event,
         write: update({ kicked_at: new Date() }),
         announce: (live) =>
-          live.disconnectPlayer(gameId, participant, undefined, "KICKED"),
+          live.disconnectPlayer(
+            gameId,
+            participant,
+            undefined,
+            CLOSE_REASON.kicked,
+          ),
       };
     }
     case "resetSeat": {
@@ -147,7 +153,12 @@ export async function planModeration(
           pin_hash: hashPin(secret, participant, pin),
         }),
         announce: (live) =>
-          live.disconnectPlayer(gameId, participant, undefined, "SEAT_RESET"),
+          live.disconnectPlayer(
+            gameId,
+            participant,
+            undefined,
+            CLOSE_REASON.seatReset,
+          ),
       };
     }
   }

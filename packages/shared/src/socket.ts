@@ -54,6 +54,13 @@ export const SOCKET_CLOSE_REASONS = [
   "SEAT_RESET",
 ] as const;
 export type SocketCloseReason = (typeof SOCKET_CLOSE_REASONS)[number];
+// The reasons by name, for the server code that closes connections. They are
+// not action error codes: the client shows each on its own screen.
+export const CLOSE_REASON = {
+  kicked: "KICKED",
+  replaced: "REPLACED",
+  seatReset: "SEAT_RESET",
+} as const satisfies Record<string, SocketCloseReason>;
 export type ClosedMessage = { reason: SocketCloseReason };
 
 // Codes in a rejected connection's `connect_error` message (ARCH-026).
