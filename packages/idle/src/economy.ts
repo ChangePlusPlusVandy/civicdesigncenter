@@ -3,6 +3,7 @@
 import {
   BUILDINGS,
   COMMONS,
+  COST_GROWTH,
   GOODS,
   LEVEL_HAPPINESS,
   LEVEL_HOUSING,
@@ -10,6 +11,7 @@ import {
   LEVEL_POLLUTION,
   MARKET,
   MAX_LEVEL,
+  SOFT_CAP,
   STORAGE_CAP,
   TRADE,
   UPGRADE_COPPER,
@@ -47,6 +49,120 @@ export function upgradeCost(kind: BuildableKind, toLevel: number): Bundle {
   }
   cost.copper = (cost.copper ?? 0) + (UPGRADE_COPPER[toLevel - 1] ?? 0);
   return cost;
+}
+
+// How many buildings of this kind the city has now.
+export function copiesOf(
+  city: Pick<CityState, "buildings">,
+  kind: BuildingKind,
+): number {
+  return city.buildings.filter((building) => building.kind === kind).length;
+}
+
+// What the city's next building of this kind costs: the list price times
+// COST_GROWTH for every one of that kind it already has, each amount rounded
+// up (rising cost).
+export function buildCost(
+  city: Pick<CityState, "buildings">,
+  kind: BuildableKind,
+): Bundle {
+  const scale = COST_GROWTH ** copiesOf(city, kind);
+  const cost: Bundle = {};
+  for (const [key, amount] of Object.entries(BUILDINGS[kind].cost)) {
+    // round3 first so 10 × 1.15 isn't rounded up past 11.5 by float error.
+    if (amount) cost[key as keyof Bundle] = Math.ceil(round3(amount * scale));
+  }
+  return cost;
+}
+
+// One named reason a building makes more or less than usual, in percent, so
+// the game can show it ("Less output: you have many farms", −15%).
+export interface OutputEffect {
+  source: string;
+  percent: number;
+}
+
+// The share of its usual goods the city's nth working building of one kind
+// makes (diminishing returns): 1 up to the first SOFT_CAP step.
+export function softCapFactor(copyNumber: number): number {
+  let factor = 1;
+  for (const step of SOFT_CAP)
+    if (copyNumber >= step.from) factor = step.factor;
+  return factor;
+}
+
+// Which working building of its kind this is in the city, counting in build
+// order and only buildings that are switched on (1 = the first). A stopped
+// building counts as if it were switched on, for its own preview.
+export function workingCopyNumber(
+  city: Pick<CityState, "buildings">,
+  building: Pick<Building, "id" | "kind">,
+): number {
+  let number = 1;
+  for (const other of city.buildings) {
+    if (other.id === building.id) break;
+    if (other.kind === building.kind && other.running) number += 1;
+  }
+  return number;
+}
+
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+// The diminishing-returns effect on a building that makes goods, or null when
+// it makes its full share.
+export function softCapEffect(
+  city: Pick<CityState, "buildings">,
+  building: Pick<Building, "id" | "kind">,
+): OutputEffect | null {
+  const def = BUILDINGS[building.kind];
+  if (!def.workers || !def.output) return null;
+  const number = workingCopyNumber(city, building);
+  const factor = softCapFactor(number);
+  if (factor >= 1) return null;
+  return {
+    source: `Less output: you have many ${def.plural} (this is your ${ordinal(number)})`,
+    percent: Math.round((factor - 1) * 100),
+  };
+}
+
+// The buildings "Upgrade all" would raise one level, and what it costs in
+// total. Lowest level first, then build order; each is included only if the
+// city can still pay for it after the ones before it.
+export function upgradeAllPlan(
+  city: Pick<CityState, "coins" | "goods" | "buildings">,
+  kind: BuildableKind,
+): { buildings: Building[]; cost: Bundle } {
+  const candidates = city.buildings
+    .map((building, index) => ({ building, index }))
+    .filter(
+      ({ building }) => building.kind === kind && building.level < MAX_LEVEL,
+    )
+    .sort((a, b) => a.building.level - b.building.level || a.index - b.index);
+  let left: Pick<CityState, "coins" | "goods"> = {
+    coins: city.coins,
+    goods: { ...city.goods },
+  };
+  const chosen: Building[] = [];
+  const total: Bundle = {};
+  for (const { building } of candidates) {
+    const cost = upgradeCost(kind, building.level + 1);
+    if (!canAfford(left, cost)) continue;
+    chosen.push(building);
+    const goods = { ...left.goods };
+    let coins = left.coins;
+    for (const [key, amount] of Object.entries(cost)) {
+      if (!amount) continue;
+      total[key as keyof Bundle] = (total[key as keyof Bundle] ?? 0) + amount;
+      if (key === "coins") coins = round3(coins - amount);
+      else goods[key as Good] = round3(goods[key as Good] - amount);
+    }
+    left = { coins, goods };
+  }
+  return { buildings: chosen, cost: total };
 }
 
 // True if the city has at least everything in the cost.
@@ -141,6 +257,8 @@ export interface Rates {
   // The passed rules and running events that changed these rates, so the
   // game can say why ("Drought: farms grow half as much").
   modifiers: RateModifier[];
+  // Named changes to its goods, such as diminishing returns.
+  effects: OutputEffect[];
 }
 
 // A passed rule or a running event that changes what a building makes.
@@ -155,6 +273,11 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   const pollutionScale = level(LEVEL_POLLUTION, building.level);
   const map = mapOf(state);
   const bonusActive = hasBonusAt(map, building.kind, building.x, building.y);
+  const ownerId = map.cityAt(building.x, building.y)?.id;
+  const owner = ownerId ? state.cities[ownerId] : undefined;
+  const effects: OutputEffect[] = [];
+  const softCap = owner ? softCapEffect(owner, building) : null;
+  if (softCap) effects.push(softCap);
 
   let outputFactor = outputScale;
   let pollutionFactor = pollutionScale;
@@ -196,6 +319,8 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   takeFactor *= own.take;
   pollutionFactor *= own.pollution;
 
+  for (const effect of effects) outputFactor *= 1 + effect.percent / 100;
+
   const output: Partial<Record<Good, number>> = {};
   for (const good of GOODS) {
     const base =
@@ -233,7 +358,15 @@ export function buildingRates(state: IdleState, building: Building): Rates {
     }
   }
 
-  return { output, pollution, riverPollution, takes, bonusActive, modifiers };
+  return {
+    output,
+    pollution,
+    riverPollution,
+    takes,
+    bonusActive,
+    modifiers,
+    effects,
+  };
 }
 
 // How many people the city's homes hold.
@@ -449,10 +582,11 @@ export function placementProblem(
       message: `A ${def.name} has to be right next to ${place}.`,
     };
   }
-  if (!canAfford(city, def.cost)) {
+  const cost = buildCost(city, kind);
+  if (!canAfford(city, cost)) {
     return {
       code: "CANT_AFFORD",
-      message: `You need more ${missing(city, def.cost)}.`,
+      message: `You need more ${missing(city, cost)}.`,
     };
   }
   return null;

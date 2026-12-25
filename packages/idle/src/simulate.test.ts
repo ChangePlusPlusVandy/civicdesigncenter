@@ -8,6 +8,7 @@ import { BUILDABLE, GOODS, type BuildableKind } from "./content.ts";
 import {
   housing,
   mapOf,
+  regionHealth,
   placementProblem,
   upgradeCost,
   canAfford,
@@ -123,11 +124,40 @@ const greedy: Strategy = (state, city) => {
   ]);
 };
 
+// A city's headline numbers at a moment in a game, for the balance report.
+interface Checkpoint {
+  tick: number;
+  people: { mean: number; min: number };
+  happiness: number;
+  coins: number;
+  regionHealth: number;
+  buildings: number;
+}
+
+function checkpoint(state: IdleState): Checkpoint {
+  const cities = state.cityIds.map((id) => state.cities[id] as CityState);
+  const mean = (f: (c: CityState) => number) =>
+    Math.round((cities.reduce((s, c) => s + f(c), 0) / cities.length) * 10) /
+    10;
+  return {
+    tick: state.tick,
+    people: {
+      mean: mean((c) => c.population),
+      min: Math.min(...cities.map((c) => c.population)),
+    },
+    happiness: mean((c) => c.happiness),
+    coins: mean((c) => c.coins),
+    regionHealth: regionHealth(state),
+    buildings: mean((c) => c.buildings.length),
+  };
+}
+
 function play(
   strategy: Strategy,
   ticks: number,
   mapId: MapId = "classic",
   policies: CityPolicyId[] = [],
+  checkpoints: number[] = [],
 ) {
   let state = createGame(5, mapId);
   const start = reduce(state, { kind: "teacher" }, { type: "start" });
@@ -150,6 +180,7 @@ function play(
   let riverCollapsed = false;
   let riverCollapsedAt: number | null = null;
   const log: Intent[] = [];
+  const report: Checkpoint[] = [];
 
   for (let t = 0; t < ticks; t++) {
     for (const id of state.cityIds) {
@@ -168,10 +199,12 @@ function play(
     state = tick.state;
     checkCatalog(tick.events);
     riverCollapsed ||= state.commons.river.collapsed;
-    if (riverCollapsed && riverCollapsedAt === null) riverCollapsedAt = t;
+    if (riverCollapsed && riverCollapsedAt === null)
+      riverCollapsedAt = state.tick;
+    if (checkpoints.includes(state.tick)) report.push(checkpoint(state));
     assertSane(state);
   }
-  return { state, riverCollapsed, riverCollapsedAt, log };
+  return { state, riverCollapsed, riverCollapsedAt, log, report };
 }
 
 // Every event a whole game emits matches the catalog (EVT-010).
@@ -320,6 +353,45 @@ describe.each(MAP_IDS)("city policies on the %s map", (mapId) => {
     const quiet = play(sustainable, 450, mapId, ["quiet-nights"]);
     expect(average(quiet.state, (c) => c.happiness)).toBeGreaterThan(
       average(plain.state, (c) => c.happiness),
+    );
+  });
+});
+
+// One class period: 150 ticks is a 5-minute season at ×1, so 900 ticks is
+// 30 minutes at ×1 (or an hour at ×2). The numbers are annotated on the
+// test so a balance change can quote them before and after.
+describe.each(MAP_IDS)("a class period on the %s map", (mapId) => {
+  it("grows every sharing city and still punishes grabbing", async ({
+    annotate,
+  }) => {
+    const marks = [150, 300, 450, 900];
+    const shared = play(sustainable, 900, mapId, [], marks);
+    const greedyGame = play(greedy, 900, mapId, [], marks);
+    await annotate(
+      JSON.stringify({
+        sharing: shared.report,
+        greedy: greedyGame.report,
+        greedyRiverCollapsedAt: greedyGame.riverCollapsedAt,
+      }),
+    );
+    const at = (game: typeof shared, tick: number) =>
+      game.report.find((c) => c.tick === tick) as Checkpoint;
+    // Every sharing city has grown by the end of the first season and keeps
+    // growing through the period.
+    expect(at(shared, 150).people.min).toBeGreaterThanOrEqual(8);
+    expect(at(shared, 450).people.min).toBeGreaterThan(15);
+    expect(at(shared, 900).people.min).toBeGreaterThanOrEqual(
+      at(shared, 450).people.min,
+    );
+    // Grabbing empties the river inside the first season, and the greedy
+    // class ends the period smaller and sadder.
+    expect(greedyGame.riverCollapsedAt).not.toBeNull();
+    expect(greedyGame.riverCollapsedAt ?? Infinity).toBeLessThan(150);
+    expect(at(greedyGame, 900).people.mean).toBeLessThan(
+      at(shared, 900).people.mean / 2,
+    );
+    expect(at(greedyGame, 900).regionHealth).toBeLessThan(
+      at(shared, 900).regionHealth,
     );
   });
 });

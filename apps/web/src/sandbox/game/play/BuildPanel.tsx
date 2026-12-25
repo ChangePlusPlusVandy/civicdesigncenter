@@ -3,13 +3,19 @@ import { X } from "lucide-react";
 import {
   BUILDABLE,
   BUILDINGS,
+  COST_GROWTH,
   GOOD_INFO,
   MAX_LEVEL,
   TILE_NAMES,
+  buildCost,
   canAfford,
+  copiesOf,
   getMap,
   hasBonusAt,
   placementProblem,
+  softCapEffect,
+  softCapFactor,
+  upgradeAllPlan,
   upgradeCost,
   type BuildableKind,
   type Building,
@@ -126,8 +132,12 @@ export function BuildPanel({
     <ul className="-mx-1">
       {BUILDABLE.map((kind) => {
         const def = BUILDINGS[kind];
-        const affordable = canAfford(city, def.cost);
+        const cost = buildCost(city, kind);
+        const affordable = canAfford(city, cost);
         const active = placing === kind;
+        const owned = copiesOf(city, kind);
+        // Diminishing returns for the copy this would be, if it works.
+        const share = def.workers && def.output ? softCapFactor(owned + 1) : 1;
         return (
           <li key={kind}>
             <button
@@ -177,8 +187,17 @@ export function BuildPanel({
                   {def.blurb}
                 </span>
                 <span className="mt-1.5 block">
-                  <CostChips cost={def.cost} have={city} />
+                  <CostChips cost={cost} have={city} />
                 </span>
+                {owned ? (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    You have {owned}. Each new one costs{" "}
+                    {Math.round((COST_GROWTH - 1) * 100)}% more.
+                    {share < 1
+                      ? ` Less output: you have many ${def.plural}, so the next makes ${Math.round(share * 100)}%.`
+                      : ""}
+                  </span>
+                ) : null}
               </span>
             </button>
           </li>
@@ -243,6 +262,16 @@ export function TileDetails({
     building && building.kind !== "hall" && building.level < MAX_LEVEL
       ? upgradeCost(building.kind, building.level + 1)
       : null;
+  const softCap =
+    building && ownerCity ? softCapEffect(ownerCity, building) : null;
+  // "Upgrade all": worth showing once two or more of this kind can go up.
+  const kind = building && building.kind !== "hall" ? building.kind : null;
+  const belowTop = kind
+    ? city.buildings.filter((b) => b.kind === kind && b.level < MAX_LEVEL)
+        .length
+    : 0;
+  const allPlan =
+    kind && mine && belowTop >= 2 ? upgradeAllPlan(city, kind) : null;
 
   return (
     <div>
@@ -314,6 +343,12 @@ export function TileDetails({
               Made {made(building)} last day.
             </p>
           ) : null}
+          {softCap ? (
+            <p className="text-warn">
+              {softCap.source}: {softCap.percent}%. Different kinds of buildings
+              don't get in each other's way.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -352,6 +387,28 @@ export function TileDetails({
               Top level reached ★★★
             </p>
           )}
+          {allPlan && kind ? (
+            <Button
+              variant="outline"
+              className="h-auto w-full flex-col gap-1 py-2"
+              disabled={game.phase !== "running" || !allPlan.buildings.length}
+              onClick={() =>
+                run(
+                  { type: "upgradeAll", payload: { kind } },
+                  `${allPlan.buildings.length} ${BUILDINGS[kind].plural} upgraded!`,
+                )
+              }
+            >
+              <span>
+                {allPlan.buildings.length
+                  ? `Upgrade all ${BUILDINGS[kind].plural} (${allPlan.buildings.length} of ${belowTop})`
+                  : `Upgrade all ${BUILDINGS[kind].plural}: can't afford any yet`}
+              </span>
+              {allPlan.buildings.length ? (
+                <CostChips cost={allPlan.cost} have={city} />
+              ) : null}
+            </Button>
+          ) : null}
           <div className="flex gap-2">
             {def?.workers ? (
               <Button

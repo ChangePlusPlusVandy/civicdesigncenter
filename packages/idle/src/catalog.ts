@@ -24,7 +24,7 @@ import { CITY_POLICY_IDS, type CityPolicyId } from "./policies.ts";
 import { isPlainText } from "./text.ts";
 
 // Bumped whenever a payload's shape changes (EVT-010).
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const id = z
   .string()
@@ -107,6 +107,7 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     z.strictObject({ kind: z.enum(BUILDABLE), x: z.int(), y: z.int() }),
   ),
   intent("upgrade", buildingRef),
+  intent("upgradeAll", z.strictObject({ kind: z.enum(BUILDABLE) })),
   intent("demolish", buildingRef),
   intent("toggle", buildingRef),
   intent("marketBuy", order),
@@ -189,6 +190,14 @@ export const EVENT_SCHEMAS = {
     after: level,
     cost: bundle,
   }),
+  "building.upgraded_all": z.strictObject({
+    kind: z.enum(BUILDABLE),
+    count: z.int().positive(),
+    upgrades: z
+      .array(z.strictObject({ buildingId: id, before: level, after: level }))
+      .min(1),
+    cost: bundle,
+  }),
   "building.demolished": z.strictObject({ building }),
   "building.toggled": z.strictObject({
     buildingId: id,
@@ -236,6 +245,8 @@ export const EVENT_SCHEMAS = {
   "commons.recovered": commonsChange,
   "goal.achieved": z.strictObject({
     goal: z.enum(Object.keys(GOALS) as GoalId[]),
+    // Absent on rows written before schema version 2.
+    reward: bundle.optional(),
   }),
   "reflection.submitted": z.strictObject({
     season: z.int().positive(),
