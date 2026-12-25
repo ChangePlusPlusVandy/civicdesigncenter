@@ -9,6 +9,11 @@ import type {
   Speed,
 } from "./content.ts";
 import type { CityId, CommonsId, MapId } from "./map.ts";
+import type { NewsItem } from "./news.ts";
+import type { CityPolicyId } from "./policies.ts";
+import type { ProjectId } from "./projects.ts";
+import type { MomentsClaimed } from "./moments.ts";
+import type { ResearchId } from "./research.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
 // over.
@@ -80,9 +85,15 @@ export interface CityState {
   buildings: Building[];
   goals: GoalId[];
   tradesCompleted: number;
+  // The city's own policies (policies.ts). Missing in games saved before
+  // city policies existed.
+  cityPolicies?: CityPolicyId[];
   seasonStart: SeasonSnapshot;
   lastReport: SeasonReport | null;
   history: HistoryPoint[];
+  // Outer fields of land open (land.ts). Games saved before land unlocking
+  // have none set, and all their land is open.
+  land?: number;
 }
 
 // The river or a woods: its stocks, its pollution, and whether it has
@@ -119,6 +130,24 @@ export interface MeetingResult {
   tally: Partial<Record<PolicyId, { yes: number; no: number }>>;
 }
 
+// A civic project someone has paid into (projects.ts). owner is the city for
+// a town project, null for a shared one.
+export interface ProjectState {
+  id: ProjectId;
+  owner: CityId | null;
+  paid: Bundle;
+  // What each city has given, in coins at the market's base prices.
+  shares: Partial<Record<CityId, number>>;
+  completedTick: number | null;
+}
+
+// A city's research (research.ts): ideas learned, in order, and the one
+// being studied with the tick it finishes on.
+export interface CityResearch {
+  done: ResearchId[];
+  current: { id: ResearchId; doneTick: number } | null;
+}
+
 // A teacher-triggered event and the tick it ends on.
 export interface ActiveEvent {
   kind: EventKind;
@@ -147,12 +176,26 @@ export interface IdleState {
   seasonStartHealth: Record<CommonsId, number>;
   regionHistory: { tick: number; health: number }[];
   reflections: Reflection[];
+  // True while the teacher has locked the game: nobody new may join, and
+  // students already in it can still come back (REQ-109). Missing on games
+  // saved before the lock existed, which count as unlocked.
+  locked?: boolean;
+  // The Town Crier's newest stories, oldest first (news.ts). Missing in
+  // games saved before the feed existed.
+  news?: NewsItem[];
+  // Civic projects with at least one payment, in the order first paid.
+  projects: ProjectState[];
+  // Each city's research. A city that never studied has no entry.
+  research: Partial<Record<CityId, CityResearch>>;
+  // The moment each city last tapped (moments.ts), by its start tick.
+  moments: MomentsClaimed;
 }
 
 // What a student can ask to do for their own city.
 export type PlayerIntent =
   | { type: "build"; payload: { kind: BuildableKind; x: number; y: number } }
   | { type: "upgrade"; payload: { buildingId: string } }
+  | { type: "upgradeAll"; payload: { kind: BuildableKind } }
   | { type: "demolish"; payload: { buildingId: string } }
   | { type: "toggle"; payload: { buildingId: string } }
   | { type: "marketBuy"; payload: { good: Good; amount: number } }
@@ -162,7 +205,12 @@ export type PlayerIntent =
   | { type: "declineTrade"; payload: { offerId: string } }
   | { type: "cancelTrade"; payload: { offerId: string } }
   | { type: "vote"; payload: { policyId: PolicyId; yes: boolean } }
-  | { type: "reflect"; payload: { season: number; text: string } };
+  | { type: "setCityPolicy"; payload: { policyId: CityPolicyId; on: boolean } }
+  | { type: "reflect"; payload: { season: number; text: string } }
+  | { type: "contribute"; payload: { projectId: ProjectId; give: Bundle } }
+  | { type: "research"; payload: { researchId: ResearchId } }
+  | { type: "buyLand"; payload: Record<string, never> }
+  | { type: "tapMoment"; payload: { startTick: number } };
 
 // What the teacher can ask to do for the whole game.
 export type TeacherIntent =
@@ -173,6 +221,7 @@ export type TeacherIntent =
   | { type: "startMeeting"; payload: { policyIds: PolicyId[] } }
   | { type: "closeMeeting"; payload?: undefined }
   | { type: "triggerEvent"; payload: { kind: EventKind } }
+  | { type: "lockRoom"; payload: { locked: boolean } }
   | { type: "end"; payload?: undefined };
 
 // Every intent, including the server's tick.
@@ -200,7 +249,8 @@ export type ErrorCode =
   | "MAX_LEVEL"
   | "STORAGE_FULL"
   | "SOLD_OUT"
-  | "TOO_MANY_OFFERS";
+  | "TOO_MANY_OFFERS"
+  | "LAND_LOCKED";
 
 // A refused intent: its code, and a message to show the student.
 export interface RuleError {

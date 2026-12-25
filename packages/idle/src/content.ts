@@ -55,6 +55,8 @@ export type BuildableKind = Exclude<BuildingKind, "hall">;
 // go.
 export interface BuildingDef {
   name: string;
+  // Lower case, for sentences like "you have many farms".
+  plural: string;
   icon: string;
   blurb: string;
   cost: Bundle;
@@ -84,6 +86,7 @@ export interface BuildingDef {
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   hall: {
     name: "Town Hall",
+    plural: "town halls",
     icon: "🏛️",
     blurb:
       "The heart of your city. Gives homes for 6 people, and its garden grows a little food.",
@@ -96,6 +99,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   house: {
     name: "Houses",
+    plural: "houses",
     icon: "🏠",
     blurb: "Homes for 5 more people. More people means more workers and taxes.",
     cost: { wood: 10, clay: 6 },
@@ -104,6 +108,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   park: {
     name: "Park",
+    plural: "parks",
     icon: "🌳",
     blurb: "Makes people happier and cleans up a little pollution.",
     cost: { coins: 30, wood: 6 },
@@ -113,6 +118,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   farm: {
     name: "Farm",
+    plural: "farms",
     icon: "🌾",
     blurb: "Grows food.",
     cost: { coins: 20, wood: 5 },
@@ -127,6 +133,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   "fishing-dock": {
     name: "Fishing Dock",
+    plural: "fishing docks",
     icon: "🐟",
     blurb: "Catches fish from the river. Too many docks will empty it!",
     cost: { coins: 25, wood: 8 },
@@ -137,6 +144,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   "lumber-camp": {
     name: "Lumber Camp",
+    plural: "lumber camps",
     icon: "🪓",
     blurb: "Cuts wood from the woods next to it. Forests grow back slowly.",
     cost: { coins: 15 },
@@ -147,6 +155,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   "hunting-lodge": {
     name: "Hunting Lodge",
+    plural: "hunting lodges",
     icon: "🦌",
     blurb: "Hunts animals in the woods next to it.",
     cost: { coins: 15, wood: 4 },
@@ -157,6 +166,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   "clay-pit": {
     name: "Clay Pit",
+    plural: "clay pits",
     icon: "🧱",
     blurb: "Digs clay. Makes some pollution.",
     cost: { coins: 20, wood: 6 },
@@ -172,6 +182,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   "copper-mine": {
     name: "Copper Mine",
+    plural: "copper mines",
     icon: "⛏️",
     blurb: "Mines copper for upgrades. Makes a lot of pollution.",
     cost: { coins: 40, wood: 10, clay: 8 },
@@ -209,6 +220,88 @@ export const LEVEL_HOUSING = [1, 1.8, 2.8];
 export const LEVEL_HAPPINESS = [1, 1.5, 2];
 export const UPGRADE_COST_FACTOR = [0, 1.5, 2.5];
 export const UPGRADE_COPPER = [0, 3, 8];
+
+// Rising cost: every building of a kind a city already has makes the next
+// one of that kind cost this many times more (each amount rounded up). The
+// first farm costs the list price, the second ×1.15, the third ×1.32.
+export const COST_GROWTH = 1.15;
+
+// Diminishing returns: a city's 4th, 5th and 6th working building of one
+// kind make 85% of the usual goods, and the 7th and later 70%, so mixing
+// kinds pays better than spamming one. Counted in build order among the
+// buildings of that kind that are switched on.
+export const SOFT_CAP: readonly { from: number; factor: number }[] = [
+  { from: 4, factor: 0.85 },
+  { from: 7, factor: 0.7 },
+];
+
+// Adjacency: buildings right next to each other (the four sides, as LC2
+// counts neighbors) help or hurt each other. Each rule changes the building
+// of `kinds` once per neighbor of `near`, counting at most `max` neighbors.
+// Happiness is in points for the city; output and pollution in percent for
+// that building.
+export interface AdjacencyRule {
+  kinds: readonly BuildingKind[];
+  near: readonly BuildingKind[];
+  stat: "happiness" | "output" | "pollution";
+  amount: number;
+  max: number;
+  // Shown to students: "+2 happy from Park next door".
+  source: string;
+}
+
+export const ADJACENCY: readonly AdjacencyRule[] = [
+  {
+    kinds: ["house"],
+    near: ["park"],
+    stat: "happiness",
+    amount: 2,
+    max: 2,
+    source: "Park next door",
+  },
+  {
+    kinds: ["house"],
+    near: ["clay-pit", "copper-mine"],
+    stat: "happiness",
+    amount: -3,
+    max: 2,
+    source: "Noisy pit or mine next door",
+  },
+  {
+    kinds: ["farm"],
+    near: ["farm"],
+    stat: "output",
+    amount: 10,
+    max: 2,
+    source: "Farm next door shares tools",
+  },
+  {
+    kinds: ["clay-pit", "copper-mine"],
+    near: ["clay-pit", "copper-mine"],
+    stat: "pollution",
+    amount: -10,
+    max: 2,
+    source: "Industry next door shares a road",
+  },
+];
+// The most a city's happiness can rise or fall from homes' neighbors, each
+// way.
+export const ADJACENCY_HAPPINESS_CAP = 10;
+
+// Coverage: a park looks after the homes within `reach` steps of it
+// (counting steps along rows and columns, so reach 2 is a diamond). Each
+// house with no park in reach costs the city `happiness` points, down to
+// `cap`. Fewer happy people pay less tax, so uncovered homes pay less.
+export const COVERAGE = {
+  by: ["park"] as readonly BuildingKind[],
+  reach: 2,
+  happiness: -2,
+  cap: -10,
+};
+
+// Demand: "Need more jobs" shows when this many people or more have no job
+// (the same line as the "People need jobs" happiness reason).
+export const JOBLESS_LIMIT = 4;
 
 // What every city starts the game with.
 export const START = {
@@ -300,7 +393,8 @@ export type PolicyId =
   | "clean-air"
   | "forest-reserve"
   | "park-fund"
-  | "free-trade";
+  | "free-trade"
+  | "industry-limits";
 
 // Each policy's name and what it changes, shown when voting.
 export const POLICIES: Record<PolicyId, { name: string; summary: string }> = {
@@ -326,6 +420,11 @@ export const POLICIES: Record<PolicyId, { name: string; summary: string }> = {
   "free-trade": {
     name: "Free Trade",
     summary: "The market stops charging a fee on buying and selling.",
+  },
+  "industry-limits": {
+    name: "Industry Limits",
+    summary:
+      "No city may start Heavy industry research past tier 1. What's already learned stays.",
   },
 };
 
@@ -366,24 +465,51 @@ export type GoalId =
   | "happy-city"
   | "clean-city";
 
-// Each goal's name and a hint for reaching it.
-export const GOALS: Record<GoalId, { name: string; hint: string }> = {
-  "first-farm": { name: "First Harvest", hint: "Build a farm." },
-  "ten-people": { name: "Growing Town", hint: "Reach 10 people." },
-  "twenty-people": { name: "Bustling City", hint: "Reach 20 people." },
-  "first-park": { name: "Green Space", hint: "Build a park." },
+// Each goal's name, a hint for reaching it, and the one-off reward the city
+// gets the moment it reaches it (added like any income, up to storage).
+export const GOALS: Record<
+  GoalId,
+  { name: string; hint: string; reward: Bundle }
+> = {
+  "first-farm": {
+    name: "First Harvest",
+    hint: "Build a farm.",
+    reward: { food: 10 },
+  },
+  "ten-people": {
+    name: "Growing Town",
+    hint: "Reach 10 people.",
+    reward: { wood: 15, clay: 10 },
+  },
+  "twenty-people": {
+    name: "Bustling City",
+    hint: "Reach 20 people.",
+    reward: { copper: 5 },
+  },
+  "first-park": {
+    name: "Green Space",
+    hint: "Build a park.",
+    reward: { coins: 15 },
+  },
   "level-three": {
     name: "Master Builder",
     hint: "Upgrade a building to level 3.",
+    reward: { coins: 40 },
   },
   "first-trade": {
     name: "Deal Maker",
     hint: "Complete a trade with another city.",
+    reward: { coins: 20 },
   },
-  "happy-city": { name: "Joyful City", hint: "Reach 80 happiness." },
+  "happy-city": {
+    name: "Joyful City",
+    hint: "Reach 80 happiness.",
+    reward: { coins: 30 },
+  },
   "clean-city": {
     name: "Clean Machine",
     hint: "Have 6+ buildings with pollution under 5.",
+    reward: { copper: 3 },
   },
 };
 

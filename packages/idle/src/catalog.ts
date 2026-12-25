@@ -20,10 +20,15 @@ import {
   type PolicyId,
 } from "./content.ts";
 import { CITY_IDS, type CommonsId } from "./map.ts";
+import { CITY_POLICY_IDS, type CityPolicyId } from "./policies.ts";
+import { PROJECT_IDS } from "./projects.ts";
+import { LAND_FIELDS } from "./land.ts";
+import { MOMENTS, type MomentKind } from "./moments.ts";
+import { RESEARCH_IDS } from "./research.ts";
 import { isPlainText } from "./text.ts";
 
 // Bumped whenever a payload's shape changes (EVT-010).
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const id = z
   .string()
@@ -39,6 +44,9 @@ const amount = z.number().nonnegative();
 const good = z.enum(GOODS);
 const cityId = z.enum(CITY_IDS);
 const policyId = z.enum(Object.keys(POLICIES) as PolicyId[]);
+const cityPolicyId = z.enum(
+  CITY_POLICY_IDS as [CityPolicyId, ...CityPolicyId[]],
+);
 const eventKind = z.enum(Object.keys(EVENTS) as EventKind[]);
 const commonsId = z.enum(["river", "westWoods", "eastWoods"] satisfies [
   CommonsId,
@@ -47,6 +55,8 @@ const commonsId = z.enum(["river", "westWoods", "eastWoods"] satisfies [
 const phase = z.enum(["lobby", "running", "paused", "meeting", "ended"]);
 const speed = z.union(SPEEDS.map((s) => z.literal(s)));
 const level = z.int().min(1).max(MAX_LEVEL);
+const projectId = z.enum(PROJECT_IDS);
+const researchId = z.enum(RESEARCH_IDS);
 
 // Coins plus goods, for costs and trade offers. Always whole amounts.
 const bundle = z.strictObject({
@@ -103,6 +113,7 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     z.strictObject({ kind: z.enum(BUILDABLE), x: z.int(), y: z.int() }),
   ),
   intent("upgrade", buildingRef),
+  intent("upgradeAll", z.strictObject({ kind: z.enum(BUILDABLE) })),
   intent("demolish", buildingRef),
   intent("toggle", buildingRef),
   intent("marketBuy", order),
@@ -116,12 +127,20 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
   intent("cancelTrade", offerRef),
   intent("vote", z.strictObject({ policyId, yes: z.boolean() })),
   intent(
+    "setCityPolicy",
+    z.strictObject({ policyId: cityPolicyId, on: z.boolean() }),
+  ),
+  intent(
     "reflect",
     z.strictObject({
       season: z.int().positive(),
       text: reflectionText,
     }),
   ),
+  intent("contribute", z.strictObject({ projectId, give: bundle })),
+  intent("research", z.strictObject({ researchId })),
+  intent("buyLand", z.strictObject({})),
+  intent("tapMoment", z.strictObject({ startTick: count })),
   bare("start"),
   bare("pause"),
   bare("resume"),
@@ -133,6 +152,26 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     z.strictObject({ policyIds: z.array(policyId).min(1).max(3) }),
   ),
   intent("triggerEvent", z.strictObject({ kind: eventKind })),
+  intent("lockRoom", z.strictObject({ locked: z.boolean() })),
+]);
+
+const movePlayer = z.strictObject({
+  type: z.literal("movePlayer"),
+  playerId: id,
+  cityId,
+});
+const removePlayer = z.strictObject({
+  type: z.literal("removePlayer"),
+  playerId: id,
+});
+const renameRef = { type: z.literal("renamePlayer"), playerId: id };
+
+// Every roster change the teacher may send (ARCH-081). The new name is only
+// checked for length here; the server applies the join rules to it.
+export const adminMessageSchema = z.discriminatedUnion("type", [
+  movePlayer,
+  removePlayer,
+  z.strictObject({ ...renameRef, name: z.string().max(64) }),
 ]);
 
 const market = z.strictObject({
@@ -159,6 +198,14 @@ export const EVENT_SCHEMAS = {
     kind: z.enum(BUILDABLE),
     before: level,
     after: level,
+    cost: bundle,
+  }),
+  "building.upgraded_all": z.strictObject({
+    kind: z.enum(BUILDABLE),
+    count: z.int().positive(),
+    upgrades: z
+      .array(z.strictObject({ buildingId: id, before: level, after: level }))
+      .min(1),
     cost: bundle,
   }),
   "building.demolished": z.strictObject({ building }),
@@ -194,6 +241,11 @@ export const EVENT_SCHEMAS = {
     tally: z.partialRecord(policyId, z.strictObject({ yes: count, no: count })),
   }),
   "policy.passed": z.strictObject({ policyId }),
+  "city.policy_changed": z.strictObject({
+    policyId: cityPolicyId,
+    before: z.boolean(),
+    after: z.boolean(),
+  }),
   "season.ended": z.strictObject({ season: z.int().positive() }),
   "event.triggered": z.strictObject({
     kind: eventKind,
@@ -203,10 +255,37 @@ export const EVENT_SCHEMAS = {
   "commons.recovered": commonsChange,
   "goal.achieved": z.strictObject({
     goal: z.enum(Object.keys(GOALS) as GoalId[]),
+    // Absent on rows written before schema version 2.
+    reward: bundle.optional(),
   }),
   "reflection.submitted": z.strictObject({
     season: z.int().positive(),
     text: reflectionText.min(1),
+  }),
+  "project.contributed": z.strictObject({
+    projectId,
+    owner: cityId.nullable(),
+    given: bundle,
+  }),
+  "project.completed": z.strictObject({
+    projectId,
+    owner: cityId.nullable(),
+  }),
+  "research.started": z.strictObject({
+    researchId,
+    cost: count,
+    doneTick: count,
+  }),
+  "research.completed": z.strictObject({ researchId }),
+  "land.unlocked": z.strictObject({
+    field: z.int().min(1).max(LAND_FIELDS.length),
+    reason: z.enum(["people", "bought"]),
+    cost: count,
+  }),
+  "moment.claimed": z.strictObject({
+    kind: z.enum(Object.keys(MOMENTS) as MomentKind[]),
+    startTick: count,
+    reward: bundle,
   }),
   "teacher.player_moved": z.strictObject({
     playerId: id,
@@ -214,25 +293,52 @@ export const EVENT_SCHEMAS = {
     after: cityId,
   }),
   "teacher.player_removed": z.strictObject({ playerId: id, city: cityId }),
+  // EVT-008: never the old or new name.
+  "teacher.player_renamed": z.strictObject({ playerId: id }),
+  "teacher.room_locked": z.strictObject({
+    before: z.boolean(),
+    after: z.boolean(),
+  }),
   "action.invalid": empty,
 } as const;
 
 export type EventType = keyof typeof EVENT_SCHEMAS;
 
 // A rejected attempt is logged under the intent's type with the intent that
-// was refused, already validated (EVT-003).
+// was refused, already validated (EVT-003, EVT-031).
 const rejectedAttempt = z.strictObject({ intent: clientIntentSchema });
 
+// A refused roster change, under the change's type, without the typed name
+// (EVT-039).
+const rejectedChange = z.strictObject({
+  change: z.discriminatedUnion("type", [
+    movePlayer,
+    removePlayer,
+    z.strictObject(renameRef),
+  ]),
+});
+const ROSTER_CHANGES = new Set(["movePlayer", "removePlayer", "renamePlayer"]);
+
+// The schema a rejected row's payload must match.
+function rejectedSchema(type: string): z.ZodType {
+  if (type === "action.invalid") return EVENT_SCHEMAS[type];
+  // A refused join holds nothing the student typed (EVT-040).
+  if (type === "player.joined") return empty;
+  return ROSTER_CHANGES.has(type) ? rejectedChange : rejectedAttempt;
+}
+
 // Why an event doesn't match the catalog, or null if it does. Rejected
-// attempts use the intent's type and carry `{ intent }`; everything else
-// must be a known event type with a matching payload.
+// attempts use the intent's type and carry `{ intent }`, refused roster
+// changes carry `{ change }`, and a refused join is `player.joined` with
+// nothing; everything else must be a known event type with a matching
+// payload.
 export function catalogProblem(
   event: { type: string; payload: unknown },
   outcome: "accepted" | "rejected",
 ): string | null {
   const schema =
-    outcome === "rejected" && event.type !== "action.invalid"
-      ? rejectedAttempt
+    outcome === "rejected"
+      ? rejectedSchema(event.type)
       : Object.hasOwn(EVENT_SCHEMAS, event.type)
         ? EVENT_SCHEMAS[event.type as EventType]
         : null;

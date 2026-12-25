@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AMBIENT_FPS,
+  ambientDue,
   frameloopFor,
+  tierBounds,
   requestShadowRedraw,
   shadowsFollowMotion,
   type ShadowStore,
 } from "./renderLoop";
 
 describe("frameloopFor", () => {
-  it("draws every frame while motion is allowed and the map is on screen", () => {
-    expect(frameloopFor(true, true)).toBe("always");
-  });
-
-  it("draws only on change for reduced motion", () => {
+  it("draws on demand while the map is on screen, with or without motion", () => {
+    // With motion the ambient clock and camera shots ask for frames.
+    expect(frameloopFor(true, true)).toBe("demand");
     expect(frameloopFor(false, true)).toBe("demand");
   });
 
@@ -53,5 +54,28 @@ describe("requestShadowRedraw", () => {
     redraw();
     expect(store.gl.shadowMap.needsUpdate).toBe(true);
     expect(discarded.needsUpdate).toBe(false);
+  });
+});
+
+describe("the ambient clock", () => {
+  it("draws about AMBIENT_FPS times a second on 60 Hz and 120 Hz screens", () => {
+    for (const hz of [60, 120]) {
+      let last = -Infinity;
+      let drawn = 0;
+      for (let frame = 0; frame < hz; frame++) {
+        const now = (frame * 1000) / hz;
+        if (ambientDue(now, last, AMBIENT_FPS)) {
+          last = now;
+          drawn += 1;
+        }
+      }
+      expect(drawn, `${hz} Hz`).toBe(AMBIENT_FPS);
+    }
+  });
+
+  it("steps a tier down only when the map can't hold the ambient rate", () => {
+    const [lower] = tierBounds();
+    expect(lower).toBeLessThan(AMBIENT_FPS);
+    expect(lower).toBeGreaterThan(AMBIENT_FPS / 2);
   });
 });

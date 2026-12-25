@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  addTrauma,
+  approach,
   arrivalFrom,
   beatPose,
+  decayTrauma,
   easeInOutCubic,
   poseAt,
   SEASON_LIGHTS,
   seasonLight,
+  SHAKE_MAX_OFFSET,
+  SHAKE_SECONDS,
+  shakeOffset,
+  smoothNoise,
   type Pose,
 } from "./cinematic";
 
@@ -78,10 +85,71 @@ describe("seasonLight", () => {
     });
   });
 
+  it("gives every season a haze colour", () => {
+    for (const light of SEASON_LIGHTS)
+      expect(light.fog).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
   it("turns through each light and comes round again", () => {
     const seen = [1, 2, 3, 4].map((season) => seasonLight(season));
     expect(new Set(seen).size).toBe(SEASON_LIGHTS.length);
     expect(seasonLight(5)).toBe(seasonLight(1));
     expect(seasonLight(0)).toBe(seasonLight(1));
+  });
+});
+
+describe("camera trauma", () => {
+  // Plays `seconds` of decay in frames of `dt`.
+  function fade(trauma: number, seconds: number, dt: number): number {
+    let t = trauma;
+    for (let time = 0; time < seconds - 1e-9; time += dt)
+      t = decayTrauma(t, dt);
+    return t;
+  }
+
+  it("stacks bumps but never past full", () => {
+    expect(addTrauma(0, 0.7)).toBeCloseTo(0.7);
+    expect(addTrauma(0.7, 0.7)).toBe(1);
+  });
+
+  it("fades out over SHAKE_SECONDS whatever the frame rate", () => {
+    expect(SHAKE_SECONDS).toBeCloseTo(0.6);
+    for (const dt of [1 / 144, 1 / 60, 1 / 30, 0.1]) {
+      expect(fade(1, SHAKE_SECONDS / 2, dt)).toBeCloseTo(0.5, 1);
+      expect(fade(1, SHAKE_SECONDS, dt)).toBeCloseTo(0, 6);
+    }
+    expect(decayTrauma(0.1, 5)).toBe(0);
+  });
+
+  it("doesn't move without trauma and stays within trauma squared", () => {
+    expect(shakeOffset(0, 1.23)).toEqual({ right: 0, up: 0 });
+    for (const trauma of [0.3, 0.7, 1]) {
+      for (let time = 0; time < 2; time += 0.037) {
+        const { right, up } = shakeOffset(trauma, time);
+        const limit = SHAKE_MAX_OFFSET * trauma * trauma + 1e-9;
+        expect(Math.abs(right)).toBeLessThanOrEqual(limit);
+        expect(Math.abs(up)).toBeLessThanOrEqual(limit);
+      }
+    }
+  });
+
+  it("drifts smoothly instead of jumping, the same every time", () => {
+    for (let x = 0; x < 10; x += 0.13) {
+      const v = smoothNoise(x);
+      expect(Math.abs(v)).toBeLessThanOrEqual(1);
+      expect(Math.abs(smoothNoise(x + 0.001) - v)).toBeLessThan(0.01);
+      expect(smoothNoise(x)).toBe(v);
+    }
+    expect(shakeOffset(1, 0.4)).toEqual(shakeOffset(1, 0.4));
+  });
+});
+
+describe("approach", () => {
+  it("covers the same ground in one long frame as in many short ones", () => {
+    let many = 0;
+    for (let i = 0; i < 60; i++) many = approach(many, 1, 8, 1 / 60);
+    expect(approach(0, 1, 8, 1)).toBeCloseTo(many, 10);
+    expect(approach(0, 1, 8, 0)).toBe(0);
+    expect(approach(0, 1, 8, 100)).toBeCloseTo(1);
   });
 });

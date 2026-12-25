@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Volume2, VolumeX } from "lucide-react";
 import { POLICIES } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
@@ -7,11 +8,16 @@ import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
+import { isMuted, setMuted } from "@/lib/sound";
+import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
+import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
+import { ProjectCard } from "@/sandbox/game/ProjectCard";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
 import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
+import { latestFlood } from "@/world/flood";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
 const WorldCanvas = lazy(() =>
@@ -27,10 +33,11 @@ export function ProjectorPage() {
     () => (code ? { code, role: "projector" as const } : null),
     [code],
   );
-  const { state, error } = useGame(auth);
+  const { state, error, events } = useGame(auth);
   const visiting = useTour(state?.cities ?? [], state?.phase === "running");
   // Whether this page saw the game before it ended (for the finale's fanfare).
   const [sawPlay, setSawPlay] = useState(false);
+  const [muted, setMutedState] = useState(isMuted);
   useEffect(() => {
     if (state && state.phase !== "ended") setSawPlay(true);
   }, [state]);
@@ -54,8 +61,10 @@ export function ProjectorPage() {
   const joinHost = `${window.location.host}/sandbox/join`;
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
-      <div className="absolute inset-y-0 left-0 right-[26rem]">
+    // An upright screen (an iPad mirrored to the board) puts the panel under
+    // the map.
+    <main className="flex h-dvh w-full overflow-hidden bg-[#e4ede7] portrait:flex-col">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         <WebGLBoundary>
           <Suspense fallback={null}>
             <WorldCanvas
@@ -67,7 +76,11 @@ export function ProjectorPage() {
               beat={state.season}
               season={state.season}
               finale={state.phase === "ended"}
+              events={state.events.map((event) => event.kind)}
+              flood={latestFlood(events)}
               visit={visiting?.id ?? null}
+              ambience={!muted}
+              projects={state.projects}
             />
           </Suspense>
         </WebGLBoundary>
@@ -77,6 +90,7 @@ export function ProjectorPage() {
           sound
         />
         <MeetingCard ballot={state.meeting?.policyIds ?? null} />
+        <ProjectCard projects={state.projects} cities={state.cities} sound />
         {state.phase === "ended" ? (
           <FinaleCard
             season={state.season}
@@ -102,9 +116,27 @@ export function ProjectorPage() {
           </p>
         ) : null}
         <div className={cn(panel, "absolute left-4 top-4 px-5 py-3")}>
-          <h1 className="font-semibold text-3xl tracking-tight">
-            City Settlers
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="font-semibold text-3xl tracking-tight">
+              City Settlers
+            </h1>
+            <button
+              type="button"
+              onClick={() => {
+                setMuted(!muted);
+                setMutedState(!muted);
+              }}
+              className="ml-auto rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label={muted ? "Turn sound on" : "Turn sound off"}
+              aria-pressed={!muted}
+            >
+              {muted ? (
+                <VolumeX className="size-5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
           <p className="text-lg font-semibold text-muted-foreground">
             Season {state.season} · Day {state.tick}
             {state.phase === "paused"
@@ -114,6 +146,12 @@ export function ProjectorPage() {
                 : ""}
           </p>
         </div>
+        <NewsFeed
+          variant="projector"
+          news={state.news}
+          cities={state.cities}
+          className="absolute right-4 top-4 w-[min(40rem,55%)]"
+        />
         {state.events.length ? (
           <div className="absolute inset-x-0 bottom-6 flex justify-center">
             <p className={cn(panel, "px-6 py-3 text-2xl font-semibold")}>
@@ -131,7 +169,7 @@ export function ProjectorPage() {
         ) : null}
       </div>
 
-      <aside className="absolute inset-y-0 right-0 flex w-[26rem] flex-col gap-4 overflow-y-auto border-l bg-card p-5">
+      <aside className="flex w-[26rem] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-5 portrait:h-[45%] portrait:w-full portrait:border-t portrait:border-l-0">
         {state.phase === "lobby" || state.phase === "running" ? (
           <section className="rounded-2xl bg-primary p-4 text-primary-foreground">
             <p className="text-base font-medium">Join at {joinHost}</p>
@@ -185,7 +223,10 @@ export function ProjectorPage() {
           <h2 className="mb-2 text-lg font-semibold">Cities</h2>
           <ul className="divide-y text-lg">
             {state.cities.map((city) => (
-              <li key={city.id} className="flex items-center gap-2.5 py-2">
+              <li
+                key={city.id}
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 py-2"
+              >
                 <span
                   className="size-3.5 rounded-full"
                   style={{ background: city.color }}
@@ -198,6 +239,7 @@ export function ProjectorPage() {
                     {happinessFace(city.happiness)} {city.happiness}
                   </span>
                 </span>
+                <PolicyBadges city={city} className="w-full pl-6" />
               </li>
             ))}
           </ul>

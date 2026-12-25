@@ -1,14 +1,7 @@
 // What each audience may see. Players see their own city in full and other
 // cities' public faces; coins and goods stay private so trades need talking.
 
-import {
-  FOOD_PER_PERSON,
-  GOODS,
-  POLICIES,
-  TAX_PER_PERSON,
-  type Good,
-  type PolicyId,
-} from "./content.ts";
+import { GOODS, POLICIES, type Good, type PolicyId } from "./content.ts";
 import {
   commonsHealth,
   happinessFactors,
@@ -20,6 +13,13 @@ import {
   type Factor,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
+import { forecastDay, type DayLedger } from "./tick.ts";
+import type { NewsItem } from "./news.ts";
+import { policiesOf, type CityPolicyId } from "./policies.ts";
+import { projectViews, type ProjectView } from "./projectView.ts";
+import { fieldsOpen } from "./land.ts";
+import { momentFor, type Moment } from "./moments.ts";
+import { researchViews, type ResearchView } from "./researchView.ts";
 import type {
   ActiveEvent,
   Building,
@@ -49,6 +49,11 @@ export interface PublicCity {
   buildings: Building[];
   tradesCompleted: number;
   goalCount: number;
+  // The city's own policies: public, so the whole class sees each town's
+  // choices.
+  policies: CityPolicyId[];
+  // Outer fields of land open (0 to 2), so the map can grey out the rest.
+  land: number;
   // Students' names: only for the viewer's own city, or every city for the
   // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
@@ -61,8 +66,12 @@ export interface PrivateCity extends PublicCity {
   growth: number;
   housing: number;
   jobs: number;
-  // Per tick, from the last tick's production, food eaten and taxes.
+  // How coins and each good will change on the next tick: production,
+  // food eaten and taxes. The same as `forecast.net`, to 2 decimals.
   income: Record<Good | "coins", number>;
+  // Where the next tick's coins, goods, pollution, happiness and people come
+  // from and go, by source, from the same code as the tick.
+  forecast: DayLedger;
   happinessFactors: Factor[];
   goals: CityState["goals"];
   lastReport: SeasonReport | null;
@@ -137,6 +146,8 @@ export interface Projection {
   season: number;
   phase: Phase;
   speed: number;
+  // True while nobody new may join (REQ-109).
+  locked: boolean;
   cities: PublicCity[];
   myCity: PrivateCity | null;
   // Teacher only.
@@ -156,6 +167,15 @@ export interface Projection {
   availablePolicies: PolicyId[];
   events: ActiveEvent[];
   leaderboards: Leaderboard[];
+  // The Town Crier, oldest first. The same for every audience: stories use
+  // only public facts and no names (news.ts).
+  news: NewsItem[];
+  // Civic projects. Everyone sees every project: they are public builds.
+  projects: ProjectView[];
+  // Every city's research. Public: choices are for everyone to see.
+  research: ResearchView[];
+  // Player only: a moment to tap on their own city's map, if one is showing.
+  myMoment: Moment | null;
 }
 
 function publicCity(
@@ -174,8 +194,23 @@ function publicCity(
     buildings: city.buildings,
     tradesCompleted: city.tradesCompleted,
     goalCount: city.goals.length,
+    policies: [...policiesOf(city)],
+    land: fieldsOpen(city),
     players,
   };
+}
+
+// The next tick's ledgers, worked out once per state however many
+// projections are made from it. States are never changed in place.
+const forecasts = new WeakMap<IdleState, ReturnType<typeof forecastDay>>();
+
+function forecastFor(state: IdleState, id: CityId): DayLedger | undefined {
+  let ledgers = forecasts.get(state);
+  if (!ledgers) {
+    ledgers = forecastDay(state);
+    forecasts.set(state, ledgers);
+  }
+  return ledgers[id];
 }
 
 function privateCity(
@@ -183,20 +218,10 @@ function privateCity(
   city: CityState,
   players: string[],
 ): PrivateCity {
-  const income = Object.fromEntries(GOODS.map((good) => [good, 0])) as Record<
-    Good | "coins",
-    number
-  >;
-  for (const building of city.buildings) {
-    for (const [good, amount] of Object.entries(building.lastOutput) as [
-      Good,
-      number,
-    ][]) {
-      income[good] += amount;
-    }
-  }
-  income.food -= city.population * FOOD_PER_PERSON;
-  income.coins = city.population * (city.happiness / 100) * TAX_PER_PERSON;
+  const forecast =
+    forecastFor(state, city.id) ??
+    (forecastDay({ ...state, cityIds: [city.id] })[city.id] as DayLedger);
+  const income = { ...forecast.net };
   for (const key of Object.keys(income) as (Good | "coins")[]) {
     income[key] = Math.round(income[key] * 100) / 100;
   }
@@ -209,6 +234,7 @@ function privateCity(
     housing: housing(city),
     jobs: jobs(city),
     income,
+    forecast,
     happinessFactors: happinessFactors(state, city),
     goals: city.goals,
     lastReport: city.lastReport,
@@ -303,6 +329,7 @@ export function project(
     season: state.season,
     phase: state.phase,
     speed: state.speed,
+    locked: state.locked === true,
     cities,
     myCity: mine
       ? privateCity(state, mine, playersByCity[mine.id] ?? [])
@@ -367,5 +394,9 @@ export function project(
     ),
     events: state.events,
     leaderboards: leaderboards(cities),
+    news: state.news ?? [],
+    projects: projectViews(state),
+    research: researchViews(state),
+    myMoment: mine ? momentFor(state, mine) : null,
   };
 }

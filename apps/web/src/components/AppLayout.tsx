@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "rounded-xl px-3 py-2 text-sm font-medium pointer-coarse:py-3 text-muted-foreground transition-colors hover:text-foreground",
+    "inline-flex items-center rounded-xl px-3 py-2 text-sm font-medium pointer-coarse:py-3 text-muted-foreground transition-colors hover:text-foreground",
     isActive && "bg-secondary text-foreground",
   );
 

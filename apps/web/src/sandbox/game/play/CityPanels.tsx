@@ -16,7 +16,13 @@ import {
 import { Check, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { COIN, describeAction, happinessFace, panel } from "../format";
+import {
+  bundleText,
+  COIN,
+  describeAction,
+  happinessFace,
+  panel,
+} from "../format";
 import { Meter, Section, Sparkline } from "../ui";
 import type { Run } from "./BuildPanel";
 
@@ -305,7 +311,10 @@ export function CityPanel({
                 )}
                 <span>
                   <span className="font-semibold">{GOALS[goal].name}</span> ·{" "}
-                  {GOALS[goal].hint}
+                  {GOALS[goal].hint}{" "}
+                  <span className="whitespace-nowrap text-xs font-semibold">
+                    Reward: {bundleText(GOALS[goal].reward)}
+                  </span>
                 </span>
               </li>
             );
@@ -505,14 +514,10 @@ function Reflection({
             maxLength={REFLECTION_MAX_LENGTH}
             rows={3}
             placeholder="Write a sentence or two. Don't include anyone's real name."
-            className="w-full resize-none rounded-md border bg-background p-2 text-sm"
+            // 16 px: iPad Safari zooms into any smaller field it focuses.
+            className="w-full resize-none rounded-md border bg-background p-2 text-base"
           />
-          <Button
-            type="submit"
-            variant="outline"
-            className="h-8 text-xs"
-            disabled={!text.trim()}
-          >
+          <Button type="submit" variant="outline" disabled={!text.trim()}>
             Share with my teacher
           </Button>
         </form>
@@ -611,7 +616,10 @@ export function SeasonReportModal({
   );
 }
 
-export function PhaseOverlay({
+// The card for the lobby, a pause and the end of the game. It sits in the
+// column of cards over the map, under the city strip and the tutorial, so on
+// a short map (an iPad held upright) it never covers the tutorial's buttons.
+export function PhaseCard({
   game,
   city,
 }: {
@@ -621,54 +629,49 @@ export function PhaseOverlay({
   if (game.phase === "running" || game.phase === "meeting") return null;
   const teammates = city.players.filter((name) => name !== game.me?.name);
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex justify-center px-4">
-      <div
-        className={cn(panel, "pointer-events-auto max-w-md p-6 text-center")}
-        role="status"
-      >
-        {game.phase === "lobby" ? (
-          <>
-            <p className="text-4xl" aria-hidden="true">
-              🏗️
-            </p>
-            <h2 className="mt-2 font-semibold text-2xl tracking-tight">
-              You're on {city.name}!
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {teammates.length ? `Your team: ${teammates.join(", ")}. ` : ""}
-              Look around your land while you wait for your teacher to start.
-            </p>
-          </>
-        ) : game.phase === "paused" ? (
-          <>
-            <p className="text-4xl" aria-hidden="true">
-              👀
-            </p>
-            <h2 className="mt-2 font-semibold text-2xl tracking-tight">
-              Paused
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Eyes on your teacher.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="text-4xl" aria-hidden="true">
-              🎉
-            </p>
-            <h2 className="mt-2 font-semibold text-2xl tracking-tight">
-              Game over!
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {city.name} finished with {city.population} people and{" "}
-              {Math.round(city.happiness)} happiness.
-            </p>
-            <div className="mt-4 text-left">
-              <Leaderboards game={game} highlight={city.id} level={3} />
-            </div>
-          </>
-        )}
-      </div>
+    <div
+      className={cn(
+        panel,
+        "pointer-events-auto w-full max-w-md self-center px-5 py-4 text-center",
+      )}
+      role="status"
+    >
+      {game.phase === "lobby" ? (
+        <>
+          <h2 className="font-semibold text-2xl tracking-tight">
+            <span aria-hidden="true">🏗️ </span>
+            You're on {city.name}!
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {teammates.length ? `Your team: ${teammates.join(", ")}. ` : ""}
+            Look around your land while you wait for your teacher to start.
+          </p>
+        </>
+      ) : game.phase === "paused" ? (
+        <>
+          <h2 className="font-semibold text-2xl tracking-tight">
+            <span aria-hidden="true">👀 </span>
+            Paused
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Eyes on your teacher.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2 className="font-semibold text-2xl tracking-tight">
+            <span aria-hidden="true">🎉 </span>
+            Game over!
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {city.name} finished with {city.population} people and{" "}
+            {Math.round(city.happiness)} happiness.
+          </p>
+          <div className="mt-3 text-left">
+            <Leaderboards game={game} highlight={city.id} level={3} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

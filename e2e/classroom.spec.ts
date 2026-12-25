@@ -106,7 +106,12 @@ test("a teacher and two students play one game together", async ({
   const projector = await openPage(browser);
   await projector.goto(`/sandbox/projector/${code}`);
   await expect(
-    projector.getByRole("listitem").filter({ hasText: "River Protection" }),
+    // The season's vote, not the Town Crier's story about it.
+    projector
+      .locator("section")
+      .filter({ hasText: "Season 1 vote" })
+      .getByRole("listitem")
+      .filter({ hasText: "River Protection" }),
     // Headless Chromium renders WebGL in software, so the first load is slow.
   ).toContainText("✅", { timeout: 20_000 });
 });

@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { EVENT_SCHEMAS } from "@cs/idle";
+import { EVENT_SCHEMAS, clientIntentSchema } from "@cs/idle";
 
 const doc = (name: string) =>
   readFileSync(new URL(`../../../../docs/${name}`, import.meta.url), "utf8");
@@ -16,6 +16,31 @@ describe("docs/EVENTS.md §7", () => {
       ...section.matchAll(/^\| `([a-z_]+\.[a-z_.]+)` /gm),
     ].map((match) => match[1]);
     expect(new Set(documented)).toEqual(new Set(Object.keys(EVENT_SCHEMAS)));
+    // Each exactly once.
+    expect(documented.length).toBe(new Set(documented).size);
+  });
+
+  it("lists every intent in the catalog once, and no others", () => {
+    const spec = doc("EVENTS.md");
+    const section = spec.slice(spec.indexOf("### 7.3"));
+    // Intent names have no dot; the event table's header is `type`.
+    const documented = [...section.matchAll(/^\| `([a-zA-Z]+)` /gm)]
+      .map((match) => match[1])
+      .filter((name) => name !== "type");
+    const intents = clientIntentSchema.options.map(
+      (option) => option.shape.type.value,
+    );
+    expect([...documented].sort()).toEqual([...intents].sort());
+    for (const pinned of [
+      "upgradeAll",
+      "contribute",
+      "research",
+      "buyLand",
+      "tapMoment",
+      "setCityPolicy",
+      "lockRoom",
+    ])
+      expect(documented.filter((type) => type === pinned)).toHaveLength(1);
   });
 });
 

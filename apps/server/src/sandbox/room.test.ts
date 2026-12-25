@@ -2,7 +2,7 @@
 // can't be completed.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CityState, ClientIntent } from "@cs/idle";
+import { CITY_IDS, type CityState, type ClientIntent } from "@cs/idle";
 import { GameRoom, type Identity } from "./room.ts";
 
 const teacher: Identity = { kind: "teacher" };
@@ -144,5 +144,299 @@ describe("GameRoom names (REQ-011)", () => {
     for (const name of ["An\u0000a", "An\u200Ba", "Ana\u202E"]) {
       expect(room.join(name)).toMatchObject({ error: "BAD_NAME" });
     }
+  });
+});
+
+describe("GameRoom name filter (REQ-011, REQ-109)", () => {
+  it("refuses names the main game's filter refuses, with a neutral message", () => {
+    const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+    for (const name of ["Fuck", "sh1t head", "Big Ass", "B1TCH"]) {
+      expect(room.join(name)).toEqual({
+        error: "BAD_NAME",
+        message: "Please pick another name.",
+      });
+    }
+    // Whole-word entries don't catch ordinary names.
+    for (const name of ["Cassidy", "Harshit", "Pornthip"]) {
+      expect("error" in room.join(name)).toBe(false);
+    }
+  });
+
+  it("logs every refused join without what the student typed (EVT-040)", () => {
+    const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+    room.join("Ana");
+    room.join("Fuck");
+    room.join("ANA");
+    room.join("!");
+    const refused = room.log.filter((row) => row.outcome === "rejected");
+    expect(refused.map((row) => row.errorCode)).toEqual([
+      "BAD_NAME",
+      "NAME_TAKEN",
+      "BAD_NAME",
+    ]);
+    for (const row of refused) {
+      expect(row).toMatchObject({
+        type: "player.joined",
+        actor: "system",
+        payload: {},
+      });
+      expect(row.participantId).toBeUndefined();
+      expect(row.city).toBeUndefined();
+    }
+    expect(JSON.stringify(room.log)).not.toMatch(/fuck|ana/i);
+  });
+});
+
+describe("GameRoom lock (REQ-109)", () => {
+  it("refuses new students while locked and lets current ones play", () => {
+    const { room, ana } = startedRoom();
+    const lock = (locked: boolean) =>
+      room.act(teacher, `lock-${locked}`, {
+        type: "lockRoom",
+        payload: { locked },
+      });
+    expect(lock(true).ok).toBe(true);
+    expect(room.projectionFor(teacher).locked).toBe(true);
+    expect(room.join("Ben")).toEqual({
+      error: "ROOM_LOCKED",
+      message: "Your teacher has locked this game. Ask them to let you in.",
+    });
+    expect(room.log.at(-1)).toMatchObject({
+      type: "player.joined",
+      outcome: "rejected",
+      errorCode: "ROOM_LOCKED",
+    });
+    // Ana can still play; reconnecting is checked over sockets.
+    expect(
+      room.act(ana, "a1", {
+        type: "marketSell",
+        payload: { good: "wood", amount: 1 },
+      }).ok,
+    ).toBe(true);
+    expect(lock(false).ok).toBe(true);
+    expect("error" in room.join("Ben")).toBe(false);
+  });
+
+  it("keeps the lock across a restart", () => {
+    const { room } = startedRoom();
+    room.act(teacher, "l1", { type: "lockRoom", payload: { locked: true } });
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: { game: room.snapshot(), log: [...room.log] },
+    });
+    expect(restored.join("Ben")).toMatchObject({ error: "ROOM_LOCKED" });
+  });
+
+  it("refuses a lock from a student, and logs it", () => {
+    const { room, ana } = startedRoom();
+    const ack = room.act(ana, "l1", {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    expect(ack).toMatchObject({ ok: false, code: "NOT_ALLOWED" });
+    expect(room.log.at(-1)).toMatchObject({
+      type: "lockRoom",
+      outcome: "rejected",
+      errorCode: "NOT_ALLOWED",
+    });
+  });
+});
+
+describe("GameRoom rename (REQ-109)", () => {
+  it("renames a student and logs only their id", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    const ack = room.admin({
+      type: "renamePlayer",
+      playerId: ana.player.id,
+      name: " \uFF22\uFF4F ",
+    });
+    expect(ack.ok).toBe(true);
+    expect(room.playerById(ana.player.id)?.name).toBe("Bo");
+    expect(room.roster()[0]?.name).toBe("Bo");
+    expect(room.log.at(-1)).toMatchObject({
+      type: "teacher.player_renamed",
+      actor: "teacher",
+      outcome: "accepted",
+      city: ana.player.cityId,
+      payload: { playerId: ana.player.id },
+    });
+    expect(JSON.stringify(room.log)).not.toMatch(/"Bo"|Ana/);
+    // A name the joining rules would refuse is taken by nobody now.
+    expect("error" in room.join("Ana")).toBe(false);
+  });
+
+  it("lets a student keep their name in another case", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    expect(
+      room.admin({ type: "renamePlayer", playerId: ana.player.id, name: "ANA" })
+        .ok,
+    ).toBe(true);
+    expect(room.playerById(ana.player.id)?.name).toBe("ANA");
+  });
+
+  it("applies the join rules and logs refusals without the name (EVT-039)", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    room.join("Ben");
+    const rename = (name: string, playerId = ana.player.id) =>
+      room.admin({ type: "renamePlayer", playerId, name });
+    expect(rename("Fuck")).toEqual({
+      ok: false,
+      code: "BAD_NAME",
+      message: "Please pick another name.",
+    });
+    expect(rename("x")).toMatchObject({ ok: false, code: "BAD_NAME" });
+    expect(rename("An\u200Ba")).toMatchObject({ ok: false, code: "BAD_NAME" });
+    expect(rename("ben")).toMatchObject({ ok: false, code: "NAME_TAKEN" });
+    expect(rename("Cy", "nobody")).toMatchObject({
+      ok: false,
+      code: "NOT_FOUND",
+    });
+    expect(room.playerById(ana.player.id)?.name).toBe("Ana");
+    const refused = room.log.filter((row) => row.outcome === "rejected");
+    expect(refused.map((row) => row.errorCode)).toEqual([
+      "BAD_NAME",
+      "BAD_NAME",
+      "BAD_NAME",
+      "NAME_TAKEN",
+      "NOT_FOUND",
+    ]);
+    for (const row of refused) {
+      expect(row.type).toBe("renamePlayer");
+      expect(row.actor).toBe("teacher");
+      expect(row.payload).toEqual({
+        change: {
+          type: "renamePlayer",
+          playerId: row.errorCode === "NOT_FOUND" ? "nobody" : ana.player.id,
+        },
+      });
+    }
+  });
+
+  it("logs a refused move or removal too (EVT-039)", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    // A city that exists but isn't in this two-city game.
+    const absent = CITY_IDS.find((id) => !room.state.cityIds.includes(id));
+    if (!absent) throw new Error("every city is in the game");
+    expect(
+      room.admin({
+        type: "movePlayer",
+        playerId: ana.player.id,
+        cityId: absent,
+      }),
+    ).toMatchObject({ ok: false, code: "BAD_REQUEST" });
+    expect(
+      room.admin({ type: "removePlayer", playerId: "nobody" }),
+    ).toMatchObject({ ok: false, code: "NOT_FOUND" });
+    expect(
+      room.log
+        .filter((row) => row.outcome === "rejected")
+        .map((row) => [row.type, row.errorCode, row.payload]),
+    ).toEqual([
+      [
+        "movePlayer",
+        "BAD_REQUEST",
+        {
+          change: {
+            type: "movePlayer",
+            playerId: ana.player.id,
+            cityId: absent,
+          },
+        },
+      ],
+      [
+        "removePlayer",
+        "NOT_FOUND",
+        { change: { type: "removePlayer", playerId: "nobody" } },
+      ],
+    ]);
+  });
+});
+
+describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
+  it("logs a payment and a refused one", () => {
+    const { room, ana, cityId } = startedRoom();
+    const intent: ClientIntent = {
+      type: "contribute",
+      payload: { projectId: "library", give: { coins: 10 } },
+    };
+    // A new city has 4 people: projects open at 10.
+    expect(room.act(ana, "c1", intent)).toMatchObject({ ok: false });
+    expect(room.log.at(-1)).toMatchObject({
+      type: "contribute",
+      outcome: "rejected",
+      errorCode: "NOT_ALLOWED",
+    });
+    breakCity(room, cityId, (city) => ({ ...city, population: 10 }));
+    expect(room.act(ana, "c2", intent).ok).toBe(true);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "project.contributed",
+      city: cityId,
+      outcome: "accepted",
+      payload: { projectId: "library", owner: cityId, given: { coins: 10 } },
+    });
+  });
+
+  it("brings back a save from before projects with none paid", () => {
+    const { room } = startedRoom();
+    const saved = room.snapshot();
+    const { projects: _gone, ...old } = saved.state;
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: { ...saved, state: old as typeof saved.state },
+        log: [],
+      },
+    });
+    expect(restored.state.projects).toEqual([]);
+    restored.stop();
+  });
+});
+
+describe("GameRoom research (IDLE-PROTOTYPE §Research)", () => {
+  it("logs the start and, on a later tick, the idea learned", () => {
+    const { room, ana, cityId } = startedRoom();
+    breakCity(room, cityId, (city) => ({ ...city, population: 8, coins: 100 }));
+    expect(
+      room.act(ana, "r1", {
+        type: "research",
+        payload: { researchId: "public-health" },
+      }).ok,
+    ).toBe(true);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "research.started",
+      city: cityId,
+      payload: { researchId: "public-health", cost: 80 },
+    });
+    for (let i = 0; i < 30; i++) room.tick();
+    expect(room.log.at(-1)).toMatchObject({
+      type: "research.completed",
+      actor: "system",
+      city: cityId,
+      payload: { researchId: "public-health" },
+    });
+  });
+});
+
+describe("GameRoom land and moments (IDLE-PROTOTYPE §Land, §Moments)", () => {
+  it("logs a bought field and a late tap", () => {
+    const { room, ana, cityId } = startedRoom();
+    expect(room.act(ana, "l1", { type: "buyLand", payload: {} }).ok).toBe(true);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "land.unlocked",
+      city: cityId,
+      payload: { field: 1, reason: "bought", cost: 40 },
+    });
+    expect(
+      room.act(ana, "m1", { type: "tapMoment", payload: { startTick: 5 } }),
+    ).toMatchObject({ ok: false, code: "NOT_FOUND" });
+    expect(room.log.at(-1)).toMatchObject({
+      type: "tapMoment",
+      outcome: "rejected",
+      errorCode: "NOT_FOUND",
+    });
   });
 });

@@ -1,16 +1,29 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
   BUILDABLE,
   BUILDINGS,
+  COST_GROWTH,
   GOOD_INFO,
   MAX_LEVEL,
   TILE_NAMES,
+  buildCost,
   canAfford,
+  copiesOf,
   getMap,
   hasBonusAt,
+  landProblem,
   placementProblem,
+  softCapEffect,
+  softCapFactor,
+  upgradeAllPlan,
   upgradeCost,
+  buildingAdjacency,
+  coverageEffect,
+  effectText,
+  isCovered,
+  placementPreview,
+  COVERAGE,
   type BuildableKind,
   type Building,
   type GameMap,
@@ -23,6 +36,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CostChips } from "../ui";
+import { previewTone, ZoneEffects } from "./ZoneHints";
 
 export type Run = (intent: ClientIntent, success?: string) => Promise<boolean>;
 
@@ -47,6 +61,8 @@ const STATUS_TEXT: Record<Building["status"], string> = {
 
 // The player's plot as a grid of buttons: another way to place a building
 // that works with a keyboard or screen reader, next to tapping the 3D map.
+// A grey spot can still be pressed: it says why nothing can go there, since a
+// touch screen has no hover to show the reason.
 export function SpotPicker({
   map,
   city,
@@ -59,39 +75,54 @@ export function SpotPicker({
   onPlace: (tile: Tile) => void;
 }) {
   const { plot } = map.cityInfo(city.id);
+  // It opens at the top of the panel; a building picked further down the
+  // list would leave it out of sight, so bring it into view.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, [kind]);
   return (
-    <div className="mb-3 rounded-xl bg-primary/5 p-3 ring-1 ring-primary/30">
+    <div
+      ref={box}
+      className="mb-3 scroll-mt-3 rounded-xl bg-primary/5 p-3 ring-1 ring-primary/30"
+    >
       <p className="text-sm font-semibold">
         Where should the {BUILDINGS[kind].name} go?
       </p>
       <p className="text-xs text-muted-foreground">
-        Tap a green spot here or on the map. ✨ marks a bonus.
+        Tap a green spot here or on the map. ✨ marks a bonus; ＋ helps the
+        buildings next door and − hurts them. Tap a grey spot to see why it's
+        closed.
       </p>
       <div
         className="mx-auto mt-2 grid w-fit gap-1"
-        style={{ gridTemplateColumns: `repeat(${plot.width}, 2.5rem)` }}
+        style={{ gridTemplateColumns: `repeat(${plot.width}, 2.75rem)` }}
       >
         {map.plotTiles(map.cityInfo(city.id)).map((tile) => {
           const building = city.buildings.find(
             (b) => b.x === tile.x && b.y === tile.y,
           );
           const problem = placementProblem(map, city, kind, tile.x, tile.y);
+          const preview = problem
+            ? []
+            : placementPreview(city, kind, tile.x, tile.y);
+          const tone = previewTone(preview);
           const row = tile.y - plot.y + 1;
           const column = tile.x - plot.x + 1;
           return (
             <button
               key={`${tile.x}-${tile.y}`}
               type="button"
-              disabled={problem !== null}
+              aria-disabled={problem !== null}
               onClick={() => onPlace(tile)}
-              title={problem?.message}
+              title={problem?.message ?? preview.map(effectText).join("\n")}
               aria-label={
                 problem
                   ? `Row ${row}, column ${column}: ${problem.message}`
-                  : `Build here: row ${row}, column ${column}${hasBonusAt(map, kind, tile.x, tile.y) ? ", with a bonus" : ""}`
+                  : `Build here: row ${row}, column ${column}${hasBonusAt(map, kind, tile.x, tile.y) ? ", with a bonus" : ""}${preview.length ? `. ${preview.map(effectText).join(". ")}` : ""}`
               }
               className={cn(
-                "grid size-10 place-items-center rounded-lg text-base",
+                "relative grid size-11 place-items-center rounded-lg text-base",
                 problem
                   ? "bg-secondary text-muted-foreground"
                   : "bg-primary/80 text-primary-foreground hover:bg-primary",
@@ -102,6 +133,17 @@ export function SpotPicker({
                 : !problem && hasBonusAt(map, kind, tile.x, tile.y)
                   ? "✨"
                   : ""}
+              {tone ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute -right-1 -top-1 grid size-4 place-items-center rounded-full text-[0.65rem] font-bold leading-none text-white",
+                    tone === "good" ? "bg-green-600" : "bg-orange-500",
+                  )}
+                >
+                  {tone === "good" ? "+" : "−"}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -123,11 +165,16 @@ export function BuildPanel({
   onPick: (kind: BuildableKind | null) => void;
 }) {
   return (
-    <ul className="-mx-1">
+    // Two columns when the panels sit under the map on an upright iPad.
+    <ul className="-mx-1 grid portrait:grid-cols-2 portrait:gap-x-1">
       {BUILDABLE.map((kind) => {
         const def = BUILDINGS[kind];
-        const affordable = canAfford(city, def.cost);
+        const cost = buildCost(city, kind);
+        const affordable = canAfford(city, cost);
         const active = placing === kind;
+        const owned = copiesOf(city, kind);
+        // Diminishing returns for the copy this would be, if it works.
+        const share = def.workers && def.output ? softCapFactor(owned + 1) : 1;
         return (
           <li key={kind}>
             <button
@@ -177,8 +224,17 @@ export function BuildPanel({
                   {def.blurb}
                 </span>
                 <span className="mt-1.5 block">
-                  <CostChips cost={def.cost} have={city} />
+                  <CostChips cost={cost} have={city} />
                 </span>
+                {owned ? (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    You have {owned}. Each new one costs{" "}
+                    {Math.round((COST_GROWTH - 1) * 100)}% more.
+                    {share < 1
+                      ? ` Less output: you have many ${def.plural}, so the next makes ${Math.round(share * 100)}%.`
+                      : ""}
+                  </span>
+                ) : null}
               </span>
             </button>
           </li>
@@ -200,6 +256,9 @@ function made(building: Building): string {
         .join(", ")
     : "nothing";
 }
+
+// The details' title takes focus when a row of "Your buildings" opens them.
+export const DETAILS_TITLE_ID = "tile-details-title";
 
 export function TileDetails({
   tile,
@@ -240,12 +299,39 @@ export function TileDetails({
     building && building.kind !== "hall" && building.level < MAX_LEVEL
       ? upgradeCost(building.kind, building.level + 1)
       : null;
+  const softCap =
+    building && ownerCity ? softCapEffect(ownerCity, building) : null;
+  // "Upgrade all": worth showing once two or more of this kind can go up.
+  const kind = building && building.kind !== "hall" ? building.kind : null;
+  const belowTop = kind
+    ? city.buildings.filter((b) => b.kind === kind && b.level < MAX_LEVEL)
+        .length
+    : 0;
+  const allPlan =
+    kind && mine && belowTop >= 2 ? upgradeAllPlan(city, kind) : null;
+  // Adjacency and coverage on this building (IDLE-PROTOTYPE §Where you
+  // build).
+  const zone =
+    building && ownerCity
+      ? [
+          ...buildingAdjacency(ownerCity, building),
+          ...[coverageEffect(ownerCity, building)].filter((e) => e !== null),
+        ]
+      : [];
+  const coveredHome =
+    building?.kind === "house" && ownerCity
+      ? isCovered(ownerCity, building.x, building.y)
+      : false;
 
   return (
     <div>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <h2
+            id={DETAILS_TITLE_ID}
+            tabIndex={-1}
+            className="flex items-center gap-2 text-lg font-semibold tracking-tight outline-none"
+          >
             {def ? <span aria-hidden="true">{def.icon}</span> : null}
             {title}
             {building && building.kind !== "hall" ? (
@@ -281,7 +367,8 @@ export function TileDetails({
         {def
           ? def.blurb
           : mine
-            ? "Open land in your city. Pick a building to build here."
+            ? (landProblem(map, city, tile.x, tile.y)?.message ??
+              "Open land in your city. Pick a building to build here.")
             : TILE_INFO[tile.kind]}
       </p>
 
@@ -307,7 +394,27 @@ export function TileDetails({
               Made {made(building)} last day.
             </p>
           ) : null}
+          {softCap ? (
+            <p className="text-warn">
+              {softCap.source}: {softCap.percent}%. Different kinds of buildings
+              don't get in each other's way.
+            </p>
+          ) : null}
         </div>
+      ) : null}
+
+      <ZoneEffects effects={zone} />
+      {coveredHome ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          A park is within {COVERAGE.reach} steps, so these homes are looked
+          after.
+        </p>
+      ) : null}
+      {building && def && COVERAGE.by.includes(building.kind) ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Looks after homes within {COVERAGE.reach} steps (the blue ring on the
+          map).
+        </p>
       ) : null}
 
       {def?.bonus ? (
@@ -345,6 +452,28 @@ export function TileDetails({
               Top level reached ★★★
             </p>
           )}
+          {allPlan && kind ? (
+            <Button
+              variant="outline"
+              className="h-auto w-full flex-col gap-1 py-2"
+              disabled={game.phase !== "running" || !allPlan.buildings.length}
+              onClick={() =>
+                run(
+                  { type: "upgradeAll", payload: { kind } },
+                  `${allPlan.buildings.length} ${BUILDINGS[kind].plural} upgraded!`,
+                )
+              }
+            >
+              <span>
+                {allPlan.buildings.length
+                  ? `Upgrade all ${BUILDINGS[kind].plural} (${allPlan.buildings.length} of ${belowTop})`
+                  : `Upgrade all ${BUILDINGS[kind].plural}: can't afford any yet`}
+              </span>
+              {allPlan.buildings.length ? (
+                <CostChips cost={allPlan.cost} have={city} />
+              ) : null}
+            </Button>
+          ) : null}
           <div className="flex gap-2">
             {def?.workers ? (
               <Button

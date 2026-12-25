@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { openDialog } from "./dialog";
+import { openDialog, outsideBox } from "./dialog";
 import { icon, num, resourceName, signed } from "./look";
 import type { Notice } from "./useNotices";
 
@@ -111,17 +111,20 @@ export function CityDot({ color }: { color: string | undefined }) {
 
 // A modal on the native <dialog>: focus trap, Escape and inertness for free.
 // Render it only while it is open; unmounting closes it and gives focus
-// back to the opener.
+// back to the opener. With `closeOnBackdrop`, a click or tap outside it
+// closes it too.
 export function Modal({
   title,
   onClose,
   children,
   className,
+  closeOnBackdrop = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -130,12 +133,27 @@ export function Modal({
     return openDialog(dialog, document.activeElement);
   }, []);
   return (
+    // The backdrop click is the pointer twin of Escape, which onCancel
+    // already handles for the keyboard.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
+      }}
+      onClick={(e) => {
+        if (
+          closeOnBackdrop &&
+          e.target === e.currentTarget &&
+          outsideBox(
+            e.currentTarget.getBoundingClientRect(),
+            e.clientX,
+            e.clientY,
+          )
+        )
+          onClose();
       }}
       className={cn(
         "m-auto w-[calc(100%-1.5rem)] max-w-md rounded-2xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/40",

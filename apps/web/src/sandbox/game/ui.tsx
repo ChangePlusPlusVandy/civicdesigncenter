@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Bundle, Good } from "@cs/idle";
 import { cn } from "@/lib/utils";
-import { bundleIcon, type Toast } from "./format";
+import { bundleIcon, formatCount, type Toast } from "./format";
 import { useTween } from "./hooks";
 
 // One counter in the city strip: the icon and the number read first, the
@@ -35,10 +35,10 @@ export function Stat({
             tone === "warn" && "text-destructive",
           )}
         >
-          {Math.floor(shown)}
+          {formatCount(shown)}
           {max !== undefined ? (
             <span className="text-sm font-medium text-muted-foreground">
-              /{max}
+              /{formatCount(max)}
             </span>
           ) : null}
         </span>

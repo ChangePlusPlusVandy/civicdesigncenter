@@ -6,6 +6,7 @@ import {
   createGame,
   project,
   reduce,
+  withDefaults,
   type Ack,
   type Actor,
   type AdminMessage,
@@ -19,7 +20,7 @@ import {
   type Projection,
   type RosterEntry,
 } from "@cs/idle";
-import { cleanName } from "../game/player-names.ts";
+import { cleanName, isProfane } from "../game/player-names.ts";
 import type { SavedGame, SavedPlayer } from "./store.ts";
 
 // A student in a game, as the room keeps them.
@@ -47,6 +48,7 @@ export interface RoomOptions {
 const CONTRIBUTION_KEYS: Record<string, keyof Contribution> = {
   build: "builds",
   upgrade: "upgrades",
+  upgradeAll: "upgrades",
   proposeTrade: "trades",
   acceptTrade: "trades",
   marketBuy: "market",
@@ -72,6 +74,13 @@ export function hashToken(token: string): string {
 }
 
 const newToken = () => randomBytes(18).toString("base64url");
+
+// Why a name or a join was refused: a code for the client and a message to
+// show the student.
+interface Refusal<Code extends string = string> {
+  error: Code;
+  message: string;
+}
 
 const NAME_PATTERN = /^[\p{L}\p{N} _'-]{2,24}$/u;
 // What two names are compared on. Older saves may hold names from before NFKC.
@@ -117,7 +126,8 @@ export class GameRoom {
     if (saved) {
       this.teacherToken = null;
       this.teacherTokenHash = saved.teacherTokenHash;
-      this.state = saved.state;
+      // Saves from before newer fields existed get their defaults.
+      this.state = withDefaults(saved.state);
       this.version = saved.version;
       // Rows are logged before the game is saved, so the log can be ahead
       // of a game whose last save was lost. Carry on after its last row so
@@ -162,42 +172,18 @@ export class GameRoom {
 
   // Adds a student under a unique display name and puts them in the city with
   // the fewest players. Returns the player and their token, or an error code
-  // and message. Names never go into the log (EVT-008).
-  join(
-    rawName: string,
-  ): { player: Player; token: string } | { error: string; message: string } {
-    // NFKC, as in the main game, so "𝐀𝐧𝐚" and "Ａｎａ" become "Ana".
-    const name = cleanName(rawName);
-    if (!name || !NAME_PATTERN.test(name)) {
-      return {
-        error: "BAD_NAME",
-        message: "Use 2–24 letters, numbers or spaces.",
-      };
-    }
-    const folded = foldName(name);
-    const taken = [...this.players.values()].some(
-      (player) => foldName(player.name) === folded,
-    );
-    if (taken) {
-      return {
-        error: "NAME_TAKEN",
-        message: "Someone already has that name. Try another.",
-      };
-    }
-    if (this.state.phase === "ended") {
-      return { error: "GAME_ENDED", message: "This game has ended." };
-    }
-    if (this.players.size >= this.maxPlayers) {
-      return {
-        error: "GAME_FULL",
-        message: "This game is full. Check with your teacher.",
-      };
-    }
+  // and message. A refused join is logged with its code (EVT-040). Names
+  // never go into the log (EVT-008).
+  join(rawName: string): { player: Player; token: string } | Refusal {
+    const checked = this.checkName(rawName);
+    if ("error" in checked) return this.refuseJoin(checked);
+    const closed = this.closedToJoins();
+    if (closed) return this.refuseJoin(closed);
     const token = newToken();
     const player: Player = {
       id: randomUUID(),
       tokenHash: hashToken(token),
-      name,
+      name: checked.name,
       cityId: this.smallestTeam(),
     };
     this.players.set(player.tokenHash, player);
@@ -210,6 +196,71 @@ export class GameRoom {
       ),
     );
     return { player, token };
+  }
+
+  // Why nobody new may join now, or null if they may.
+  private closedToJoins(): Refusal | null {
+    if (this.state.phase === "ended") {
+      return { error: "GAME_ENDED", message: "This game has ended." };
+    }
+    if (this.state.locked) {
+      // REQ-109. Students already in the game come back with their token,
+      // which a lock doesn't stop.
+      return {
+        error: "ROOM_LOCKED",
+        message: "Your teacher has locked this game. Ask them to let you in.",
+      };
+    }
+    if (this.players.size >= this.maxPlayers) {
+      return {
+        error: "GAME_FULL",
+        message: "This game is full. Check with your teacher.",
+      };
+    }
+    return null;
+  }
+
+  // Logs a refused join as a rejected `player.joined` with nothing the
+  // student typed (EVT-040), and returns the refusal.
+  private refuseJoin(refusal: Refusal): Refusal {
+    this.record(
+      [{ type: "player.joined", payload: {} }],
+      "system",
+      undefined,
+      refusal.error,
+    );
+    return refusal;
+  }
+
+  // The name as it is stored, or why it can't be one, for a join or a
+  // teacher's rename. NFKC, as in the main game, so "𝐀𝐧𝐚" and "Ａｎａ" become
+  // "Ana"; the main game's profanity filter (REQ-011); and unique in the game,
+  // apart from the student being renamed.
+  private checkName(
+    rawName: string,
+    renaming?: Player,
+  ): { name: string } | Refusal<"BAD_NAME" | "NAME_TAKEN"> {
+    const name = cleanName(rawName);
+    if (!name || !NAME_PATTERN.test(name)) {
+      return {
+        error: "BAD_NAME",
+        message: "Use 2–24 letters, numbers or spaces.",
+      };
+    }
+    if (isProfane(name)) {
+      return { error: "BAD_NAME", message: "Please pick another name." };
+    }
+    const folded = foldName(name);
+    const taken = [...this.players.values()].some(
+      (player) => player !== renaming && foldName(player.name) === folded,
+    );
+    if (taken) {
+      return {
+        error: "NAME_TAKEN",
+        message: "Someone already has that name. Try another.",
+      };
+    }
+    return { name };
   }
 
   // New players join the city with the fewest players.
@@ -326,43 +377,76 @@ export class GameRoom {
     return reply;
   }
 
-  // Applies a teacher roster change (move or remove a student), logs it and
-  // returns the ack.
+  // Applies a teacher roster change (move, remove or rename a student), logs
+  // it and returns the ack. A refused change is logged too, without the name
+  // the teacher typed (EVT-039).
   admin(message: AdminMessage): Ack {
-    const player = this.playerById(message.playerId);
-    if (!player)
-      return { ok: false, code: "NOT_FOUND", message: "No such player." };
-    let event: GameEvent;
-    if (message.type === "movePlayer") {
-      if (!this.state.cityIds.includes(message.cityId)) {
-        return { ok: false, code: "BAD_REQUEST", message: "No such city." };
-      }
-      event = {
-        type: "teacher.player_moved",
-        city: message.cityId,
-        payload: {
-          playerId: player.id,
-          before: player.cityId,
-          after: message.cityId,
-        },
-      };
-      player.cityId = message.cityId;
-    } else if (message.type === "removePlayer") {
-      event = {
-        type: "teacher.player_removed",
-        city: player.cityId,
-        payload: { playerId: player.id, city: player.cityId },
-      };
-      this.players.delete(player.tokenHash);
-      // Only the roster shows activity counts, so a removed student's go
-      // too; the log keeps what they did.
-      this.contributions.delete(player.id);
-    } else {
-      return { ok: false, code: "BAD_REQUEST", message: "Unknown change." };
+    const result = this.rosterChange(message);
+    if ("code" in result) {
+      const change =
+        message.type === "renamePlayer"
+          ? { type: message.type, playerId: message.playerId }
+          : message;
+      this.record(
+        [{ type: message.type, payload: { change } }],
+        "teacher",
+        undefined,
+        result.code,
+      );
+      return { ok: false, ...result };
     }
     this.version += 1;
-    this.changed(this.record([event], "teacher"));
+    this.changed(this.record([result], "teacher"));
     return { ok: true, version: this.version };
+  }
+
+  // Makes one roster change and returns its event, or why it was refused
+  // with nothing changed.
+  private rosterChange(message: AdminMessage):
+    | GameEvent
+    | {
+        code: "NOT_FOUND" | "BAD_REQUEST" | "BAD_NAME" | "NAME_TAKEN";
+        message: string;
+      } {
+    const player = this.playerById(message.playerId);
+    if (!player) return { code: "NOT_FOUND", message: "No such player." };
+    switch (message.type) {
+      case "movePlayer": {
+        if (!this.state.cityIds.includes(message.cityId)) {
+          return { code: "BAD_REQUEST", message: "No such city." };
+        }
+        const before = player.cityId;
+        player.cityId = message.cityId;
+        return {
+          type: "teacher.player_moved",
+          city: message.cityId,
+          payload: { playerId: player.id, before, after: message.cityId },
+        };
+      }
+      case "removePlayer":
+        this.players.delete(player.tokenHash);
+        // Only the roster shows activity counts, so a removed student's go
+        // too; the log keeps what they did.
+        this.contributions.delete(player.id);
+        return {
+          type: "teacher.player_removed",
+          city: player.cityId,
+          payload: { playerId: player.id, city: player.cityId },
+        };
+      case "renamePlayer": {
+        // REQ-109: the same rules as a name typed to join.
+        const checked = this.checkName(message.name, player);
+        if ("error" in checked) {
+          return { code: checked.error, message: checked.message };
+        }
+        player.name = checked.name;
+        return {
+          type: "teacher.player_renamed",
+          city: player.cityId,
+          payload: { playerId: player.id },
+        };
+      }
+    }
   }
 
   // Advances the game one production step. Called by the timer while the game

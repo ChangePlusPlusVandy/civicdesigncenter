@@ -1,11 +1,17 @@
 import {
   BUILDINGS,
+  CITY_POLICIES,
+  type Bundle,
   EVENTS,
   GOALS,
   GOOD_INFO,
   POLICIES,
+  PROJECTS,
+  MOMENTS,
+  RESEARCH,
   type BuildingKind,
   type CityId,
+  type CityPolicyId,
   type CommonsId,
   type GameMap,
   type EventKind,
@@ -13,7 +19,25 @@ import {
   type Good,
   type LoggedEvent,
   type PolicyId,
+  type ProjectId,
+  type MomentKind,
+  type ResearchId,
 } from "@cs/idle";
+
+const GROUPED = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const COMPACT = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+// A whole count for a small box: "3,412" up to 9,999, then "12.3K" and
+// "1.2M", so a rich city's coins still fit the city strip.
+export function formatCount(value: number): string {
+  const whole = Math.floor(value);
+  return Math.abs(whole) < 10_000
+    ? GROUPED.format(whole)
+    : COMPACT.format(whole);
+}
 
 // Floating panels over the 3D world: opaque, with the one soft shadow that
 // separates them from the map. Resting panels on a page use `surface`.
@@ -29,6 +53,14 @@ export function bundleIcon(key: string): string {
 
 export function bundleName(key: string): string {
   return key === "coins" ? "Coins" : GOOD_INFO[key as Good].name;
+}
+
+// A reward or bundle as short text: "+10 🌾, +15 🪙".
+export function bundleText(bundle: Bundle): string {
+  return Object.entries(bundle)
+    .filter(([, amount]) => amount)
+    .map(([key, amount]) => `+${amount} ${bundleIcon(key)}`)
+    .join(", ");
 }
 
 export function happinessFace(value: number): string {
@@ -52,11 +84,13 @@ export function describeEvent(
 ): { text: string; tone: Toast["tone"] } | null {
   const payload = event.payload as Record<string, unknown>;
   switch (event.type) {
-    case "goal.achieved":
+    case "goal.achieved": {
+      const reward = payload.reward ? bundleText(payload.reward as Bundle) : "";
       return {
-        text: `🏆 Goal reached: ${GOALS[payload.goal as GoalId].name}!`,
+        text: `🏆 Goal reached: ${GOALS[payload.goal as GoalId].name}!${reward ? ` Reward: ${reward}` : ""}`,
         tone: "good",
       };
+    }
     case "commons.collapsed":
       return {
         text: `⚠️ ${map.commonsNames[payload.commons as CommonsId]} is used up! Nothing can be taken until it grows back.`,
@@ -85,6 +119,25 @@ export function describeEvent(
       return { text: "The game has started. Build your city!", tone: "good" };
     case "game.ended":
       return { text: "The game is over. Great work!", tone: "info" };
+    case "land.unlocked":
+      return {
+        text: `🗺️ Field ${String(payload.field)} of your land is open. More room to build!`,
+        tone: "good",
+      };
+    case "research.completed": {
+      const idea = RESEARCH[payload.researchId as ResearchId];
+      return {
+        text: `${idea.icon} Your city learned ${idea.name}. ${idea.effect}`,
+        tone: "good",
+      };
+    }
+    case "project.completed": {
+      const project = PROJECTS[payload.projectId as ProjectId];
+      return {
+        text: `${project.icon} The ${project.name} is built! ${project.effect}`,
+        tone: "good",
+      };
+    }
     default:
       return null;
   }
@@ -106,6 +159,8 @@ export function describeAction(
       return `built ${withArticle(building((payload.building as { kind: BuildingKind }).kind))}`;
     case "building.upgraded":
       return `upgraded ${building(payload.kind as BuildingKind)} to level ${String(payload.after)}`;
+    case "building.upgraded_all":
+      return `upgraded ${String(payload.count)} ${BUILDINGS[payload.kind as BuildingKind].plural}`;
     case "building.demolished":
       return `removed ${withArticle(building((payload.building as { kind: BuildingKind }).kind))}`;
     case "building.toggled":
@@ -122,8 +177,24 @@ export function describeAction(
       return "said no to a trade";
     case "meeting.voted":
       return `voted ${payload.after ? "yes" : "no"} on ${POLICIES[payload.policyId as PolicyId].name}`;
+    case "city.policy_changed":
+      return `turned ${payload.after ? "on" : "off"} ${CITY_POLICIES[payload.policyId as CityPolicyId].name}`;
     case "reflection.submitted":
       return "shared a reflection";
+    case "land.unlocked":
+      return payload.reason === "bought"
+        ? `opened field ${String(payload.field)} of your land`
+        : null;
+    case "moment.claimed":
+      return MOMENTS[payload.kind as MomentKind].feed;
+    case "research.started":
+      return `started studying ${RESEARCH[payload.researchId as ResearchId].name}`;
+    case "project.contributed": {
+      const given = Object.entries(payload.given as Record<string, number>)
+        .map(([key, amount]) => `${amount} ${bundleName(key).toLowerCase()}`)
+        .join(" and ");
+      return `gave ${given} to the ${PROJECTS[payload.projectId as ProjectId].name}`;
+    }
     case "goal.achieved":
       return `reached a goal: ${GOALS[payload.goal as GoalId].name} 🏆`;
     default:
