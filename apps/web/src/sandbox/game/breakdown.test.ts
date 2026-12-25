@@ -45,6 +45,8 @@ function rich(state: IdleState): IdleState {
         ...(state.cities.green as CityState),
         coins: 1000,
         goods: { food: 60, wood: 100, clay: 100, copper: 0 },
+        // Every field of land open, so the test can build anywhere.
+        land: 2,
       },
     },
   };
@@ -181,6 +183,64 @@ describe("breakdownFor", () => {
     expect(breakdownFor("people", full, "running").summary).toMatch(
       /home is full/,
     );
+  });
+
+  it("names every system's change and still adds up", () => {
+    const state = busyCity();
+    const green = state.cities.green as CityState;
+    const done = (id: "library" | "transit-line" | "water-treatment") => ({
+      id,
+      owner: id === "library" ? ("green" as const) : null,
+      paid: {},
+      shares: {},
+      completedTick: 1,
+    });
+    const city = view({
+      ...state,
+      cities: {
+        ...state.cities,
+        green: {
+          ...green,
+          population: 12,
+          cityPolicies: ["renewable-subsidy", "high-taxes"],
+          // Its first goal isn't paid yet, so today's tick pays it.
+          goals: green.goals.filter((goal) => goal !== "first-farm"),
+        },
+      },
+      projects: [
+        done("library"),
+        done("transit-line"),
+        done("water-treatment"),
+      ],
+      research: {
+        green: { done: ["steam-engines", "public-health"], current: null },
+      },
+    });
+    const notes = (stat: StatId) =>
+      breakdownFor(stat, city, "running").adds.flatMap((line) => line.notes);
+    expect(notes("food").join(" ")).toContain("Library: +10%");
+    expect(notes("clay").join(" ")).toContain("Steam Engines: +25%");
+    expect(notes("pollution").join(" ")).toContain("Renewable subsidy: −40%");
+    const coins = breakdownFor("coins", city, "running");
+    expect(coins.adds[0]?.notes.join(" ")).toContain("High taxes: taxes bring in +40%");
+    expect(coins.takes.map((line) => line.text)).toEqual(["Renewable subsidy"]);
+    const food = breakdownFor("food", city, "running");
+    expect(food.adds.map((line) => line.text)).toContain(
+      "Goal reward: First Harvest",
+    );
+    const pollution = breakdownFor("pollution", city, "running");
+    expect(pollution.takes[0]?.notes.join(" ")).toContain("Transit Line");
+    expect(
+      breakdownFor("happiness", city, "running").adds.map((l) => l.text),
+    ).toContain("Public Health");
+    for (const stat of ["coins", ...GOODS, "pollution"] as const) {
+      const breakdown = breakdownFor(stat, city, "running");
+      const total = sum([
+        ...breakdown.adds.map((line) => line.amount),
+        ...breakdown.takes.map((line) => line.amount),
+      ]);
+      expect(total, stat).toBeCloseTo(breakdown.net ?? NaN, 2);
+    }
   });
 
   it("formats signed amounts with a real minus sign", () => {

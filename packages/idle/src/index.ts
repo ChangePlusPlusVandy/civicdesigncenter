@@ -23,5 +23,6 @@ export {
   forecastDay,
   type BuildingGroupLedger,
   type DayLedger,
+  type GroupEffect,
 } from "./tick.ts";
 export type * from "./types.ts";

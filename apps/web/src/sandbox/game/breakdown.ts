@@ -5,18 +5,22 @@
 
 import {
   BUILDINGS,
+  CITY_POLICIES,
   EVENTS,
   FOOD_PER_PERSON,
+  GOALS,
   GOOD_INFO,
   GROWTH_MIN_HAPPINESS,
   GROWTH_RATE,
   POLICIES,
   POLLUTION_DECAY,
+  PROJECTS,
   STARVE_RATE,
   STORAGE_CAP,
   TAX_PER_PERSON,
   type BuildingGroupLedger,
   type BuildingKind,
+  type GroupEffect,
   type Good,
   type Phase,
   type PrivateCity,
@@ -93,7 +97,43 @@ function groupNotes(
         : `${POLICIES[modifier].name}: ${POLICIES[modifier].summary}`,
     );
   }
+  // Everything else with a name: too many of one kind, neighbors, the
+  // city's policies, a Library, research.
+  const effects = what === "goods" ? group.effects : group.pollutionEffects;
+  for (const effect of effects) notes.push(effectNote(effect, group.count));
+  if (what === "goods") {
+    for (const effect of group.takeEffects)
+      notes.push(
+        `Takes ${effect.percent < 0 ? "less" : "more"} from nature: ${effectNote(effect, group.count)}`,
+      );
+  }
   return notes;
+}
+
+// "Library: +10%", with how many of the group it touches when not all.
+function effectNote(effect: GroupEffect, count: number): string {
+  const some = effect.count < count ? ` (${effect.count} of ${count})` : "";
+  return `${effect.source}: ${signed(effect.percent)}%${some}`;
+}
+
+// What goals reached today paid in this stat, as a line.
+function rewardLine(
+  city: PrivateCity,
+  key: Good | "coins",
+): BreakdownLine | null {
+  const { goals, paid } = city.forecast.rewards;
+  const amount = paid[key];
+  if (!amount) return null;
+  return {
+    icon: "🏆",
+    // Only the goals whose reward has some of this stat.
+    text: `Goal reward: ${goals
+      .filter((goal) => GOALS[goal].reward[key])
+      .map((goal) => GOALS[goal].name)
+      .join(", ")}`,
+    amount,
+    notes: ["Paid once, the moment the goal is reached."],
+  };
 }
 
 const IDLE_REASON: Record<
@@ -162,6 +202,8 @@ function goodBreakdown(city: PrivateCity, good: Good): Breakdown {
     }
   }
 
+  const reward = rewardLine(city, good);
+  if (reward) adds.push(reward);
   const takes: BreakdownLine[] = [];
   const notes: string[] = [];
   if (good === "food") {
@@ -206,25 +248,42 @@ function goodBreakdown(city: PrivateCity, good: Good): Breakdown {
 }
 
 function coinsBreakdown(city: PrivateCity): Breakdown {
-  const { people, happiness, coins } = city.forecast.taxes;
+  const { people, happiness, coins, rate, upkeep } = city.forecast.taxes;
+  const taxNotes = [
+    `Each person pays up to ${TAX_PER_PERSON} a day. Happier people pay more: right now they're ${Math.round(happiness)}% happy.`,
+  ];
+  if (rate !== 1) {
+    const policy =
+      rate < 1 ? CITY_POLICIES["low-taxes"] : CITY_POLICIES["high-taxes"];
+    taxNotes.push(
+      `${policy.name}: taxes bring in ${signed(Math.round((rate - 1) * 100))}%.`,
+    );
+  }
+  const adds: BreakdownLine[] = [
+    {
+      icon: "👥",
+      text: `Taxes from ${people} ${people === 1 ? "person" : "people"}`,
+      amount: coins,
+      notes: taxNotes,
+    },
+  ];
+  const reward = rewardLine(city, "coins");
+  if (reward) adds.push(reward);
   return {
     title: "Coins",
     icon: COIN,
     intro: "Money for building, upgrading and the market.",
-    adds: [
-      {
-        icon: "👥",
-        text: `Taxes from ${people} ${people === 1 ? "person" : "people"}`,
-        amount: coins,
-        notes: [
-          `Each person pays up to ${TAX_PER_PERSON} a day. Happier people pay more: right now they're ${Math.round(happiness)}% happy.`,
-        ],
-      },
-    ],
-    takes: [],
+    adds,
+    // What the city's own policies cost each day (City tab).
+    takes: upkeep.map((part) => ({
+      icon: "📜",
+      text: part.source,
+      amount: part.amount,
+      notes: ["One of your city's policies. Turn it off in the City tab."],
+    })),
     idle: [],
     notes: [
-      "You spend coins when you build or upgrade, and get or spend them at the market and in trades.",
+      "You spend coins when you build or upgrade, buy land, study research and pay into civic projects, and get or spend them at the market and in trades.",
     ],
     net: city.forecast.net.coins,
     perDay: true,
@@ -339,7 +398,14 @@ function pollutionBreakdown(city: PrivateCity): Breakdown {
       icon: "🌬️",
       text: "Clears by itself",
       amount: -p.fades,
-      notes: [`${POLLUTION_DECAY * 100}% of it blows away each day.`],
+      notes: [
+        `${Math.round(p.fadeRate * 100)}% of it blows away each day.`,
+        ...(p.fadeRate > POLLUTION_DECAY
+          ? [
+              `${PROJECTS["transit-line"].name}: up from ${POLLUTION_DECAY * 100}%, because fewer people drive.`,
+            ]
+          : []),
+      ],
     });
   }
   const parks = city.buildings.filter((b) => b.kind === "park").length;
@@ -355,7 +421,12 @@ function pollutionBreakdown(city: PrivateCity): Breakdown {
     "Each point of pollution takes 1 away from happiness (up to 40), and it slows how fast the river and woods grow back.",
   ];
   const runoff = ledger.buildings.filter((g) => g.riverPollution > 0);
-  for (const group of runoff) {
+  if (runoff.length && p.runoffReaches === 0) {
+    notes.push(
+      `${PROJECTS["water-treatment"].name}: runoff from your buildings by the river no longer reaches it.`,
+    );
+  }
+  for (const group of p.runoffReaches === 0 ? [] : runoff) {
     notes.push(
       `${plural(group.kind, group.count)} by the river also ${group.count === 1 ? "washes" : "wash"} ${Math.round(group.riverPollution * 100) / 100} pollution a day into the river.`,
     );
