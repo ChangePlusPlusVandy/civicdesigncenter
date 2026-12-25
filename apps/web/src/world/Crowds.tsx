@@ -22,23 +22,20 @@ import type { CityId, Good, PublicCity } from "@cs/idle";
 import { mulberry32, type LifeTier, type Rng } from "./boids";
 import {
   assignRoles,
-  buildNavGrid,
   cartGap,
   CARTS_PER_CITY,
-  destinations,
+  clearArrived,
+  layStreets,
   mainGood,
   nodePoint,
-  pathWear,
-  replan,
   spawnCart,
   spawnWalker,
   stepWalker,
+  updateStreets,
   walkersFor,
   WALKERS_PER_CITY,
-  type NavGrid,
-  type Stop,
+  type Streets,
   type Walker,
-  type Wear,
 } from "./paths";
 import { MapContext, toWorld } from "./scene";
 
@@ -138,23 +135,12 @@ interface Cart extends Walker {
   color: Color;
 }
 
-interface CityCrowd {
-  key: string;
-  grid: NavGrid;
-  stops: Stop[];
-  walkers: Walker[];
+interface CityCrowd extends Streets {
   carts: Cart[];
   // Seconds until each producing building sends its next cart.
   dispatch: Map<string, number>;
-  wear: Wear[];
   color: Color;
   rng: Rng;
-}
-
-function layoutKey(city: PublicCity): string {
-  return city.buildings
-    .map((b) => `${b.id}:${b.x},${b.y}:${b.running ? 1 : 0}${b.status}`)
-    .join("|");
 }
 
 function seedOf(text: string): number {
@@ -164,6 +150,7 @@ function seedOf(text: string): number {
 }
 
 const dummy = new Object3D();
+const [ORIGIN_X, ORIGIN_Z] = toWorld(0, 0);
 const goodColors = Object.fromEntries(
   Object.entries(GOOD_COLORS).map(([good, hex]) => [good, new Color(hex)]),
 ) as Record<Good, Color>;
@@ -178,11 +165,11 @@ function put(
   lane: number,
   lift: number,
 ) {
-  const [x, z] = toWorld(w.x, w.y);
+  // toWorld, without making an array for everyone on every frame.
   dummy.position.set(
-    x + Math.cos(w.heading) * lane,
+    ORIGIN_X + w.x + Math.cos(w.heading) * lane,
     lift,
-    z - Math.sin(w.heading) * lane,
+    ORIGIN_Z + w.y - Math.sin(w.heading) * lane,
   );
   dummy.rotation.set(0, w.heading, 0);
   dummy.scale.setScalar(1);
@@ -327,35 +314,21 @@ export function Crowds({
     const seen = new Set<CityId>();
     for (const city of cities) {
       seen.add(city.id);
-      const key = layoutKey(city);
       let crowd = crowds.current.get(city.id);
-      const stops = destinations(city.buildings);
-      if (!crowd || crowd.key !== key) {
+      if (crowd) {
+        updateStreets(crowd, map, city.buildings);
+      } else {
         const { plot } = map.cityInfo(city.id);
-        const grid = buildNavGrid(map, plot, city.buildings);
-        if (crowd) {
-          for (const w of crowd.walkers) replan(w, grid, stops);
-          crowd.carts = [];
-          crowd.key = key;
-          crowd.grid = grid;
-        } else {
-          crowd = {
-            key,
-            grid,
-            stops,
-            walkers: [],
-            carts: [],
-            dispatch: new Map(),
-            wear: [],
-            color: new Color(city.color),
-            rng: mulberry32(seedOf(`${city.id}#carts`)),
-          };
-          crowds.current.set(city.id, crowd);
-        }
-        crowd.wear = pathWear(grid, stops);
+        crowd = {
+          ...layStreets(map, plot, city.buildings),
+          carts: [],
+          dispatch: new Map(),
+          color: new Color(city.color),
+          rng: mulberry32(seedOf(`${city.id}#carts`)),
+        };
+        crowds.current.set(city.id, crowd);
       }
-      // Output changes every tick, so the stops are always fresh.
-      crowd.stops = stops;
+      const { stops } = crowd;
       const want = walkersFor(city.population, tier);
       if (crowd.walkers.length > want) crowd.walkers.length = want;
       while (crowd.walkers.length < want) {
@@ -394,8 +367,7 @@ export function Crowds({
       sendCarts(crowd, dt, CARTS_PER_CITY[tier]);
       for (const cart of crowd.carts)
         stepWalker(cart, crowd.grid, crowd.stops, dt);
-      // A cart that has arrived has unloaded.
-      crowd.carts = crowd.carts.filter((cart) => cart.state === "walk");
+      clearArrived(crowd.carts);
     }
     draw();
   });
