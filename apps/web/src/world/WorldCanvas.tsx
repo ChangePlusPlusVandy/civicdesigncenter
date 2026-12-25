@@ -21,7 +21,12 @@ import {
 } from "./Labels";
 import { Landmarks } from "./Landmarks";
 import { TileMarkers, type PlacementCell } from "./Markers";
-import { frameloopFor, shadowsFollowMotion, useOnScreen } from "./renderLoop";
+import {
+  frameloopFor,
+  requestShadowRedraw,
+  shadowsFollowMotion,
+  useOnScreen,
+} from "./renderLoop";
 import {
   MapContext,
   MotionContext,
@@ -260,24 +265,23 @@ function StaticShadows({
   const get = useThree((state) => state.get);
 
   useLayoutEffect(() => {
-    const { shadowMap, domElement } = get().gl;
-    const redraw = () => {
-      shadowMap.needsUpdate = true;
-    };
-    shadowMap.autoUpdate = false;
+    // three's own restore listener was added when the renderer was made, so
+    // it runs first and swaps in a new shadow map (keeping autoUpdate off);
+    // redraw reads gl.shadowMap afresh to reach that new one.
+    const { domElement } = get().gl;
+    const redraw = () => requestShadowRedraw(get);
+    get().gl.shadowMap.autoUpdate = false;
     redraw();
     domElement.addEventListener("webglcontextrestored", redraw);
     return () => {
-      shadowMap.autoUpdate = true;
+      get().gl.shadowMap.autoUpdate = true;
       domElement.removeEventListener("webglcontextrestored", redraw);
     };
   }, [get]);
 
   // Buildings, trees and their levels all arrive through these two props.
   useLayoutEffect(() => {
-    const { gl, invalidate } = get();
-    gl.shadowMap.needsUpdate = true;
-    invalidate();
+    requestShadowRedraw(get);
   }, [get, cities, commons]);
 
   return null;

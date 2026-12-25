@@ -14,10 +14,26 @@ export function frameloopFor(animate: boolean, onScreen: boolean): Frameloop {
 
 // The backdrop's drifting clouds cast moving shadows, so its shadow map is
 // redrawn every frame. On the game map every shadow caster stands still
-// between updates (walkers cast none), so its shadow map is redrawn only
-// when the world changes or a new building pops up.
+// between updates (walkers, crop rows and boats cast none), so its shadow
+// map is redrawn only when the world changes or a new building pops up.
 export function shadowsFollowMotion(mode: "backdrop" | "interactive"): boolean {
   return mode === "backdrop";
+}
+
+// The parts of the react-three-fiber store a shadow redraw touches.
+export interface ShadowStore {
+  gl: { shadowMap: { needsUpdate: boolean } };
+  invalidate: () => void;
+}
+
+// Asks for one shadow-map redraw and a frame to draw it in (frameloop
+// "demand" draws nothing otherwise). Reads gl.shadowMap at call time: three
+// replaces the renderer's shadow map when a lost GPU context is restored, so
+// a shadow map captured earlier may no longer be the one that draws.
+export function requestShadowRedraw(get: () => ShadowStore): void {
+  const { gl, invalidate } = get();
+  gl.shadowMap.needsUpdate = true;
+  invalidate();
 }
 
 // True while any part of the element is inside the viewport. Browsers
