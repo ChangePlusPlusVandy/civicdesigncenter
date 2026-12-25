@@ -57,6 +57,11 @@ spec in `packages/idle/src/map.ts`.
   and the camera glides down into the student's city over about 2.5 s. Any
   drag, pinch or scroll takes the camera at once, and with reduced motion the
   map opens on the city.
+- **Season title cards.** When a new season starts, the map and projector
+  show "Season N" like a chapter heading, with what the Town Meeting decided
+  ("New rules: River Protection."), while the camera pulls back a little and
+  settles. Screen readers hear it once; reduced motion shows the card without
+  movement, and opening the page mid-season shows no card.
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be

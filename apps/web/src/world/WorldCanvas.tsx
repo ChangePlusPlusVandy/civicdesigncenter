@@ -19,7 +19,14 @@ import {
   Popup,
   type Label,
 } from "./Labels";
-import { ARRIVAL_SECONDS, arrivalFrom, poseAt, type Pose } from "./cinematic";
+import {
+  ARRIVAL_SECONDS,
+  arrivalFrom,
+  BEAT_SECONDS,
+  beatPose,
+  poseAt,
+  type Pose,
+} from "./cinematic";
 import { Landmarks } from "./Landmarks";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
@@ -84,9 +91,11 @@ interface ControlsLike {
 function InteractiveCamera({
   quarterTurns,
   focus,
+  beat,
 }: {
   quarterTurns: number;
   focus?: CityId;
+  beat?: number;
 }) {
   const map = useContext(MapContext);
   const animate = useContext(MotionContext);
@@ -97,6 +106,11 @@ function InteractiveCamera({
   const yaw = useRef(BASE_YAW);
   const focused = useRef(false);
   const arrival = useRef<{ from: Pose; to: Pose; t: number } | null>(null);
+  // The season beat: asked for when `beat` goes up, played from the pose the
+  // camera has on the next frame.
+  const lastBeat = useRef(beat);
+  const beatAsked = useRef(false);
+  const beatShot = useRef<{ base: Pose; t: number } | null>(null);
   // Leave room for the panels above and below the map.
   const fit = Math.min(size.width / 26, size.height / 22);
 
@@ -113,10 +127,19 @@ function InteractiveCamera({
     if (!controls) return;
     const stop = () => {
       arrival.current = null;
+      beatShot.current = null;
+      beatAsked.current = false;
     };
     controls.addEventListener("start", stop);
     return () => controls.removeEventListener("start", stop);
   }, [controls]);
+
+  useEffect(() => {
+    const before = lastBeat.current;
+    lastBeat.current = beat;
+    if (animate && beat !== undefined && before !== undefined && beat > before)
+      beatAsked.current = true;
+  }, [beat, animate]);
 
   useFrame(({ camera }, delta) => {
     if (!controls) return;
@@ -152,6 +175,28 @@ function InteractiveCamera({
       camera.lookAt(target);
       controls.update();
       if (shot.t >= 1) arrival.current = null;
+      return;
+    }
+
+    if (beatAsked.current) {
+      beatAsked.current = false;
+      beatShot.current = {
+        base: { x: target.x, z: target.z, zoom: camera.zoom, yaw: yaw.current },
+        t: 0,
+      };
+    }
+    const beatNow = beatShot.current;
+    if (beatNow) {
+      beatNow.t += delta / BEAT_SECONDS;
+      const done = beatNow.t >= 1;
+      const pose = done ? beatNow.base : beatPose(beatNow.base, beatNow.t);
+      yaw.current = pose.yaw;
+      camera.zoom = pose.zoom;
+      camera.updateProjectionMatrix();
+      camera.position.set(...orbit(pose.yaw, target.x, target.z));
+      camera.lookAt(target);
+      controls.update();
+      if (done) beatShot.current = null;
       return;
     }
 
@@ -294,6 +339,8 @@ export interface WorldCanvasProps extends TileHandlers {
   selected?: Tile | null;
   placementCells?: PlacementCell[];
   quarterTurns?: number;
+  // Goes up when the camera should mark a moment (a new season).
+  beat?: number;
   onReady?: () => void;
 }
 
@@ -308,6 +355,7 @@ export function WorldCanvas({
   selected,
   placementCells,
   quarterTurns = 0,
+  beat,
   onReady,
   onTileHover,
   onTileClick,
@@ -343,7 +391,11 @@ export function WorldCanvas({
           <MotionContext.Provider value={animate}>
             <Lights />
             {interactive ? (
-              <InteractiveCamera quarterTurns={quarterTurns} focus={myCityId} />
+              <InteractiveCamera
+                quarterTurns={quarterTurns}
+                focus={myCityId}
+                beat={beat}
+              />
             ) : (
               <>
                 <BackdropCamera />

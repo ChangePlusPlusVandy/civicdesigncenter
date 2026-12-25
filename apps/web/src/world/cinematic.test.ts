@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { arrivalFrom, easeInOutCubic, poseAt, type Pose } from "./cinematic";
+import {
+  arrivalFrom,
+  beatPose,
+  easeInOutCubic,
+  poseAt,
+  type Pose,
+} from "./cinematic";
 
 describe("easeInOutCubic", () => {
   it("starts and ends still, and passes the middle at half way", () => {
@@ -38,5 +44,24 @@ describe("the arrival shot", () => {
     expect(half.z).toBeCloseTo(-1.5);
     expect(half.zoom).toBeCloseTo(28);
     expect(half.yaw).toBeCloseTo((wide.yaw + city.yaw) / 2);
+  });
+});
+
+describe("the season beat", () => {
+  const base: Pose = { x: 3, z: 1, zoom: 30, yaw: 1 };
+
+  it("starts and ends exactly where the camera was", () => {
+    expect(beatPose(base, 0)).toEqual(base);
+    const end = beatPose(base, 1);
+    expect(end.zoom).toBeCloseTo(base.zoom);
+    expect(end.yaw).toBeCloseTo(base.yaw);
+    expect(beatPose(base, 1.2)).toEqual(end);
+  });
+
+  it("pulls back and turns in the middle, without moving the target", () => {
+    const mid = beatPose(base, 0.5);
+    expect(mid.zoom).toBeLessThan(base.zoom);
+    expect(mid.yaw).toBeGreaterThan(base.yaw);
+    expect(mid).toMatchObject({ x: 3, z: 1 });
   });
 });

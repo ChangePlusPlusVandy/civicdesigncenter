@@ -38,3 +38,21 @@ const ARRIVAL_TURN = -Math.PI / 5;
 export function arrivalFrom(to: Pose, wideZoom: number): Pose {
   return { x: 0, z: 0, zoom: wideZoom, yaw: to.yaw + ARRIVAL_TURN };
 }
+
+// The season beat: the camera breathes out (pulls back and turns a little)
+// and settles exactly where it was, while the season's title card shows.
+export const BEAT_SECONDS = 2.8;
+const BEAT_PULL = 0.18;
+const BEAT_TURN = Math.PI / 10;
+
+export function beatPose(base: Pose, progress: number): Pose {
+  const p = Math.min(Math.max(progress, 0), 1);
+  // 0 at both ends, 1 in the middle, with eased shoulders.
+  const out = Math.sin(Math.PI * easeInOutCubic(p));
+  return {
+    x: base.x,
+    z: base.z,
+    zoom: base.zoom * (1 - BEAT_PULL * out),
+    yaw: base.yaw + BEAT_TURN * out,
+  };
+}

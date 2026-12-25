@@ -56,6 +56,7 @@ import { Confetti } from "@/sandbox/game/play/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
 import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
+import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 import type { PlacementCell } from "@/world/Markers";
@@ -379,6 +380,7 @@ function PlayView({
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
+              beat={state.season}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
@@ -389,6 +391,7 @@ function PlayView({
             />
           </Suspense>
         </WebGLBoundary>
+        <SeasonCard season={state.season} results={state.meetingResults} />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-2 p-3">
           <div

@@ -5,6 +5,7 @@ import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
 import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
+import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
@@ -53,9 +54,11 @@ export function ProjectorPage() {
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
+              beat={state.season}
             />
           </Suspense>
         </WebGLBoundary>
+        <SeasonCard season={state.season} results={state.meetingResults} />
         <div className={cn(panel, "absolute left-4 top-4 px-5 py-3")}>
           <p className="font-semibold text-3xl tracking-tight">City Settlers</p>
           <p className="text-lg font-semibold text-muted-foreground">
