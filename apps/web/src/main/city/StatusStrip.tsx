@@ -32,23 +32,28 @@ export function StatusStrip({
       warn={warn}
     />
   );
+  // Columns follow the strip's own width, not the window's: the trading
+  // view puts it in a narrower column than the city view does, and each
+  // cell keeps room for "12,450" and its note at any window size (REQ-101).
   return (
-    <dl
-      aria-label="City status"
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-4 lg:grid-cols-8"
-    >
-      {scenario.resources.map(({ id }) => {
-        const amount = resources[id] ?? 0;
-        const short = running ? shortBy(amount, state.forecast[id] ?? 0) : 0;
-        return short > 0
-          ? cell(id, amount, `short by ${num(short)} next round`, true)
-          : cell(id, amount, next(id));
-      })}
-      {cell("population", stats.population, `${num(state.workers)} working`)}
-      {cell("happiness", stats.happiness, null)}
-      {cell("pollution", stats.pollution, next("pollution", false))}
-      {cell("wealth", state.wealth, "all but food")}
-    </dl>
+    <div className="@container">
+      <dl
+        aria-label="City status"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border @min-[32rem]:grid-cols-4 @min-[64rem]:grid-cols-8"
+      >
+        {scenario.resources.map(({ id }) => {
+          const amount = resources[id] ?? 0;
+          const short = running ? shortBy(amount, state.forecast[id] ?? 0) : 0;
+          return short > 0
+            ? cell(id, amount, `short by ${num(short)} next round`, true)
+            : cell(id, amount, next(id));
+        })}
+        {cell("population", stats.population, `${num(state.workers)} working`)}
+        {cell("happiness", stats.happiness, null)}
+        {cell("pollution", stats.pollution, next("pollution", false))}
+        {cell("wealth", state.wealth, "all but food")}
+      </dl>
+    </div>
   );
 }
 
@@ -76,7 +81,7 @@ function Cell({
         </span>
         <span
           className={cn(
-            "block min-h-4 text-xs leading-4 whitespace-nowrap",
+            "block min-h-4 text-xs leading-4",
             warn
               ? "font-semibold text-accent-foreground"
               : "text-muted-foreground",
