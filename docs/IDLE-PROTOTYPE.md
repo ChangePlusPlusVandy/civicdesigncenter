@@ -148,15 +148,20 @@ once per map.
   strip's small per-day numbers are the same forecast, so a new building
   counts at once and a full store shows no gain. Every other change is named
   too, with how many of a group it touches when not all: diminishing returns
-  and neighbors ("Less output: you have many farms (this is your 4th):
-  −15%", "Farm next door shares tools: +10%"), the city's own policies (a
+  and neighbors ("Less output: you have many farms: −15% (2 of 5)",
+  "Farm next door shares tools: +10%"), the city's own policies (a
   tax rate on the taxes line, each policy's daily cost as its own line, and
   their output, pollution and catch changes), a finished Library, research,
   a goal reward paid that day, the Transit Line's faster clearing and the
   Water Treatment Plant's stopped runoff. Homes-and-parks coverage, the
   Monument, Public Health and policy happiness are happiness reasons. Land
   holds no coins or goods, so it has no line. `forecast.test.ts` also checks
-  the sums with all of these on at once.
+  the sums with all of these on at once, and `breakdown.test.ts` checks the
+  lines on screen in 320 cities with every policy and building kind. A day
+  that pays a goal reward is labelled "Next day" instead of "Each day". Food
+  in the strip also counts what people need and don't get, so a hungry city
+  shows a loss while its store is empty. The City tab's happiness reasons
+  are the forecast's too.
 - **An advisor** suggests the single most useful next step ("Start with food:
   a Farm feeds your people"), with a button that does it. Problems come first
   (hunger, full homes, no workers, pollution, a used-up river); ideas can be
@@ -164,7 +169,7 @@ once per map.
 - **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
-  upgraded, traded, used the market, voted, reflected), and a feed like "Ana
+  upgraded, traded, used the market, voted, reflected, changed policies), and a feed like "Ana
   built a Farm". Names reach only teammates and the teacher: other cities
   and the projector see no names, and an event about a city carries a name
   only when the student who caused it is on that city. The research log
@@ -344,17 +349,17 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
 ## City policies
 
 Besides the Town Meeting's class-wide rules, each city's team can pull its
-own levers in the City tab (`packages/idle/src/policies.ts`, numbers in
+own levers in the City tab, below the happiness reasons (`packages/idle/src/policies.ts`, numbers in
 `CITY_POLICY_NUMBERS`). Each is a toggle that any student on the city can
 flip while the game runs.
 
-| Policy            | Effect                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Renewable subsidy | Clay pits and copper mines make 40% less pollution. Costs 0.25 coins a day for each running clay pit or copper mine |
-| Quiet nights      | +5 happiness. Clay pits and copper mines make 40% less                                                              |
-| Fishing limits    | The city's fishing docks catch 50% less food and take 50% fewer fish from the river                                 |
-| Low taxes         | Taxes bring in 40% fewer coins. +6 happiness                                                                        |
-| High taxes        | Taxes bring in 40% more coins. −8 happiness                                                                         |
+| Policy            | Effect                                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Renewable subsidy | Clay pits and copper mines make 40% less pollution. Costs 0.25 coins a day for each clay pit or copper mine that is switched on, even one with no workers |
+| Quiet nights      | +5 happiness. Clay pits and copper mines make 40% less                                                                                                    |
+| Fishing limits    | The city's fishing docks catch 50% less food and take 50% fewer fish from the river                                                                       |
+| Low taxes         | Taxes bring in 40% fewer coins. +6 happiness                                                                                                              |
+| High taxes        | Taxes bring in 40% more coins. −8 happiness                                                                                                               |
 
 - **Named effects.** Every effect is a named part, never a hidden formula:
   happiness lists "Quiet nights +5", "Low taxes +6" or "High taxes −8"
@@ -363,7 +368,11 @@ flip while the game runs.
 - **Low and high taxes** can't both be on: turning one on turns the other
   off.
 - **The subsidy has to be paid.** On a day the city has fewer coins than
-  the bill, it isn't charged and does nothing.
+  the bill, it isn't charged and does nothing. The City tab shows today's
+  cost, what it would cost while it is off, or that the city can't pay.
+- **Some policies are free in some cities.** Quiet nights costs nothing in a
+  city with no clay pit or copper mine, and Fishing limits do nothing in one
+  with no fishing dock.
 - **Town Meeting rules come first.** Where a passed class rule changes the
   same thing on the same buildings as a city policy, the class rule applies
   and that part of the city policy does nothing. A city policy never stacks
@@ -372,7 +381,8 @@ flip while the game runs.
   - The Clean Air Act covers the Renewable subsidy completely, and the
     subsidy costs nothing while it is covered.
   - The Clean Air Act covers Quiet nights' output cut, but Quiet nights
-    still adds its happiness.
+    still adds its happiness. The Act cuts output less (25%, not 40%), so
+    pits and mines in a city with Quiet nights make more once it passes.
   - Taxes overlap no class rule.
 
   The City tab says when a policy is covered, and by which rule.
@@ -381,7 +391,11 @@ flip while the game runs.
   and the projector see them. The projector lists them under each city.
 - **Logged.** Each change is a `setCityPolicy` intent and a
   `city.policy_changed` event (EVENTS §7.3). When turning on one tax policy
-  turns off the other, each change is its own event. Teammates see "turned
+  turns off the other, each change is its own event. Turning on a policy
+  that is already on, or off one that is off, is refused with `ALREADY_DONE`,
+  which the student sees as a note, not an error. Changes count in the
+  student's activity ("Your team", the roster and `activity.csv`). Teammates
+  see "turned
   on Fishing limits" in the team feed.
 
 **Balance.** `simulate.test.ts` plays games with every city using the same
@@ -506,10 +520,12 @@ in `packages/idle/src/content.ts`.
   with too many docks or camps empties the commons just as fast. Homes,
   parks and the Town Hall don't slow down. The building's info says why,
   for example "Less output: you have many farms (this is your 4th): −15%",
-  and the Build tab warns before the next one would make less.
+  and the Build tab warns before the next one would make less, counting the
+  same way.
 - **Goals pay a reward (milestone rewards).** Reaching a goal pays its
-  reward once, added like income (goods only up to storage). The goal toast
-  and the City tab's goal list show it.
+  reward once, added like income (goods only up to storage). The City tab's
+  goal list shows the reward. The goal toast and `goal.achieved` give what
+  was added, and the toast says when storage was full.
 
   | Goal           | Reward           |
   | -------------- | ---------------- |
@@ -526,7 +542,10 @@ in `packages/idle/src/content.ts`.
   below level 3, the building's info offers "Upgrade all farms" with the
   total cost. It raises every one the city can pay for by one level, lowest
   level first and then oldest first, as one action, logged once as
-  `building.upgraded_all` with the count (EVENTS §7.3). It is refused with
+  `building.upgraded_all` with the count (EVENTS §7.3). The intent lists the
+  buildings and the levels the student saw, and only those still at that
+  level go up, so two teammates pressing it together pay once. The second is
+  told a teammate just did it (`ALREADY_DONE`). It is refused with
   `NOT_FOUND` when the city has none of that kind, `MAX_LEVEL` when all are
   at level 3, and `CANT_AFFORD` when it can't pay for even one.
 
@@ -551,7 +570,10 @@ The rules are in `packages/idle/src/zoning.ts` and the numbers in
   Happiness from homes' neighbors shows as "Homes next to parks" and "Homes
   next to pits and mines" and is capped at +10 and −10. Food and pollution
   changes are named effects on the building; they multiply with its level,
-  passed policies and diminishing returns.
+  passed policies and diminishing returns. In a block of farms the two
+  together leave the 4th to 6th farm at up to 102% of the usual food and the
+  7th and later at up to 84%. A paused building still counts as a neighbor,
+  for good and for bad.
 
 - **A park nearby (coverage).** A park looks after the homes within 2 steps
   of it, counting along rows and columns (a diamond). Each house with no
@@ -562,7 +584,10 @@ The rules are in `packages/idle/src/zoning.ts` and the numbers in
   dot) or hurt (orange dot) the buildings next door and draws a blue diamond
   around every park's reach (and around the spot under the pointer when
   placing a park). The hint and the spot picker name each effect, such as
-  "+2 happy from Park next door". A building's info lists its effects, and a
+  "+2 happy from Homes next to parks" or "+10% goods for the building next
+  door". Less pollution counts as help. The happiness shown is what the city
+  would really gain or lose, so a reason already at its cap isn't listed. A
+  building's info lists its effects, and a
   selected park shows its ring.
 - **Homes or jobs (demand).** The HUD says what the city needs, from its
   people, homes and worker places: "Need more homes" when every home is full,

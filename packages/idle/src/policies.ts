@@ -35,8 +35,8 @@ export const CITY_POLICY_IDS: readonly CityPolicyId[] = [
 
 // Every number the city policies use.
 export const CITY_POLICY_NUMBERS = {
-  // Renewable subsidy: coins a day for each running clay pit and copper
-  // mine, and what's left of their pollution.
+  // Renewable subsidy: coins a day for each clay pit and copper mine that's
+  // switched on, and what's left of their pollution.
   subsidyCost: 0.25,
   subsidyPollution: 0.6,
   // Quiet nights: happiness, and what's left of clay pit and copper mine
@@ -82,7 +82,7 @@ export const CITY_POLICIES: Record<CityPolicyId, CityPolicyDef> = {
     summary: "Pay for cleaner machines: less pollution, for coins every day.",
     effects: [
       `Clay pits and copper mines make ${pct(1 - N.subsidyPollution)}% less pollution.`,
-      `Costs ${N.subsidyCost} coins a day for each clay pit and copper mine that's running. On a day the city can't pay, it does nothing.`,
+      `Costs ${N.subsidyCost} coins a day for each clay pit and copper mine that's switched on, even one with no workers. On a day the city can't pay, it does nothing.`,
     ],
     overlaps: {
       rule: "clean-air",
@@ -157,9 +157,9 @@ export function coveredBy(
   return rule && state.policies.includes(rule) ? rule : null;
 }
 
-// What the renewable subsidy would cost the city today: 0.25 coins for
-// each running clay pit and copper mine.
-function subsidyBill(city: CityState): number {
+// What the renewable subsidy costs on a day it works: 0.25 coins for each
+// clay pit and copper mine that's switched on, whether or not it has workers.
+export function subsidyBill(city: Pick<CityState, "buildings">): number {
   const machines = city.buildings.filter(
     (b) => b.running && MINES.includes(b.kind),
   ).length;
@@ -309,7 +309,7 @@ export function setCityPolicy(
     return {
       ok: false,
       error: {
-        code: "BAD_REQUEST",
+        code: "ALREADY_DONE",
         message: `${CITY_POLICIES[policyId].name} is already ${on ? "on" : "off"}.`,
       },
     };

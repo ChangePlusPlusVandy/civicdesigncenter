@@ -4,7 +4,6 @@
 import { GOODS, POLICIES, type Good, type PolicyId } from "./content.ts";
 import {
   commonsHealth,
-  happinessFactors,
   housing,
   jobs,
   mapOf,
@@ -67,7 +66,9 @@ export interface PrivateCity extends PublicCity {
   housing: number;
   jobs: number;
   // How coins and each good will change on the next tick: production,
-  // food eaten and taxes. The same as `forecast.net`, to 2 decimals.
+  // food eaten, taxes, policy costs and goal rewards. The same as
+  // `forecast.net`, to 2 decimals, but food also counts what people need and
+  // don't get, so a hungry city shows a loss.
   income: Record<Good | "coins", number>;
   // Where the next tick's coins, goods, pollution, happiness and people come
   // from and go, by source, from the same code as the tick.
@@ -114,6 +115,8 @@ export interface Contribution {
   market: number;
   votes: number;
   reflections: number;
+  // Changes to the city's own policies.
+  policies: number;
 }
 
 // A student in the game, for the teacher's roster.
@@ -222,6 +225,8 @@ function privateCity(
     forecastFor(state, city.id) ??
     (forecastDay({ ...state, cityIds: [city.id] })[city.id] as DayLedger);
   const income = { ...forecast.net };
+  // An empty store can't fall further, so count the food people go without.
+  income.food -= forecast.food.wanted - forecast.food.eaten;
   for (const key of Object.keys(income) as (Good | "coins")[]) {
     income[key] = Math.round(income[key] * 100) / 100;
   }
@@ -235,7 +240,8 @@ function privateCity(
     jobs: jobs(city),
     income,
     forecast,
-    happinessFactors: happinessFactors(state, city),
+    // The next tick's, so the City tab and the breakdown give one list.
+    happinessFactors: forecast.happiness.factors,
     goals: city.goals,
     lastReport: city.lastReport,
     history: city.history,

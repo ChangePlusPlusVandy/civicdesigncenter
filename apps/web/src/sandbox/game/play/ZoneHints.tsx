@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import {
   COVERAGE,
   demand,
+  effectSign,
   effectText,
   placementPreview,
   placementProblem,
@@ -45,7 +46,7 @@ export function ZoneEffects({ effects }: { effects: ZoneEffect[] }) {
           key={effect.source}
           className={cn(
             "rounded-md px-3 py-1.5",
-            effect.amount > 0
+            effectSign(effect) > 0
               ? "bg-primary/10 text-primary"
               : "bg-warn/10 text-foreground",
           )}
@@ -59,8 +60,8 @@ export function ZoneEffects({ effects }: { effects: ZoneEffect[] }) {
 
 // The total a spot would add, for marking it good or bad.
 export function previewTone(effects: ZoneEffect[]): "good" | "bad" | null {
-  // Happiness points and percents differ, so the sign of each counts.
-  const score = effects.reduce((sum, e) => sum + Math.sign(e.amount), 0);
+  // Happiness points and percents differ, so whether each helps counts.
+  const score = effects.reduce((sum, e) => sum + effectSign(e), 0);
   return score > 0 ? "good" : score < 0 ? "bad" : null;
 }
 
@@ -110,7 +111,7 @@ export function useZoneMarks({
   useEffect(() => () => setZoneMarks(null), []);
 }
 
-// One line for the placing hint: "+2 happy from Park next door · …".
+// One line for the placing hint: "+2 happy from Homes next to parks · …".
 export function previewLine(
   city: PrivateCity,
   kind: BuildableKind,

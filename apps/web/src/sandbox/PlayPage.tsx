@@ -39,7 +39,6 @@ import {
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
-import { PolicyPanel } from "@/sandbox/game/play/PolicyPanel";
 import { LandPanel } from "@/sandbox/game/play/LandPanel";
 import { MomentButton } from "@/sandbox/game/play/MomentButton";
 import { ProjectsPanel } from "@/sandbox/game/play/ProjectsPanel";
@@ -50,7 +49,7 @@ import {
   loadSession,
   type Session,
 } from "@/sandbox/game/session";
-import { describeEvent, panel } from "@/sandbox/game/format";
+import { describeEvent, panel, refusalTone } from "@/sandbox/game/format";
 import { useCelebration, useToasts } from "@/sandbox/game/hooks";
 import { Toasts } from "@/sandbox/game/ui";
 import { advise, type Tip } from "@/sandbox/game/advisor";
@@ -186,6 +185,7 @@ function PlayerGame({
 const ACTION_SOUNDS: Partial<Record<ClientIntent["type"], Sound>> = {
   build: "build",
   upgrade: "upgrade",
+  upgradeAll: "upgrade",
   marketBuy: "coin",
   marketSell: "coin",
   proposeTrade: "trade",
@@ -213,8 +213,9 @@ function useRun(
     async (intent: ClientIntent, success?: string) => {
       const ack = await game.act(intent);
       if (!ack.ok) {
-        play("error");
-        push(ack.message, "bad");
+        const tone = refusalTone(ack.code);
+        if (tone === "bad") play("error");
+        push(ack.message, tone);
         return false;
       }
       const sound = ACTION_SOUNDS[intent.type];
@@ -720,10 +721,12 @@ function PlayView({
                   <ProjectsPanel game={state} city={city} run={run} />
                 </div>
               ) : (
-                <div className="space-y-5">
-                  <PolicyPanel game={state} city={city} run={run} />
-                  <CityPanel game={state} city={city} events={game.events} />
-                </div>
+                <CityPanel
+                  game={state}
+                  city={city}
+                  events={game.events}
+                  run={run}
+                />
               )}
             </div>
           </>

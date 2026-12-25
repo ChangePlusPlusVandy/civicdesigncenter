@@ -1,5 +1,5 @@
-import { GOALS, type GoalId } from "./content.ts";
-import { applyBundle } from "./economy.ts";
+import { GOALS, GOODS, type Good, type GoalId } from "./content.ts";
+import { applyBundle, round3 } from "./economy.ts";
 import type { CityState, GameEvent } from "./types.ts";
 
 function reached(city: CityState): Record<GoalId, boolean> {
@@ -28,14 +28,23 @@ export function checkGoals(city: CityState): {
   );
   if (!fresh.length) return { city, events: [] };
   let rewarded: CityState = { ...city, goals: [...city.goals, ...fresh] };
-  for (const goal of fresh)
-    rewarded = applyBundle(rewarded, GOALS[goal].reward, 1);
-  return {
-    city: rewarded,
-    events: fresh.map((goal) => ({
+  const events: GameEvent[] = [];
+  for (const goal of fresh) {
+    const next = applyBundle(rewarded, GOALS[goal].reward, 1);
+    // What fit in storage, not what the goal promises.
+    const reward: Partial<Record<Good | "coins", number>> = {};
+    const coins = round3(next.coins - rewarded.coins);
+    if (coins > 0) reward.coins = coins;
+    for (const good of GOODS) {
+      const added = round3(next.goods[good] - rewarded.goods[good]);
+      if (added > 0) reward[good] = added;
+    }
+    rewarded = next;
+    events.push({
       type: "goal.achieved",
       city: city.id,
-      payload: { goal, reward: GOALS[goal].reward },
-    })),
-  };
+      payload: { goal, reward },
+    });
+  }
+  return { city: rewarded, events };
 }
