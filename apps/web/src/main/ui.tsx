@@ -138,7 +138,7 @@ export function Modal({
         onClose();
       }}
       className={cn(
-        "m-auto w-full max-w-md rounded-2xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/40",
+        "m-auto w-[calc(100%-1.5rem)] max-w-md rounded-2xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/40",
         className,
       )}
     >
