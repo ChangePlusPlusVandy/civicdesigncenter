@@ -51,8 +51,11 @@ export function Num({ k, className }: { k: string; className?: string }) {
         onWheel={(e) => e.currentTarget.blur()}
         aria-label={labelOf(scenario, k)}
         aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? `${fieldId(k)}-error` : undefined}
-        title={changed ? `Changed from ${String(original)}` : undefined}
+        aria-describedby={
+          [problem && `${fieldId(k)}-error`, changed && `${fieldId(k)}-was`]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         className={cn(
           "h-10 w-18 px-2 text-center text-sm tabular-nums pointer-coarse:h-11 pointer-coarse:text-base",
           NO_SPINNER,
@@ -60,6 +63,16 @@ export function Num({ k, className }: { k: string; className?: string }) {
           problem && "border-destructive bg-card",
         )}
       />
+      {/* The starting value, as text rather than a hover title, so it shows
+          on a touch screen too (REQ-101). */}
+      {changed ? (
+        <span
+          id={`${fieldId(k)}-was`}
+          className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground"
+        >
+          was {String(original)}
+        </span>
+      ) : null}
       <FieldError id={`${fieldId(k)}-error`}>{problem}</FieldError>
     </span>
   );

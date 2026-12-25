@@ -1,6 +1,6 @@
 // REQ-042: the one button that moves the game on, and who it would cut off.
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cityName, PHASES } from "../../look";
 import { Confirm } from "../../ui";
@@ -20,6 +20,7 @@ export function NextStep({
   const [asking, setAsking] = useState(false);
   const [resting, setResting] = useState(false);
   const busy = useRef(false);
+  const hintId = useId();
   const { phase } = state;
   if (phase === "ended") return null;
 
@@ -50,12 +51,15 @@ export function NextStep({
     }, REST_MS);
   };
 
+  // Why the button is off while paused, as visible text rather than a hover
+  // title, so it reads on a touch screen too (REQ-101).
+  const pausedHint = state.paused && isRunning(state.phase);
   return (
     <>
       <Button
         className="h-11 min-w-40 px-5 text-base"
         disabled={resting || state.paused || !connected}
-        title={state.paused ? "Resume the game first" : undefined}
+        aria-describedby={pausedHint ? hintId : undefined}
         onClick={() => (warning ? setAsking(true) : void advance())}
       >
         {next}
@@ -83,6 +87,11 @@ export function NextStep({
         >
           {state.paused ? "Resume" : "Pause"}
         </Button>
+      ) : null}
+      {pausedHint ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          Resume the game first.
+        </p>
       ) : null}
     </>
   );
