@@ -208,14 +208,14 @@ audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
 
 ## How the map draws
 
-The map picks a render tier once, when it opens, from what the browser
-reports (`world/quality.ts`):
+The map picks a render tier when it opens, from what the browser reports
+(`world/quality.ts`):
 
-| Tier   | Who gets it                                                                                   | Looks                                                                                  |
-| ------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Low    | 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on  | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
-| Medium | Everything else                                                                               | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
-| High   | 8 cores or more and 8 GB (if reported), under 3× density; a medium device with reduced motion | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
+| Tier   | Who gets it                                                                                                                                                                                  | Looks                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Low    | A weak graphics chip (drawing on the CPU, or the chips in ARM Chromebooks and Android tablets), 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
+| Medium | Everything else, and a device that reports nothing                                                                                                                                           | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
+| High   | A graphics card known to be strong (NVIDIA, Radeon RX or Pro, Apple M chips), with 8 cores or more and 8 GB (if reported), under 3× density                                                  | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
 
 - Every tier uses ACES filmic tone mapping, a sky-and-ground light with a
   weak bounce light for soft fill, and a distance haze that fades the far
@@ -226,9 +226,11 @@ reports (`world/quality.ts`):
   aberration, motion blur or depth of field, which blur small text and
   tiles on a projector.
 - If the frame rate stays low after the first 5 s, the map drops one tier
-  at a time.
+  at a time. With reduced motion, where the map draws only on changes, it
+  draws non-stop for a few seconds to measure. The browser tab remembers the
+  lower tier, so the next map starts there.
 - `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
-  a tier, to test a device's look or to lighten a slow projector.
+  a starting tier, to test a device's look or to lighten a slow projector.
 - Camera moves, the light's fades and the shake use the frame time, so they
   take the same time at any frame rate.
 

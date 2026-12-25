@@ -71,9 +71,8 @@ import {
   useOnScreen,
 } from "./renderLoop";
 import {
-  lowerQuality,
-  type Quality,
   QualityContext,
+  type Quality,
   QUALITY_SETTINGS,
   useDeviceQuality,
 } from "./quality";
@@ -824,15 +823,49 @@ const NO_EVENTS: readonly EventKind[] = [];
 // so compiling shaders and loading the city don't count against the device.
 const SETTLE_SECONDS = 5;
 
+// How much is drawn to measure the frame rate with reduced motion.
+// PerformanceMonitor's verdict takes ten samples of 250 ms, each at most
+// three frames on a device too slow to fit more in.
+const PROBE_SECONDS = 5;
+const PROBE_FRAMES = 30;
+
 // Drops a tier (quality.ts) when the device can't hold a smooth frame rate,
-// after the map has settled. Only measured while the map animates.
-function TierWatch({ onDecline }: { onDecline: () => void }) {
+// after the map has settled. With reduced motion the map draws only when
+// something changes, which says nothing about speed, so it is drawn
+// non-stop for a few seconds after settling and after each drop.
+function TierWatch({
+  quality,
+  onDecline,
+}: {
+  quality: Quality;
+  onDecline: () => void;
+}) {
+  const animate = useContext(MotionContext);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setSettled(true), SETTLE_SECONDS * 1000);
     return () => window.clearTimeout(id);
   }, []);
-  return settled ? <PerformanceMonitor onDecline={onDecline} /> : null;
+  if (!settled) return null;
+  if (animate) return <PerformanceMonitor onDecline={onDecline} />;
+  return <TierProbe key={quality} onDecline={onDecline} />;
+}
+
+function TierProbe({ onDecline }: { onDecline: () => void }) {
+  const invalidate = useThree((state) => state.invalidate);
+  const [done, setDone] = useState(false);
+  const drawn = useRef({ seconds: 0, frames: 0 });
+  useEffect(() => invalidate(), [invalidate]);
+  useFrame((_, delta) => {
+    if (done) return;
+    const d = drawn.current;
+    // The first frame's delta is however long the map stood still.
+    if (d.frames > 0) d.seconds += delta;
+    d.frames++;
+    if (d.seconds > PROBE_SECONDS && d.frames > PROBE_FRAMES) setDone(true);
+    else invalidate();
+  });
+  return done ? null : <PerformanceMonitor onDecline={onDecline} />;
 }
 
 export function WorldCanvas({
@@ -859,8 +892,7 @@ export function WorldCanvas({
   onTileClick,
 }: WorldCanvasProps) {
   const animate = !usePrefersReducedMotion();
-  const deviceQuality = useDeviceQuality();
-  const [quality, setQuality] = useState<Quality>(deviceQuality);
+  const [quality, lowerQuality] = useDeviceQuality();
   const settings = QUALITY_SETTINGS[quality];
   const interactive = mode === "interactive";
   const container = useRef<HTMLDivElement>(null);
@@ -876,7 +908,11 @@ export function WorldCanvas({
   );
 
   return (
-    <div ref={container} className="relative h-full w-full">
+    <div
+      ref={container}
+      className="relative h-full w-full"
+      data-quality={quality}
+    >
       <Canvas
         orthographic
         // PCF shadows; three softens them with the light's shadow radius.
@@ -910,12 +946,8 @@ export function WorldCanvas({
                   <Effects settings={settings} />
                 </Suspense>
               ) : null}
-              {quality !== "low" && animate ? (
-                <TierWatch
-                  onDecline={() =>
-                    setQuality((current) => lowerQuality(current))
-                  }
-                />
+              {quality !== "low" ? (
+                <TierWatch quality={quality} onDecline={lowerQuality} />
               ) : null}
               {interactive ? (
                 <InteractiveCamera

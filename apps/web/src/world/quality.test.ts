@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   lowerQuality,
   pickQuality,
   QUALITIES,
   QUALITY_SETTINGS,
+  rememberLowered,
+  startingQuality,
 } from "./quality";
 
-const laptop = { cores: 8, memory: 8, dpr: 2, width: 900 };
+const NVIDIA = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11, D3D11)";
+const laptop = { cores: 8, memory: 8, dpr: 2, width: 900, gpu: NVIDIA };
 
 describe("pickQuality", () => {
   it("gives a school Chromebook the low tier", () => {
@@ -22,26 +25,64 @@ describe("pickQuality", () => {
     expect(pickQuality({ ...laptop, saveData: true })).toBe("low");
   });
 
+  it("goes by the graphics chip, not the core count", () => {
+    // 8-core ARM Chromebooks and drawing on the CPU.
+    for (const gpu of [
+      "ANGLE (ARM, Mali-G57 MC2, OpenGL ES 3.2)",
+      "Adreno (TM) 618",
+      "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)",
+    ])
+      expect(pickQuality({ ...laptop, gpu })).toBe("low");
+    // Integrated graphics, an iPad, and no name at all.
+    for (const gpu of ["Intel(R) UHD Graphics 620", "Apple GPU", undefined])
+      expect(pickQuality({ ...laptop, gpu })).toBe("medium");
+  });
+
   it("gives a strong laptop the high tier", () => {
     expect(pickQuality(laptop)).toBe("high");
+    expect(pickQuality({ ...laptop, gpu: "ANGLE (Apple, Apple M2)" })).toBe(
+      "high",
+    );
     // Safari and Firefox don't report memory.
     expect(pickQuality({ ...laptop, memory: undefined })).toBe("high");
   });
 
   it("keeps mid-range and unknown devices on medium", () => {
-    expect(pickQuality({ cores: 6, memory: 8, dpr: 1, width: 1080 })).toBe(
-      "medium",
-    );
+    expect(pickQuality({ ...laptop, cores: 6 })).toBe("medium");
     expect(pickQuality({})).toBe("medium");
     // A very dense panel costs too much to fill with the high look.
     expect(pickQuality({ ...laptop, dpr: 3 })).toBe("medium");
   });
+});
 
-  it("lets reduced motion, which draws only on change, use the high look", () => {
-    expect(
-      pickQuality({ cores: 6, memory: 8, width: 1080, reducedMotion: true }),
-    ).toBe("high");
-    expect(pickQuality({ cores: 4, reducedMotion: true })).toBe("low");
+describe("a tier dropped earlier in this tab", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubStorage() {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+  }
+
+  it("is where the next map starts, and never raises the pick", () => {
+    stubStorage();
+    expect(startingQuality(laptop)).toBe("high");
+    rememberLowered("medium");
+    expect(startingQuality(laptop)).toBe("medium");
+    expect(startingQuality({ ...laptop, cores: 4 })).toBe("low");
+    rememberLowered("low");
+    expect(startingQuality(laptop)).toBe("low");
+  });
+
+  it("is forgotten without breaking the map when storage is blocked", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    vi.stubGlobal("sessionStorage", { getItem: blocked, setItem: blocked });
+    rememberLowered("low");
+    expect(startingQuality(laptop)).toBe("high");
   });
 });
 
