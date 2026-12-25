@@ -1,4 +1,5 @@
 import { GOALS, type GoalId } from "./content.ts";
+import { applyBundle } from "./economy.ts";
 import type { CityState, GameEvent } from "./types.ts";
 
 function reached(city: CityState): Record<GoalId, boolean> {
@@ -15,7 +16,8 @@ function reached(city: CityState): Record<GoalId, boolean> {
   };
 }
 
-// Marks newly reached goals. Returns the city and one event per new goal.
+// Marks newly reached goals and pays each one's reward (milestone rewards).
+// Returns the city and one event per new goal.
 export function checkGoals(city: CityState): {
   city: CityState;
   events: GameEvent[];
@@ -25,12 +27,15 @@ export function checkGoals(city: CityState): {
     (goal) => done[goal] && !city.goals.includes(goal),
   );
   if (!fresh.length) return { city, events: [] };
+  let rewarded: CityState = { ...city, goals: [...city.goals, ...fresh] };
+  for (const goal of fresh)
+    rewarded = applyBundle(rewarded, GOALS[goal].reward, 1);
   return {
-    city: { ...city, goals: [...city.goals, ...fresh] },
+    city: rewarded,
     events: fresh.map((goal) => ({
       type: "goal.achieved",
       city: city.id,
-      payload: { goal },
+      payload: { goal, reward: GOALS[goal].reward },
     })),
   };
 }

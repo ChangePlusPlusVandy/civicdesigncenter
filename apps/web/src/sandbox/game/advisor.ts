@@ -3,6 +3,7 @@
 
 import {
   BUILDINGS,
+  buildCost,
   canAfford,
   getMap,
   placementProblem,
@@ -74,7 +75,7 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
         city.goods.food < 1
           ? "Your people are hungry! They'll start leaving."
           : "Food is running low.",
-      action: canAfford(city, BUILDINGS.farm.cost)
+      action: canAfford(city, buildCost(city, "farm"))
         ? build("farm")
         : { label: "Buy food at the Market", tab: "market" },
     });
@@ -106,7 +107,7 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
       tone: "warn",
       icon: "🏠",
       text: "Every home is full, so nobody new can move in.",
-      action: canAfford(city, BUILDINGS.house.cost)
+      action: canAfford(city, buildCost(city, "house"))
         ? build("house")
         : { label: "Get wood and clay for houses", tab: "market" },
     });

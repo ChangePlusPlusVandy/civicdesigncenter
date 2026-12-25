@@ -241,7 +241,8 @@ city stats factors.
 Status: Implemented. The sandbox prototype
 ([`ARCHITECTURE.md`](ARCHITECTURE.md) §11) logs its own events to
 `sandbox_events`. EVT-001 to EVT-003, EVT-008 and EVT-010 apply to it. Its
-catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
+catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 2 (version 2
+added `building.upgraded_all` and the `reward` on `goal.achieved`).
 
 ### 7.1 Log row
 
@@ -285,35 +286,36 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 Payload ids (`playerId`, `buildingId`, `offerId`) are strings from the game
 state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 
-| `type`                   | Actor           | Emitted when                                    | Payload                                                                       |
-| ------------------------ | --------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
-| `game.started`           | teacher         | Teacher starts the game                         | `cities` (city ids, 2–5)                                                      |
-| `game.speed_changed`     | teacher         | Teacher changes the speed                       | `before`, `after` (1, 2 or 4)                                                 |
-| `game.ended`             | teacher         | Teacher ends the game                           | `reason` (`teacher`)                                                          |
-| `game.restored`          | system          | A saved game is loaded after a restart          | `version`                                                                     |
-| `phase.advanced`         | teacher, system | Pause or resume, including the pause on restore | `from`, `to` (`lobby`, `running`, `paused`, `meeting`, `ended`)               |
-| `player.joined`          | system          | A student joins                                 | none                                                                          |
-| `building.built`         | player          | A building is placed                            | `building` (full building), `cost` (bundle)                                   |
-| `building.upgraded`      | player          | A building goes up a level                      | `buildingId`, `kind`, `before`, `after` (levels 1–3), `cost` (bundle)         |
-| `building.demolished`    | player          | A building is removed                           | `building`                                                                    |
-| `building.toggled`       | player          | A workplace is started or stopped               | `buildingId`, `before`, `after` (running, boolean)                            |
-| `market.bought`          | player          | A city buys from the class market               | `good`, `amount`, `price` (per unit), `total`                                 |
-| `market.sold`            | player          | A city sells to the class market                | `good`, `amount`, `price` (per unit), `total`                                 |
-| `trade.proposed`         | player          | A city offers a swap to another city            | `offer` (full offer)                                                          |
-| `trade.accepted`         | player          | The receiving city accepts                      | `offer`, `fromBefore`, `toBefore` (each `{ coins, goods }`; EVT-038)          |
-| `trade.declined`         | player          | The receiving city declines                     | `offerId`                                                                     |
-| `trade.cancelled`        | player          | The offering city withdraws                     | `offerId`                                                                     |
-| `trade.expired`          | system          | An open offer runs out of time                  | `offerId`                                                                     |
-| `meeting.started`        | teacher         | Teacher calls a Town Meeting                    | `season`, `policyIds` (1–3)                                                   |
-| `meeting.voted`          | player          | A city votes or changes its vote                | `policyId`, `before` (boolean or null), `after`                               |
-| `meeting.closed`         | teacher         | Teacher closes voting                           | `season`, `passed`, `failed` (policy ids), `tally` (`{ yes, no }` per policy) |
-| `policy.passed`          | teacher         | Per policy that passed at a meeting             | `policyId`                                                                    |
-| `season.ended`           | teacher         | A meeting closes the season                     | `season`                                                                      |
-| `event.triggered`        | teacher         | Teacher sets off a drought, festival or flood   | `kind`, `cities` (flooded city ids; flood only)                               |
-| `commons.collapsed`      | system          | The river or a woods runs nearly empty          | `commons` (`river`, `westWoods`, `eastWoods`)                                 |
-| `commons.recovered`      | system          | A collapsed commons regrows enough              | `commons`                                                                     |
-| `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id)                                                              |
-| `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                           |
-| `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                      |
-| `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                            |
-| `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                          |
+| `type`                   | Actor           | Emitted when                                    | Payload                                                                                          |
+| ------------------------ | --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `game.started`           | teacher         | Teacher starts the game                         | `cities` (city ids, 2–5)                                                                         |
+| `game.speed_changed`     | teacher         | Teacher changes the speed                       | `before`, `after` (1, 2 or 4)                                                                    |
+| `game.ended`             | teacher         | Teacher ends the game                           | `reason` (`teacher`)                                                                             |
+| `game.restored`          | system          | A saved game is loaded after a restart          | `version`                                                                                        |
+| `phase.advanced`         | teacher, system | Pause or resume, including the pause on restore | `from`, `to` (`lobby`, `running`, `paused`, `meeting`, `ended`)                                  |
+| `player.joined`          | system          | A student joins                                 | none                                                                                             |
+| `building.built`         | player          | A building is placed                            | `building` (full building), `cost` (bundle)                                                      |
+| `building.upgraded`      | player          | A building goes up a level                      | `buildingId`, `kind`, `before`, `after` (levels 1–3), `cost` (bundle)                            |
+| `building.upgraded_all`  | player          | "Upgrade all" raises a kind by one level        | `kind`, `count` (≥ 1), `upgrades` (each `buildingId`, `before`, `after`), `cost` (bundle, total) |
+| `building.demolished`    | player          | A building is removed                           | `building`                                                                                       |
+| `building.toggled`       | player          | A workplace is started or stopped               | `buildingId`, `before`, `after` (running, boolean)                                               |
+| `market.bought`          | player          | A city buys from the class market               | `good`, `amount`, `price` (per unit), `total`                                                    |
+| `market.sold`            | player          | A city sells to the class market                | `good`, `amount`, `price` (per unit), `total`                                                    |
+| `trade.proposed`         | player          | A city offers a swap to another city            | `offer` (full offer)                                                                             |
+| `trade.accepted`         | player          | The receiving city accepts                      | `offer`, `fromBefore`, `toBefore` (each `{ coins, goods }`; EVT-038)                             |
+| `trade.declined`         | player          | The receiving city declines                     | `offerId`                                                                                        |
+| `trade.cancelled`        | player          | The offering city withdraws                     | `offerId`                                                                                        |
+| `trade.expired`          | system          | An open offer runs out of time                  | `offerId`                                                                                        |
+| `meeting.started`        | teacher         | Teacher calls a Town Meeting                    | `season`, `policyIds` (1–3)                                                                      |
+| `meeting.voted`          | player          | A city votes or changes its vote                | `policyId`, `before` (boolean or null), `after`                                                  |
+| `meeting.closed`         | teacher         | Teacher closes voting                           | `season`, `passed`, `failed` (policy ids), `tally` (`{ yes, no }` per policy)                    |
+| `policy.passed`          | teacher         | Per policy that passed at a meeting             | `policyId`                                                                                       |
+| `season.ended`           | teacher         | A meeting closes the season                     | `season`                                                                                         |
+| `event.triggered`        | teacher         | Teacher sets off a drought, festival or flood   | `kind`, `cities` (flooded city ids; flood only)                                                  |
+| `commons.collapsed`      | system          | The river or a woods runs nearly empty          | `commons` (`river`, `westWoods`, `eastWoods`)                                                    |
+| `commons.recovered`      | system          | A collapsed commons regrows enough              | `commons`                                                                                        |
+| `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id), `reward` (bundle paid; absent before version 2)                                |
+| `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                                              |
+| `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                                         |
+| `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                                               |
+| `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                                             |
