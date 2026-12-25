@@ -163,6 +163,18 @@ once per map.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
+- **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
+  cancels. The Build tab's spot picker is the keyboard path for placing a
+  building (REQ-106): one button per spot on the city's plot, and a spot that
+  can't take the building is disabled with the reason in its label. Below the
+  building list, **Your buildings** is the keyboard path to an existing
+  building: one row per building with its name, level, state (working,
+  stopped, needs workers) and spot. The list is one Tab stop; the arrow keys
+  move between rows and Home and End jump to the ends. A focused row outlines
+  its building on the map. A row opens the same details as tapping the
+  building (upgrade, start or stop, remove) and moves focus to their title;
+  closing them returns focus to the row, or to the row now in its place if the
+  building was removed. Rows are at least 44 px tall.
 
 ### Life on the map
 

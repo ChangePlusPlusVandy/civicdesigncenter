@@ -201,6 +201,9 @@ function made(building: Building): string {
     : "nothing";
 }
 
+// The details' title takes focus when a row of "Your buildings" opens them.
+export const DETAILS_TITLE_ID = "tile-details-title";
+
 export function TileDetails({
   tile,
   game,
@@ -245,7 +248,11 @@ export function TileDetails({
     <div>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <h2
+            id={DETAILS_TITLE_ID}
+            tabIndex={-1}
+            className="flex items-center gap-2 text-lg font-semibold tracking-tight outline-none"
+          >
             {def ? <span aria-hidden="true">{def.icon}</span> : null}
             {title}
             {building && building.kind !== "hall" ? (
