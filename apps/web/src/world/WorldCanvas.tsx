@@ -176,6 +176,7 @@ function InteractiveCamera({
   visit,
   finale = false,
   shake,
+  insetTop = 0,
 }: {
   quarterTurns: number;
   focus?: CityId;
@@ -183,6 +184,7 @@ function InteractiveCamera({
   visit?: CityId | null;
   finale?: boolean;
   shake?: number;
+  insetTop?: number;
 }) {
   const map = useContext(MapContext);
   const animate = useContext(MotionContext);
@@ -234,6 +236,28 @@ function InteractiveCamera({
   }, [get, fit, focus, animate]);
 
   useEffect(() => invalidate(), [quarterTurns, invalidate]);
+
+  // Panels drawn over the top of the map (the city strip and the tutorial
+  // card on an upright iPad) hide part of it. Shift the picture down by
+  // half their height, so whatever the camera looks at (the student's city,
+  // a season beat, a tour stop, the finale) sits in the middle of what's
+  // still visible. Taps and labels use the same projection, so they line up.
+  useLayoutEffect(() => {
+    const { camera } = get();
+    const shift = Math.round(Math.min(insetTop, size.height * 0.45) / 2);
+    if (shift > 0)
+      camera.setViewOffset(
+        size.width,
+        size.height,
+        0,
+        -shift,
+        size.width,
+        size.height,
+      );
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [get, insetTop, size.width, size.height, invalidate]);
 
   // The student takes the camera: the arrival shot stops where it is.
   useEffect(() => {
@@ -794,6 +818,9 @@ function StaticShadows({
 
 export interface WorldCanvasProps extends TileHandlers {
   mode: "backdrop" | "interactive";
+  // CSS px of the map's top hidden under panels; the camera centres what it
+  // looks at in the rest (interactive only).
+  insetTop?: number;
   cities: PublicCity[];
   commons: CommonsView[];
   tick: number;
@@ -848,6 +875,7 @@ function TierWatch({ onDecline }: { onDecline: () => void }) {
 
 export function WorldCanvas({
   mode,
+  insetTop,
   mapId,
   cities,
   commons,
@@ -940,6 +968,7 @@ export function WorldCanvas({
                   visit={visit}
                   finale={finale}
                   shake={shake}
+                  insetTop={insetTop}
                 />
               ) : (
                 <>

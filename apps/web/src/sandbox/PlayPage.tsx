@@ -386,6 +386,7 @@ function PlayView({
   }
 
   const tips = useMemo(() => advise(state, city), [state, city]);
+  const { ref: headerRef, insetTop } = usePortraitInset();
   const tutorial = useTutorial({ state, city, tab });
   const target = tutorial.step?.target;
 
@@ -425,6 +426,7 @@ function PlayView({
         >
           <Suspense fallback={null}>
             <WorldCanvas
+              insetTop={insetTop}
               mode="interactive"
               mapId={state.mapId}
               cities={state.cities}
@@ -460,7 +462,10 @@ function PlayView({
           cityId={city.id}
         />
 
-        <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-start gap-2 p-3">
+        <header
+          ref={headerRef}
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-start gap-2 p-3"
+        >
           <div
             className={cn(
               panel,
@@ -739,4 +744,28 @@ function PlayView({
       {burst ? <Confetti key={burst} /> : null}
     </main>
   );
+}
+
+// On a screen taller than wide, how much of the map the header (city strip,
+// tutorial or advisor card) covers, so the camera can centre the city in
+// the rest. 0 in landscape, where the panels sit beside the map.
+function usePortraitInset() {
+  const ref = useRef<HTMLElement>(null);
+  const [insetTop, setInsetTop] = useState(0);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const portrait = window.matchMedia("(orientation: portrait)");
+    const measure = () =>
+      setInsetTop(portrait.matches ? Math.round(header.offsetHeight) : 0);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    portrait.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      portrait.removeEventListener("change", measure);
+    };
+  }, []);
+  return { ref, insetTop };
 }
