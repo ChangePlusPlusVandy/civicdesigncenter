@@ -279,6 +279,9 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
   `toBefore`. The server MUST remove both fields from the event before
   sending it to any receiver other than the teacher, in live updates and in
   the recent events sent on connecting (REQ-108).
+- EVT-039: Town Crier stories (IDLE-PROTOTYPE "The Town Crier") are not
+  logged. They are written from logged events and the game state and kept
+  in the state, so they add no event types.
 
 ### 7.3 Event types
 

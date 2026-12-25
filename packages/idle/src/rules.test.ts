@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
 import { BUILDINGS, MARKET, START, TRADE } from "./content.ts";
 import { mapOf, marketPrice, marketQuote, upgradeCost } from "./economy.ts";
+import { NEWS } from "./news.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { Actor, CityState, IdleState, Intent } from "./types.ts";
@@ -790,9 +791,15 @@ describe("trade offers over a long game", () => {
   it("keeps only recent closed offers, so the state stops growing", () => {
     const short = longGame(40);
     const long = longGame(400);
-    const size = (state: IdleState) => JSON.stringify(state).length;
+    // The news feed has its own cap (NEWS.keep), checked below.
+    const size = (state: IdleState) =>
+      JSON.stringify({ ...state, news: [] }).length;
     const teacherView = (state: IdleState) =>
-      JSON.stringify(project(state, { kind: "teacher" }, 1, [])).length;
+      JSON.stringify({
+        ...project(state, { kind: "teacher" }, 1, []),
+        news: [],
+      }).length;
+    expect(long.news?.length ?? 0).toBeLessThanOrEqual(NEWS.keep);
     // Ten times the trades costs no more offers, and the state (the saved
     // snapshot) and projection grow only by longer numbers. Without pruning
     // they were 2.6 and 2.4 times bigger (68 KB against 26 KB).
