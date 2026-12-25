@@ -58,7 +58,7 @@ interface Live {
   events: LoggedEvent[];
 }
 
-// The live game for one device (#26). Holds the newest projection (older
+// The live game for one device. Holds the newest projection (older
 // versions are ignored), reconnects on its own, and re-syncs on reconnect
 // because the server sends the full state to every new connection.
 export function useGame(auth: SocketAuth | null): GameConnection {

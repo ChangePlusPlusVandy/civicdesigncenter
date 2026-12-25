@@ -113,6 +113,20 @@ describe("reduce: giftResource", () => {
     expect(errorCode(state, gift("green", "gold", 1))).toBe("UNKNOWN_RESOURCE");
   });
 
+  // The scenario schema refuses Object.prototype names as ids; the engine
+  // must not read them through the prototype either.
+  it("reads a missing amount as 0, not an inherited property", () => {
+    const odd = {
+      ...scenario,
+      resources: [...scenario.resources, { id: "constructor", name: "C" }],
+    };
+    expect(createInitialState(odd, 42).cities.red!.resources.constructor).toBe(
+      0,
+    );
+    const result = reduce(odd, playing(), gift("green", "constructor", 1));
+    expect(result.ok ? "ok" : result.error.code).toBe("NOT_ENOUGH_RESOURCES");
+  });
+
   it("treats inherited object keys as unknown cities, not a crash", () => {
     const state = playing();
     for (const key of [

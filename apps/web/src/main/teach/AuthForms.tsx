@@ -2,8 +2,14 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { signIn, signUp } from "../api";
+import { COOKIE_NOT_KEPT, signInProblem } from "./sign-in";
 
-export function AuthForms({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+// `onSignedIn` reloads who is signed in; it resolves to null for nobody.
+export function AuthForms({
+  onSignedIn,
+}: {
+  onSignedIn: () => Promise<unknown>;
+}) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,21 +21,24 @@ export function AuthForms({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     const password = String(data.get("password") ?? "");
     setError("");
     setBusy(true);
-    try {
-      if (creating) {
-        await signUp({
-          name: text("name"),
-          email: text("email"),
-          password,
-          inviteCode: text("inviteCode"),
-        });
-      } else {
-        await signIn(text("email"), password);
-      }
-      await onSignedIn();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't work. Try again.");
+    const problem = await signInProblem(
+      () =>
+        creating
+          ? signUp({
+              name: text("name"),
+              email: text("email"),
+              password,
+              inviteCode: text("inviteCode"),
+            })
+          : signIn(text("email"), password),
+      onSignedIn,
+    );
+    // On success the page has already moved on.
+    if (problem) {
+      setError(problem);
       setBusy(false);
+      // A new account exists by now; the retry is a sign-in.
+      if (problem === COOKIE_NOT_KEPT) setCreating(false);
     }
   }
 

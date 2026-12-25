@@ -4,7 +4,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PGlite } from "@electric-sql/pglite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import {
   CLIENT_EVENTS,
@@ -18,6 +18,7 @@ import {
   type Projection,
 } from "@cs/idle";
 import { createApp } from "../app.ts";
+import { createTestPglite } from "../db/helpers.ts";
 import { Sandbox } from "./index.ts";
 import { MemoryStore, SqlStore, type SavedGame } from "./store.ts";
 
@@ -26,6 +27,7 @@ afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
 
+// A database of its own, made in a test (kept for tests written that way).
 function freshDb() {
   const lite = new PGlite();
   cleanup.push(() => lite.close());
@@ -33,10 +35,21 @@ function freshDb() {
   return { lite, store: () => new SqlStore(lite) };
 }
 
+// A database of its own for each test, made in beforeEach since opening
+// PGlite is setup, not what the test checks. It's a copy of the migrated test
+// template; the sandbox's own tables don't clash with the main game's.
+let db: { lite: PGlite; store: () => SqlStore };
+async function openDb() {
+  const lite = await createTestPglite();
+  cleanup.push(() => lite.close());
+  db = { lite, store: () => new SqlStore(lite) };
+}
+
 describe("SqlStore", () => {
+  beforeEach(openDb);
+
   it("saves and loads games and the event log", async () => {
-    const { store: make } = freshDb();
-    const store = make();
+    const store = db.store();
     await store.init();
     await store.init(); // creating the tables twice is fine
 
@@ -166,8 +179,10 @@ async function connect(base: string, code: string, token: string) {
 let actions = 0;
 
 describe("restarting the server", () => {
+  beforeEach(openDb);
+
   it("brings games back, paused, with tokens and the log intact", async () => {
-    const { lite, store } = freshDb();
+    const { lite, store } = db;
 
     // A class plays on the first server…
     const first = await Sandbox.open({ store: store(), tickMs: 0 });
