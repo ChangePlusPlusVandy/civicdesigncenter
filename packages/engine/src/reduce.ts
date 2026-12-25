@@ -295,7 +295,7 @@ function giftResource(
   if (!Number.isInteger(amount) || amount < 1) {
     return fail("INVALID_AMOUNT", "amount must be a positive whole number");
   }
-  const held = giver.resources[resource] ?? 0;
+  const held = own(giver.resources, resource) ?? 0;
   if (held < amount) {
     return fail(
       "NOT_ENOUGH_RESOURCES",
@@ -311,7 +311,7 @@ function giftResource(
       resource,
       amount,
       fromBefore: held,
-      toBefore: receiver.resources[resource] ?? 0,
+      toBefore: own(receiver.resources, resource) ?? 0,
     },
   });
 }

@@ -13,16 +13,80 @@ export type StatId = (typeof STAT_IDS)[number];
 // The map character for a tile with no nature feature.
 export const EMPTY_TILE = ".";
 
+// Ids key records and are copied into logged events, rejected attempts
+// included (EVT-003), so an id is short and never names a property every
+// object inherits: `start.resources["constructor"]` would be a function.
+export const MAX_ID_LENGTH = 64;
+const INHERITED = new Set(Object.getOwnPropertyNames(Object.prototype));
+
 // Also used for the ids in client intents, so a junk id such as "__proto__"
 // is rejected at the validation boundary.
 export const IdSchema = z
   .string()
-  .regex(/^[a-z][a-z0-9-]*$/, "ids are lowercase kebab-case");
+  .max(MAX_ID_LENGTH)
+  .regex(/^[a-z][a-z0-9-]*$/, "ids are lowercase kebab-case")
+  .refine((id) => !INHERITED.has(id), "ids must not name a built-in property");
 const Id = IdSchema;
 
-// Whole-number amounts keyed by resource or stat id. Negative values are
-// allowed (a building can lower pollution).
-const Amounts = z.record(Id, z.int());
+// Names a teacher types (RULE-122). They show on the projector and go into
+// the database, so they are short and hold no control or format characters
+// (a NUL cannot be stored).
+export const MAX_NAME_LENGTH = 60;
+const Label = z
+  .string()
+  .min(1)
+  .max(MAX_NAME_LENGTH)
+  .regex(/^\P{C}*$/u, "names must not hold control characters");
+
+// RULE-122: a scenario has at least one city and at most one per player
+// (REQUIREMENTS: up to 30 players per game). Every per-city event copies the
+// cities record, so the cost of a round grows with the square of this.
+export const MAX_CITIES = 30;
+
+export type Range = { min: number; max: number; step: number };
+const whole = (min: number, max: number): Range => ({ min, max, step: 1 });
+
+// RULE-122: the range of every number in a scenario. The customizer offers
+// the same ranges. They keep every amount the event log records far below
+// Number.MAX_SAFE_INTEGER, which the event catalog refuses past.
+export const SCENARIO_RANGES = {
+  startResource: whole(0, 999),
+  startStat: whole(0, 999),
+  lots: whole(1, 50),
+  minBid: whole(1, 99),
+  tieCost: whole(0, 99),
+  workers: whole(0, 99),
+  upkeep: whole(0, 99),
+  output: whole(-99, 99),
+  draws: whole(0, 99),
+  affects: whole(-99, 99),
+  bonusOutput: whole(-99, 99),
+  stock: whole(0, 9999),
+  regrowth: { min: 0, max: 10, step: 0.1 },
+  perUnit: { min: 0, max: 10, step: 0.01 },
+  above: whole(0, 9999),
+  divisor: whole(1, 9999),
+  step: { min: 0, max: 10, step: 0.1 },
+  below: whole(0, 9999),
+  peoplePerFood: whole(1, 99),
+  threshold: { min: 0, max: 100, step: 0.1 },
+  pollutionDecay: whole(0, 99),
+  crowding: whole(0, 999),
+  crowdingDivisor: whole(1, 99),
+  toCityAbove: whole(0, 999),
+  spreadDivisor: whole(1, 99),
+} as const satisfies Record<string, Range>;
+
+const R = SCENARIO_RANGES;
+
+// A number in `range`; a whole number when its step is 1.
+function within({ min, max, step }: Range) {
+  return (step === 1 ? z.int() : z.number()).min(min).max(max);
+}
+
+// Amounts keyed by resource or stat id. Some may be negative (a building
+// can lower pollution).
+const Amounts = (range: Range) => z.record(Id, within(range));
 
 const Rect = z.strictObject({
   x: z.int().min(0),
@@ -34,7 +98,7 @@ export type Rect = z.infer<typeof Rect>;
 
 const Resource = z.strictObject({
   id: Id,
-  name: z.string().min(1),
+  name: Label,
 });
 
 const Adjacency = z.strictObject({
@@ -43,22 +107,22 @@ const Adjacency = z.strictObject({
   // true: the building may only be placed next to such a feature.
   required: z.boolean(),
   // Taken from the adjacent feature's stocks each round the building runs.
-  draws: Amounts,
+  draws: Amounts(R.draws),
   // Added to the adjacent feature's stocks each round the building runs.
-  affects: Amounts,
+  affects: Amounts(R.affects),
   // Added to the building's output when it runs next to such a feature.
-  bonusOutput: Amounts,
+  bonusOutput: Amounts(R.bonusOutput),
 });
 
 const Building = z.strictObject({
   id: Id,
-  name: z.string().min(1),
+  name: Label,
   // Population a running building employs.
-  workers: z.int().min(0),
+  workers: within(R.workers),
   // Paid from the city's resources each round the building runs.
-  upkeep: Amounts,
+  upkeep: Amounts(R.upkeep),
   // Added to the city's resources and stats each round the building runs.
-  output: Amounts,
+  output: Amounts(R.output),
   adjacency: Adjacency.optional(),
 });
 
@@ -68,45 +132,45 @@ const Penalty = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("stock"),
     stock: Id,
-    perUnit: z.number().min(0),
+    perUnit: within(R.perUnit),
   }),
   // `floor(P / divisor) × step` once the adjacent cities' total pollution P
   // is more than `above`.
   z.strictObject({
     kind: z.literal("city-pollution"),
-    above: z.number().min(0),
-    divisor: z.number().positive(),
-    step: z.number().min(0),
+    above: within(R.above),
+    divisor: within(R.divisor),
+    step: within(R.step),
   }),
   // Drops the factor to its minimum while another stock is below `below`.
   z.strictObject({
     kind: z.literal("low-stock"),
     stock: Id,
-    below: z.number().min(0),
+    below: within(R.below),
   }),
 ]);
 export type RegrowthPenalty = z.infer<typeof Penalty>;
 
 // RULE-087: factor = max(min, base − penalties), worked out every round.
 const Regrowth = z.strictObject({
-  base: z.number().min(0).max(10),
-  min: z.number().min(0).max(10),
+  base: within(R.regrowth),
+  min: within(R.regrowth),
   penalties: z.array(Penalty),
 });
 
 const Feature = z.strictObject({
   id: Id,
-  name: z.string().min(1),
+  name: Label,
   kind: Id,
-  stocks: z.record(Id, z.int().min(0)),
+  stocks: Amounts(R.stock),
   // How each stock changes between rounds. A stock left out never regrows.
   regrowth: z.record(Id, Regrowth),
 });
 
 const City = z.strictObject({
   id: Id,
-  name: z.string().min(1),
-  color: z.string().min(1),
+  name: Label,
+  color: Label,
   // The tiles the city owns and builds on.
   plot: Rect,
   // The part of the map the city can see. Must contain the plot.
@@ -119,12 +183,12 @@ const Auction = z
     // How many lots are open when an auction starts, carried-over lots
     // included.
     lots: z.strictObject({
-      min: z.int().min(1).max(50),
-      max: z.int().min(1).max(50),
+      min: within(R.lots),
+      max: within(R.lots),
     }),
-    minBid: z.int().min(1),
+    minBid: within(R.minBid),
     // What each tied city pays, in the lot's resource.
-    tieCost: z.int().min(0),
+    tieCost: within(R.tieCost),
   })
   .refine((a) => a.lots.min <= a.lots.max, {
     message: "min must not be more than max",
@@ -134,28 +198,28 @@ const Auction = z
 // RULE-080 – RULE-085: the numbers in the city stats formulas.
 const Stats = z.strictObject({
   // One food feeds this many people each round.
-  peoplePerFood: z.int().min(1),
+  peoplePerFood: within(R.peoplePerFood),
   happiness: z.strictObject({
-    riseAbove: z.number().min(0),
-    fallBelow: z.number().min(0),
+    riseAbove: within(R.threshold),
+    fallBelow: within(R.threshold),
   }),
   population: z.strictObject({
-    riseAbove: z.number().min(0),
-    fallBelow: z.number().min(0),
+    riseAbove: within(R.threshold),
+    fallBelow: within(R.threshold),
   }),
   // Pollution a city loses in a round that did not change it.
-  pollutionDecay: z.int().min(0),
+  pollutionDecay: within(R.pollutionDecay),
   // Above `above` people, pollution grows by floor((population − from) / divisor).
   crowding: z.strictObject({
-    above: z.int().min(0),
-    from: z.int().min(0),
-    divisor: z.int().min(1),
+    above: within(R.crowding),
+    from: within(R.crowding),
+    divisor: within(R.crowdingDivisor),
   }),
   // Pollution moving between cities and the features that hold it.
   spread: z.strictObject({
-    toFeatureDivisor: z.int().min(1),
-    toCityAbove: z.int().min(0),
-    toCityDivisor: z.int().min(1),
+    toFeatureDivisor: within(R.spreadDivisor),
+    toCityAbove: within(R.toCityAbove),
+    toCityDivisor: within(R.spreadDivisor),
   }),
 });
 
@@ -175,8 +239,13 @@ const GameMap = z.strictObject({
 const ScenarioObject = z.strictObject({
   schemaVersion: z.literal(SCENARIO_SCHEMA_VERSION),
   id: Id,
-  name: z.string().min(1),
-  description: z.string().optional(),
+  name: Label,
+  // Newlines are allowed here; other control characters are not.
+  description: z
+    .string()
+    .max(500)
+    .regex(/^(?:\P{C}|\n)*$/u, "no control characters")
+    .optional(),
   // Resources cities hold, trade and bid with.
   resources: z.array(Resource).min(1),
   // Resources only nature features hold (fish, animals).
@@ -184,11 +253,11 @@ const ScenarioObject = z.strictObject({
   start: z.strictObject({
     round: z.int().min(1),
     // Missing resources start at 0.
-    resources: z.record(Id, z.int().min(0)),
+    resources: Amounts(R.startResource),
     stats: z.strictObject({
-      population: z.int().min(0),
-      happiness: z.int().min(0),
-      pollution: z.int().min(0),
+      population: within(R.startStat),
+      happiness: within(R.startStat),
+      pollution: within(R.startStat),
     }),
   }),
   buildings: z.array(Building).min(1),
@@ -196,7 +265,7 @@ const ScenarioObject = z.strictObject({
   stats: Stats,
   map: GameMap,
   features: z.array(Feature),
-  cities: z.array(City).min(1),
+  cities: z.array(City).min(1).max(MAX_CITIES),
 });
 
 type ScenarioShape = z.infer<typeof ScenarioObject>;

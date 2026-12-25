@@ -332,6 +332,22 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
     expect(await eventsOf(gameId)).toHaveLength(0);
   });
 
+  // EVT-003 copies the ids an attempt names into the rejected event, so an
+  // id with no length limit would let a player write rows of any size.
+  it("refuses an intent with an overlong id as invalid and logs nothing", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    const lot = "b".repeat(900_000);
+    expect(
+      await send(red, {
+        clientActionId: "long-1",
+        type: "placeBid",
+        payload: { lot, amount: 1 },
+      }),
+    ).toEqual({ ok: false, code: "INVALID" });
+    expect(await eventsOf(gameId)).toHaveLength(0);
+  });
+
   it("refuses and logs every teacher intent from a player", async () => {
     const { demo, gameId, send } = await setup();
     const red = await sessionOf(demo, "red");
@@ -398,7 +414,7 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
     const { demo, gameId, send } = await setup();
     const red = await sessionOf(demo, "red");
     const attempts: [type: string, payload: object, logged: string][] = [
-      ["placeBid", { lot: "constructor", amount: 3 }, "auction.bid_changed"],
+      ["placeBid", { lot: "b998", amount: 3 }, "auction.bid_changed"],
       ["clearBid", { lot: "b999" }, "auction.bid_changed"],
       [
         "placeBuilding",

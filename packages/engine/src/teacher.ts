@@ -80,7 +80,7 @@ export function cityStart(scenario: Scenario): CityStart {
     resources: Object.fromEntries(
       scenario.resources.map((r) => [
         r.id,
-        scenario.start.resources[r.id] ?? 0,
+        own(scenario.start.resources, r.id) ?? 0,
       ]),
     ),
     stats: { ...scenario.start.stats },

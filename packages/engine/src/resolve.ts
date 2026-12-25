@@ -7,6 +7,7 @@ import type { BuildingDef, FeatureDef, Scenario } from "@cs/shared";
 import { applyEvent } from "./apply.ts";
 import { buildingDef, mapOf, usableFeatures } from "./build.ts";
 import { neighbours } from "./map.ts";
+import { own } from "./result.ts";
 import type {
   Amounts,
   BuildingState,
@@ -86,7 +87,7 @@ function runBuilding(
     };
   };
 
-  const workers = (employed[building.city] ?? 0) + def.workers;
+  const workers = (own(employed, building.city) ?? 0) + def.workers;
   if (workers > city.stats.population) return skip("no_workers");
   if (!covers(city.resources, def.upkeep)) return skip("upkeep");
 
@@ -251,7 +252,10 @@ function regrow(
   }
   for (const [id, factor] of Object.entries(factors)) {
     // The nudge keeps 30 × 1.1 from landing on 32.99….
-    stocks[id] = Math.max(0, Math.floor((stocks[id] ?? 0) * factor + 1e-9));
+    stocks[id] = Math.max(
+      0,
+      Math.floor((own(stocks, id) ?? 0) * factor + 1e-9),
+    );
   }
 
   const spill: Record<string, number> = {};
@@ -282,7 +286,7 @@ export function regrowthFactors(
       for (const p of rule.penalties) {
         switch (p.kind) {
           case "stock":
-            factor -= p.perUnit * (stocks[p.stock] ?? 0);
+            factor -= p.perUnit * (own(stocks, p.stock) ?? 0);
             break;
           case "city-pollution":
             if (cityPollution > p.above) {
@@ -290,7 +294,7 @@ export function regrowthFactors(
             }
             break;
           case "low-stock":
-            if ((stocks[p.stock] ?? 0) < p.below) factor = rule.min;
+            if ((own(stocks, p.stock) ?? 0) < p.below) factor = rule.min;
             break;
         }
       }
@@ -336,11 +340,11 @@ function summary(city: CityState): CitySummary {
 }
 
 function covers(have: Amounts, need: Amounts): boolean {
-  return Object.entries(need).every(([id, n]) => (have[id] ?? 0) >= n);
+  return Object.entries(need).every(([id, n]) => (own(have, id) ?? 0) >= n);
 }
 
 function addInto(target: Amounts, amounts: Amounts, sign: 1 | -1): void {
   for (const [id, n] of Object.entries(amounts)) {
-    target[id] = (target[id] ?? 0) + sign * n;
+    target[id] = (own(target, id) ?? 0) + sign * n;
   }
 }

@@ -222,13 +222,13 @@ export function forecast(
     const def = buildingDef(scenario, b.type)!;
     const draws = Object.entries(def.adjacency?.draws ?? {});
     const fed = usableFeatures(scenario, def, b.cell).some((id) =>
-      draws.every(([k, n]) => (state.features[id]!.stocks[k] ?? 0) >= n),
+      draws.every(([k, n]) => (own(state.features[id]!.stocks, k) ?? 0) >= n),
     );
     if (def.adjacency?.required && !fed) continue;
     const { inputs, outputs } = production(def, fed);
     for (const [k, n] of Object.entries(inputs)) change[k]! -= n;
     for (const [k, n] of Object.entries(outputs)) {
-      change[k] = (change[k] ?? 0) + n;
+      change[k] = (own(change, k) ?? 0) + n;
     }
   }
   if (change.food !== undefined) {

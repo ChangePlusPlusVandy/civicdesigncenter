@@ -389,6 +389,12 @@ Status: Implemented.
   the scenario and MUST NOT hard-code them.
 - RULE-121: A game keeps its own copy of its scenario, taken when the game is
   created. Later edits to a scenario do not change existing games.
+- RULE-122: A scenario MUST stay within the limits the customizer offers,
+  defined once in `SCENARIO_RANGES` (`packages/shared`): starting resources
+  and stats 0–999, feature stocks 0–9999, building amounts −99 to 99 (upkeep,
+  draws and workers 0–99). Ids are at most 64 characters and never name an
+  `Object.prototype` property. Names are 1–60 characters with no control or
+  format characters. A scenario has 1 to 30 cities (one per player at most).
 
 | Parameter                                          | Used by             | LC2 baseline        |
 | -------------------------------------------------- | ------------------- | ------------------- |

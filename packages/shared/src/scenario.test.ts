@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import lc2 from "../../../scenarios/lc2-default.json";
 import nashville from "../../../scenarios/nashville-v1.json";
 import { z } from "zod";
-import { ScenarioSchema } from "./scenario.ts";
+import {
+  IdSchema,
+  MAX_CITIES,
+  MAX_ID_LENGTH,
+  MAX_NAME_LENGTH,
+  SCENARIO_RANGES,
+  ScenarioSchema,
+} from "./scenario.ts";
 
 type ScenarioInput = z.input<typeof ScenarioSchema>;
 
@@ -197,5 +204,94 @@ describe("ScenarioSchema", () => {
     // Red City's plot moved one tile down reaches row 5, where the west woods start at x=1.
     s.cities[0]!.plot.y = 2;
     expect(issues(s)).toMatch(/plot overlaps another plot or a feature at 1,5/);
+  });
+
+  it("caps id length", () => {
+    expect(IdSchema.safeParse("a".repeat(MAX_ID_LENGTH)).success).toBe(true);
+    expect(IdSchema.safeParse("a".repeat(MAX_ID_LENGTH + 1)).success).toBe(
+      false,
+    );
+    expect(MAX_ID_LENGTH).toBe(64);
+  });
+
+  // Inherited keys would be read through the prototype: `start.resources
+  // ["constructor"]` is the function Object.
+  it("rejects ids that name an Object.prototype property", () => {
+    for (const id of ["constructor", "__proto__", "tostring"]) {
+      expect(IdSchema.safeParse(id).success, id).toBe(id === "tostring");
+    }
+    const s = scenario();
+    s.resources.push({ id: "constructor", name: "Constructor" });
+    expect(issues(s)).not.toBe("");
+  });
+
+  // Past Number.MAX_SAFE_INTEGER the event catalog refuses the values, so
+  // every logged event that carries them would fail.
+  it("caps starting values, stocks and building amounts", () => {
+    const tooBig: [string, (s: ScenarioInput) => void][] = [
+      ["start resource", (s) => (s.start.resources.lumber = 1000)],
+      ["start stat", (s) => (s.start.stats.population = 1000)],
+      ["stock", (s) => (s.features[0]!.stocks.lumber = 10_000)],
+      ["huge stock", (s) => (s.features[0]!.stocks.lumber = 2 ** 53 - 1)],
+      ["upkeep", (s) => (s.buildings[0]!.upkeep.lumber = 100)],
+      ["output", (s) => (s.buildings[0]!.output.pollution = -100)],
+      ["workers", (s) => (s.buildings[0]!.workers = 100)],
+      ["min bid", (s) => (s.auction.minBid = 100)],
+    ];
+    for (const [name, change] of tooBig) {
+      const s = scenario();
+      change(s);
+      expect(issues(s), name).toMatch(/Too (big|small)/i);
+    }
+    expect(SCENARIO_RANGES.startResource).toEqual({
+      min: 0,
+      max: 999,
+      step: 1,
+    });
+  });
+
+  it("caps names and rejects control characters in them", () => {
+    const named: [string, (s: ScenarioInput, v: string) => void][] = [
+      ["scenario", (s, v) => (s.name = v)],
+      ["resource", (s, v) => (s.resources[0]!.name = v)],
+      ["building", (s, v) => (s.buildings[0]!.name = v)],
+      ["feature", (s, v) => (s.features[0]!.name = v)],
+      ["city", (s, v) => (s.cities[0]!.name = v)],
+    ];
+    for (const [where, set] of named) {
+      for (const bad of [
+        "a".repeat(MAX_NAME_LENGTH + 1),
+        "Red\u0000",
+        "A\nB",
+      ]) {
+        const s = scenario();
+        set(s, bad);
+        expect(issues(s), `${where} ${JSON.stringify(bad)}`).not.toBe("");
+      }
+      const s = scenario();
+      set(s, "Ñandú City 🌊");
+      expect(issues(s), where).toBe("");
+    }
+  });
+
+  // An action that touches every city copies the cities record once per
+  // city, so a scenario with thousands of cities stalls the server.
+  it(`allows at most ${MAX_CITIES} cities`, () => {
+    const s = scenario();
+    const free: { x: number; y: number }[] = [];
+    s.map.tiles.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        if (ch === ".") free.push({ x, y });
+      }),
+    );
+    const city = (i: number) => {
+      const at = free[i]!;
+      const plot = { ...at, width: 1, height: 1 };
+      return { id: `c${i}`, name: `C${i}`, color: "#000", plot, view: plot };
+    };
+    s.cities = Array.from({ length: MAX_CITIES }, (_, i) => city(i));
+    expect(issues(s)).toBe("");
+    s.cities.push(city(MAX_CITIES));
+    expect(issues(s)).toMatch(/Too big/i);
   });
 });
