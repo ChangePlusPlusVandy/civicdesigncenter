@@ -5,9 +5,9 @@
 
 import type { BuildingDef, FeatureDef, Scenario } from "@cs/shared";
 import { applyEvent } from "./apply.ts";
+import { own } from "./result.ts";
 import { buildingDef, mapOf, usableFeatures } from "./build.ts";
 import { neighbours } from "./map.ts";
-import { own } from "./result.ts";
 import type {
   Amounts,
   BuildingState,
