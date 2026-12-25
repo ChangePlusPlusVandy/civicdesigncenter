@@ -107,7 +107,7 @@ export interface Contribution {
   market: number;
   votes: number;
   reflections: number;
-  // Payments into civic projects.
+  // Payments into civic projects, and studies started.
   civic: number;
 }
 

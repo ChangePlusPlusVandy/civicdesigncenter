@@ -112,6 +112,8 @@ function studyNext(
   if (!next || city.coins < RESEARCH[next].cost + reserve) return null;
   return { type: "research", payload: { researchId: next } };
 }
+// The two branches with the same civic ideas in the same places, so that a
+// difference between them comes from the branch alone.
 const GREEN_PATH: ResearchId[] = [
   "clean-kilns",
   "careful-harvest",
@@ -119,7 +121,14 @@ const GREEN_PATH: ResearchId[] = [
   "solar-power",
   "night-school",
 ];
-const INDUSTRY_PATH: ResearchId[] = ["steam-engines", "big-nets", "factories"];
+const INDUSTRY_PATH: ResearchId[] = [
+  "steam-engines",
+  "big-nets",
+  "public-health",
+  "factories",
+  "night-school",
+];
+const NO_CIVIC = INDUSTRY_PATH.filter((id) => RESEARCH[id].branch !== "civic");
 
 // Grows steadily, runs extractors only while nature is healthy, builds parks.
 // `path` is the research it follows; it saves for ideas up to tier
@@ -196,7 +205,7 @@ const greedy: Strategy = (state, city) => {
     const farm = buildAnywhere(state, city, "farm");
     if (farm) return farm;
   }
-  const idea = studyNext(state, city, INDUSTRY_PATH, 0);
+  const idea = studyNext(state, city, NO_CIVIC, 0);
   if (idea) return idea;
   if (city.coins > 80 && city.goods.copper < 8) {
     return { type: "marketBuy", payload: { good: "copper", amount: 8 } };
@@ -360,8 +369,9 @@ describe.each(MAP_IDS)("civic projects on the %s map", (mapId) => {
 });
 
 // Research (docs/IDLE-PROTOTYPE.md §Research): the same sharing class,
-// studying Green growth or Heavy industry. Industry makes more, so it pays
-// for the water plant sooner; green keeps nature healthier.
+// studying Green growth or Heavy industry and the same civic ideas. Industry
+// makes more, so it pays for the water plant sooner; green keeps nature
+// healthier.
 describe.each(MAP_IDS)("research on the %s map", (mapId) => {
   const done = (state: IdleState, id: ProjectId) =>
     state.projects.find((p) => p.id === id && p.owner === null)
@@ -377,6 +387,13 @@ describe.each(MAP_IDS)("research on the %s map", (mapId) => {
       done(green.state, "water-treatment"),
     );
     expect(health(green.state)).toBeGreaterThan(health(industry.state) + 5);
+    // Both classes learned the same civic ideas, so the branch is the only
+    // difference between them.
+    const civic = (state: IdleState) =>
+      state.cityIds.map((id) =>
+        state.research[id]?.done.filter((r) => RESEARCH[r].branch === "civic"),
+      );
+    expect(civic(industry.state)).toEqual(civic(green.state));
     // Every city got past tier 1 of its branch within the period.
     for (const [game, idea] of [
       [green, "careful-harvest"],

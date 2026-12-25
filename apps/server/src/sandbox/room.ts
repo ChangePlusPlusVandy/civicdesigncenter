@@ -55,6 +55,7 @@ const CONTRIBUTION_KEYS: Record<string, keyof Contribution> = {
   vote: "votes",
   reflect: "reflections",
   contribute: "civic",
+  research: "civic",
 };
 
 function emptyContribution(): Contribution {

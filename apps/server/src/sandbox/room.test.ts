@@ -186,6 +186,35 @@ describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
     restored.stop();
   });
 
+  it("brings back a save from before research, and counts a study", () => {
+    const { room, ana, cityId } = startedRoom();
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      population: 10,
+      coins: 100,
+    }));
+    const saved = room.snapshot();
+    const { research: _none, ...oldState } = saved.state;
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: { ...saved, state: oldState as typeof saved.state },
+        log: [],
+      },
+    });
+    expect(restored.state.research).toEqual({});
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    expect(
+      restored.act(ana, "r1", {
+        type: "research",
+        payload: { researchId: "clean-kilns" },
+      }).ok,
+    ).toBe(true);
+    expect(restored.roster()[0]?.contribution?.civic).toBe(1);
+    expect(restored.state.cities[cityId as "red"]?.coins).toBe(40);
+    restored.stop();
+  });
+
   it("counts a payment for a student whose save has no civic count", () => {
     const { room, ana, cityId } = startedRoom();
     if (ana.kind !== "player") throw new Error("not a player");
