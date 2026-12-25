@@ -100,8 +100,12 @@ LC2's player screen: only the trading, for a student's own device.
   SHOULD show the round and the new phase as a title card for about 2.6 s,
   with what to do now. The card MUST NOT block input, screen readers hear it
   once, and with reduced motion it shows without movement. Opening a page
-  mid-phase shows no card. When the auction results first appear, the
-  projector SHOULD reveal them one lot at a time, after the card has gone.
+  mid-phase shows no card. The projector SHOULD play a short sound with each
+  card, unless the device is muted; the city and trade views and the console
+  play none. Browsers allow sound only after a click or key press on the page,
+  so the projector allows it on any, without adding a control (REQ-033). When
+  the auction results first appear, the projector SHOULD reveal them one lot
+  at a time, after the card has gone.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The

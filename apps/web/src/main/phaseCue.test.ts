@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { phaseCardText, phaseChanged } from "./phaseCue";
+import { phaseCardText, phaseChanged, phaseSound } from "./phaseCue";
 
 // REQ-038: a title card when the phase changes.
 describe("phaseChanged", () => {
@@ -12,6 +12,24 @@ describe("phaseChanged", () => {
     expect(phaseChanged(null, "auction")).toBe(false);
     expect(phaseChanged("build", "build")).toBe(false);
     expect(phaseChanged("ended", "lobby")).toBe(false);
+  });
+});
+
+// REQ-038: the projector plays a short sting with each card.
+describe("phaseSound", () => {
+  it("picks a sting for each new phase", () => {
+    expect(phaseSound("lobby", "auction")).toBe("bell");
+    expect(phaseSound("resolve", "auction")).toBe("bell");
+    expect(phaseSound("auction", "build")).toBe("build");
+    expect(phaseSound("build", "resolve")).toBe("season");
+    expect(phaseSound("resolve", "ended")).toBe("finale");
+  });
+
+  it("is silent whenever no card shows", () => {
+    expect(phaseSound(null, "auction")).toBeNull();
+    expect(phaseSound(null, "ended")).toBeNull();
+    expect(phaseSound("build", "build")).toBeNull();
+    expect(phaseSound("ended", "lobby")).toBeNull();
   });
 });
 

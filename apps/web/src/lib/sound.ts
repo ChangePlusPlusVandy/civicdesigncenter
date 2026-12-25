@@ -143,6 +143,29 @@ export function play(sound: Sound): void {
   }
 }
 
+// A page with no controls, like the projector, still gets clicked or typed
+// on at the start. Starting audio inside that first gesture lets later sounds
+// play straight away, in browsers that only allow audio during one. Returns a
+// function that stops listening.
+export function unlockOnGesture(target: EventTarget): () => void {
+  const events = ["pointerdown", "keydown"];
+  const stop = () => {
+    for (const event of events) target.removeEventListener(event, unlock);
+  };
+  function unlock() {
+    stop();
+    if (mutedNow || typeof AudioContext === "undefined") return;
+    try {
+      context ??= new AudioContext();
+      if (context.state === "suspended") context.resume().catch(() => {});
+    } catch {
+      // No audio on this device.
+    }
+  }
+  for (const event of events) target.addEventListener(event, unlock);
+  return stop;
+}
+
 function ring(audio: AudioContext, sound: Sound): void {
   const now = audio.currentTime;
   for (const [frequency, start, length, type = "sine"] of SOUNDS[sound]) {

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { Leaderboard, PublicCity } from "@cs/idle";
-import { play } from "./sound";
+import { play } from "@/lib/sound";
 import { finaleLines, finaleTitle } from "./finale";
 
 // The closing card on the projector when the game ends, over the region as

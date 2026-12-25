@@ -55,7 +55,7 @@ import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/sandbox/game/play/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
-import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
+import { isMuted, play, setMuted, type Sound } from "@/lib/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
