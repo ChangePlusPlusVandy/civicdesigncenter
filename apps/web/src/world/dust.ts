@@ -34,3 +34,14 @@ export function puffPart(
     opacity: 0.7 * (1 - p),
   };
 }
+
+// Seconds since an animation's first frame, kept in `start`. The scene clock
+// restarts at 0 when the map comes back on screen; the animation then starts
+// again instead of waiting for the clock to catch up.
+export function secondsSince(
+  start: { current: number | null },
+  now: number,
+): number {
+  if (start.current === null || now < start.current) start.current = now;
+  return now - start.current;
+}

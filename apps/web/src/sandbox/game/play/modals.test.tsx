@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createGame, project, reduce, type Projection } from "@cs/idle";
 import { MeetingModal, SeasonReportModal } from "./CityPanels";
 
-// The root Vitest config has no "@" alias.
-vi.mock("@/lib/utils", () => import("../../../lib/utils"));
 vi.mock(
   "@/components/ui/button",
   () => import("../../../components/ui/button"),

@@ -26,11 +26,7 @@ vi.hoisted(() => {
     location: { host: "class.example", origin: "https://class.example" },
   } as unknown as Window & typeof globalThis;
 });
-// The root Vitest config has no "@" alias. The connection is a stand-in.
-vi.mock("@/lib/utils", () => import("../../lib/utils"));
-vi.mock("@/lib/api", () => import("../../lib/api"));
-vi.mock("@/components/ui/button", () => import("../../components/ui/button"));
-vi.mock("@/components/ui/input", () => import("../../components/ui/input"));
+// The connection is a stand-in.
 vi.mock("../useRoom", () => ({ useRoom: vi.fn() }));
 
 const scenario = ScenarioSchema.parse(lc2);

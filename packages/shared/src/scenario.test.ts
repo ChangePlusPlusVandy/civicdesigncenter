@@ -266,7 +266,7 @@ describe("ScenarioSchema", () => {
     }
     const s = scenario();
     s.resources.push({ id: "constructor", name: "Constructor" });
-    expect(issues(s)).not.toBe("");
+    expect(issues(s)).not.toEqual([]);
   });
 
   // Past Number.MAX_SAFE_INTEGER the event catalog refuses the values, so
@@ -285,7 +285,7 @@ describe("ScenarioSchema", () => {
     for (const [name, change] of tooBig) {
       const s = scenario();
       change(s);
-      expect(issues(s), name).toMatch(/Too (big|small)/i);
+      expect(issues(s).join("\n"), name).toMatch(/Too (big|small)/i);
     }
     expect(SCENARIO_RANGES.startResource).toEqual({
       min: 0,
@@ -310,11 +310,11 @@ describe("ScenarioSchema", () => {
       ]) {
         const s = scenario();
         set(s, bad);
-        expect(issues(s), `${where} ${JSON.stringify(bad)}`).not.toBe("");
+        expect(issues(s), `${where} ${JSON.stringify(bad)}`).not.toEqual([]);
       }
       const s = scenario();
       set(s, "Ñandú City 🌊");
-      expect(issues(s), where).toBe("");
+      expect(issues(s), where).toEqual([]);
     }
   });
 
@@ -334,8 +334,8 @@ describe("ScenarioSchema", () => {
       return { id: `c${i}`, name: `C${i}`, color: "#000", plot, view: plot };
     };
     s.cities = Array.from({ length: MAX_CITIES }, (_, i) => city(i));
-    expect(issues(s)).toBe("");
+    expect(issues(s)).toEqual([]);
     s.cities.push(city(MAX_CITIES));
-    expect(issues(s)).toMatch(/Too big/i);
+    expect(issues(s).join("\n")).toMatch(/Too big/i);
   });
 });

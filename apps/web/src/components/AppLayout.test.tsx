@@ -1,10 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AppLayout } from "./AppLayout";
-
-// The root Vitest config has no "@" alias.
-vi.mock("@/lib/utils", () => import("../lib/utils"));
 
 const hrefs = (base?: string) => {
   const html = renderToStaticMarkup(

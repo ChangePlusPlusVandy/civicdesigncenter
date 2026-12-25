@@ -1,7 +1,6 @@
 // A whole main-game server on an in-memory database for the conformance
-// tests: teacher sign-in, the game API and the Socket.IO gateway, wired as in
-// src/index.ts. Copied from game/main.test.ts so these tests stay apart from
-// its edits.
+// and restart tests: teacher sign-in, the game API and the Socket.IO gateway,
+// wired as in src/index.ts.
 
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -85,8 +84,8 @@ export class Client<P> {
     return this.raw({ clientActionId: id, type, payload });
   }
 
-  async ok(type: string, payload: object = {}) {
-    const reply = await this.send(type, payload);
+  async ok(type: string, payload: object = {}, id?: string) {
+    const reply = await this.send(type, payload, id);
     expect(reply, type).toMatchObject({ ok: true });
     return reply as Extract<ActionReply, { ok: true }>;
   }
@@ -102,10 +101,13 @@ export class Client<P> {
   }
 }
 
+export type Instance = Awaited<ReturnType<typeof boot>>;
 export type Harness = Awaited<ReturnType<typeof startServer>>;
 
-export async function startServer() {
-  const db: TestDb = await createTestDb();
+// One running server on `db`, booted as index.ts does it: running games are
+// rehydrated before it listens. Closing it leaves the database open, so a
+// test can restart it.
+export async function boot(db: TestDb) {
   const getDb = (): Db => db;
   const isAllowedOrigin = parseCorsOrigins(WEB);
   const teachers = teacherAuth({
@@ -115,7 +117,7 @@ export async function startServer() {
     isAllowedOrigin,
     inviteCode: INVITE,
   });
-  const activeGames = new ActiveGames(getDb);
+  const games = new ActiveGames(getDb);
   let realtime: Realtime | undefined;
   const live = () => realtime!;
   const http: HttpServer = createServer(
@@ -125,7 +127,7 @@ export async function startServer() {
         auth: teachers.handler,
         api: gameRouter({
           getDb,
-          games: activeGames,
+          games,
           secret: SECRET,
           live,
           teacherOf: teachers.teacherOf,
@@ -134,6 +136,7 @@ export async function startServer() {
       },
     }),
   );
+  const rehydrated = await games.rehydrate();
   realtime = new Realtime(new Server(http), {
     authenticate: anyOf(
       playerTokenAuth(getDb),
@@ -144,11 +147,11 @@ export async function startServer() {
         isAllowedOrigin,
       }),
     ),
-    loadSnapshot: activeGames.snapshotLoader(),
+    loadSnapshot: games.snapshotLoader(),
     loadRoster: rosterLoader(getDb),
     onAction: actionPipeline({
       getDb,
-      games: activeGames,
+      games,
       secret: SECRET,
       live,
       broadcast: (id, state, version) =>
@@ -171,22 +174,6 @@ export async function startServer() {
       body: JSON.stringify(body),
     });
 
-  const res = await post(
-    "/api/auth/sign-up/email",
-    {
-      name: "Ms. Test",
-      email: "owner@example.org",
-      password: "correct horse battery",
-      inviteCode: INVITE,
-    },
-    { origin: WEB },
-  );
-  expect(res.status).toBe(200);
-  const cookie = res.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-
   const client = <P>(auth: object, headers: Record<string, string> = {}) => {
     const c = new Client<P>(url, auth, headers);
     sockets.push(c.socket);
@@ -196,15 +183,28 @@ export async function startServer() {
   return {
     db,
     url,
-    realtime: () => realtime!,
-    cookie,
+    games,
+    rehydrated,
+    realtime: live,
     post,
     get: (path: string, as?: string) =>
       fetch(url + path, { headers: as ? { cookie: as } : {} }),
 
-    async newGame(
-      scenario: Scenario = getScenario("lc2-default")!,
-    ): Promise<GameDetails> {
+    // Creates a teacher account and returns its session cookie.
+    async signUp(email: string, name = "Ms. Test"): Promise<string> {
+      const res = await post(
+        "/api/auth/sign-up/email",
+        { name, email, password: "correct horse battery", inviteCode: INVITE },
+        { origin: WEB },
+      );
+      expect(res.status).toBe(200);
+      return res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+    },
+
+    async createGame(cookie: string, scenario: Scenario): Promise<GameDetails> {
       const r = await post("/api/games", { scenario }, { cookie });
       expect(r.status).toBe(201);
       return (await r.json()) as GameDetails;
@@ -220,7 +220,7 @@ export async function startServer() {
       return (await r.json()) as JoinGameResponse;
     },
 
-    teacherOf: (game: GameDetails) =>
+    teacher: (game: GameDetails, cookie: string) =>
       client<TeacherProjection>(
         { teacherGameId: game.gameId },
         { cookie, origin: WEB },
@@ -242,6 +242,23 @@ export async function startServer() {
       await new Promise<void>((resolve) =>
         realtime!.nsp.server.close(() => resolve()),
       );
+    },
+  };
+}
+
+// A server on a database of its own, with one teacher signed in.
+export async function startServer() {
+  const db = await createTestDb();
+  const server = await boot(db);
+  const cookie = await server.signUp("owner@example.org");
+  return {
+    ...server,
+    cookie,
+    newGame: (scenario: Scenario = getScenario("lc2-default")!) =>
+      server.createGame(cookie, scenario),
+    teacherOf: (game: GameDetails) => server.teacher(game, cookie),
+    async close() {
+      await server.close();
       await db.$client.close();
     },
   };

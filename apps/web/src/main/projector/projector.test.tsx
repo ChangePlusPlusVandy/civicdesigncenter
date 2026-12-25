@@ -13,10 +13,6 @@ import lc2 from "../../../../../scenarios/lc2-default.json";
 import { ProjectorScreen } from "./ProjectorScreen";
 import { takeProjectorKey } from "./useProjectorKey";
 
-// The root Vitest config has no "@" alias.
-vi.mock("@/lib/utils", () => import("../../lib/utils"));
-vi.mock("@/components/ui/button", () => import("../../components/ui/button"));
-
 const scenario = ScenarioSchema.parse(lc2);
 const teacher: Actor = { kind: "teacher", teacherId: "t" };
 const red: Actor = { kind: "player", participantId: "p", cityId: "red" };

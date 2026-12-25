@@ -27,7 +27,7 @@ export interface TutorialStep {
 const has = (city: PrivateCity, ...kinds: string[]) =>
   city.buildings.some((b) => kinds.includes(b.kind));
 
-const STEPS: TutorialStep[] = [
+export const STEPS: TutorialStep[] = [
   {
     id: "welcome",
     title: ({ city }) => `Welcome to ${city.name}!`,

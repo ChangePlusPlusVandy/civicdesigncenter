@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   createInitialState,
   project,
@@ -24,12 +24,6 @@ import { JoinPage } from "./JoinPage";
 import { buildingName, resourceName } from "./look";
 import { MapView } from "./MapView";
 import type { Seat } from "./session";
-
-// The root Vitest config has no "@" alias.
-vi.mock("@/lib/utils", () => import("../lib/utils"));
-vi.mock("@/components/ui/button", () => import("../components/ui/button"));
-vi.mock("@/components/ui/input", () => import("../components/ui/input"));
-vi.mock("@/lib/api", () => import("../lib/api"));
 
 const scenario = ScenarioSchema.parse(lc2);
 const teacher: Actor = { kind: "teacher", teacherId: "t" };
@@ -180,7 +174,8 @@ describe("City view (REQ-003)", () => {
     expect(words).toContain("Round 1");
     expect(words).toContain("Auction");
     expect(words).toContain("Paused");
-    expect(html).toMatch(/aria-pressed="false"[^>]*>|aria-pressed/);
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"/);
+    expect(words).toContain("We're ready");
     expect(words).toMatch(/0 of \d+ cities ready/);
   });
 

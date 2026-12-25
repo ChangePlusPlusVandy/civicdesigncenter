@@ -1,7 +1,8 @@
 // Losing and regaining the network in the main game (REQ-105): a client
 // that comes back resynchronizes from the full projection (ARCH-021), and a
 // bid the server saved just before the drop counts exactly once. The page
-// doesn't resend an unanswered intent, so ARCH-012's retry path isn't used.
+// resends the cut-off bid with the same id, which the server answers from its
+// log (ARCH-012).
 
 import {
   expect,

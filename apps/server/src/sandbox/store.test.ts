@@ -29,14 +29,6 @@ afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
 
-// A database of its own, made in a test (kept for tests written that way).
-function freshDb() {
-  const lite = new PGlite();
-  cleanup.push(() => lite.close());
-  // Closing a sandbox must not close the shared test database.
-  return { lite, store: () => new SqlStore(lite) };
-}
-
 // A database of its own for each test, made in beforeEach since opening
 // PGlite is setup, not what the test checks. It's a copy of the migrated test
 // template; the sandbox's own tables don't clash with the main game's.
@@ -132,8 +124,10 @@ class FlakyStore extends MemoryStore {
 }
 
 describe("saving", () => {
+  beforeEach(openDb);
+
   it("knows which codes a saved game or log already uses", async () => {
-    for (const store of [freshDb().store(), new MemoryStore()]) {
+    for (const store of [db.store(), new MemoryStore()]) {
       await store.init();
       expect(await store.hasGame("ABCDE")).toBe(false);
       await store.saveGame({ code: "ABCDE", lastActivity: 0 } as SavedGame);
@@ -264,9 +258,10 @@ describe("save order (EVT-001)", () => {
 // Postgres jsonb refuses NUL (and lone surrogates): one such string in a game
 // stopped it from ever saving again, and its log with it.
 describe("text Postgres can't store", () => {
+  beforeEach(openDb);
+
   it("is refused before it reaches the saved game or the log", async () => {
-    const { store: make } = freshDb();
-    const store = make();
+    const store = db.store();
     await store.init();
     const bad = {
       code: "ZZZZZ",

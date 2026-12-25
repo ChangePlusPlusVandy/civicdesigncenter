@@ -85,7 +85,10 @@ export function CostChips({
             key={key}
             className={cn(
               "rounded-lg px-1.5 py-0.5 text-xs font-semibold tabular-nums",
-              short ? "bg-destructive/10 text-destructive" : "bg-secondary",
+              // Own background and text colours: chips also sit on buttons.
+              short
+                ? "bg-card text-destructive ring-1 ring-destructive/30"
+                : "bg-secondary text-secondary-foreground",
             )}
           >
             {bundleIcon(key)} {amount}

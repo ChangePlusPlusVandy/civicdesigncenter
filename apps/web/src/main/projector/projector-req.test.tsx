@@ -13,15 +13,6 @@ import lc2 from "../../../../../scenarios/lc2-default.json";
 import { SKIP_REASONS } from "../look";
 import { ProjectorScreen } from "./ProjectorScreen";
 
-// The root vitest config has no "@" alias; these stand in for the two
-// app-wide helpers the screen imports.
-vi.mock("@/lib/utils", () => ({
-  cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
-}));
-vi.mock("@/components/ui/button", () => ({
-  Button: ({ children }: { children?: unknown }) => children,
-}));
-
 const scenario = ScenarioSchema.parse(lc2);
 const teacher: Actor = { kind: "teacher", teacherId: "t" };
 

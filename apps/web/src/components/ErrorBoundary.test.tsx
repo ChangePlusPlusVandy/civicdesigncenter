@@ -1,10 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ErrorBoundary } from "./ErrorBoundary";
-
-// The root Vitest config has no "@" alias.
-vi.mock("@/lib/utils", () => import("../lib/utils"));
-vi.mock("@/components/ui/button", () => import("./ui/button"));
 
 // Server rendering skips error boundaries, so drive the two states directly.
 function renderWith(failed: boolean) {

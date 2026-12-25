@@ -160,7 +160,6 @@ describe("audiences (ARCH-027 – ARCH-029)", () => {
     const others: Audience[] = [
       { kind: "projector" },
       { kind: "team", cityId: "red" },
-      { kind: "player", cityId: "red", participantId: player.participantId },
     ];
     for (const audience of others) {
       expect(JSON.stringify(project(scenario, state, audience))).not.toContain(

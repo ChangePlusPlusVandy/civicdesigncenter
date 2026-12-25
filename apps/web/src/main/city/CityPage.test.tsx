@@ -14,11 +14,8 @@ import type { Seat } from "../session";
 import { useRoom, type RoomConnection } from "../useRoom";
 import { CityPage } from "./CityPage";
 
-// The root Vitest config has no "@" alias. The connection and the stored
-// seat are stand-ins: these tests cover what the page shows for each state.
-vi.mock("@/lib/utils", () => import("../../lib/utils"));
-vi.mock("@/components/ui/button", () => import("../../components/ui/button"));
-vi.mock("@/components/ui/input", () => import("../../components/ui/input"));
+// The connection and the stored seat are stand-ins: these tests cover what the
+// page shows for each state.
 vi.mock("../useRoom", () => ({ useRoom: vi.fn() }));
 vi.mock("../session", () => ({
   loadSeat: (): Seat => seat,

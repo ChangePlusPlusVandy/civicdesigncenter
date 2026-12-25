@@ -67,7 +67,7 @@ function emptyContribution(): Contribution {
 }
 
 // SHA-256 of a join token, as hex. Only hashes are stored.
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 

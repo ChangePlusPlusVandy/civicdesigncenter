@@ -200,10 +200,13 @@ test("a kicked student is disconnected and cannot join again", async ({
     .click();
   await expect(teacher.getByText("Players (1)")).toBeVisible();
 
-  // ARCH-042: her city view is gone, with a message in its place. The
-  // wording is the general "not connected" one for now.
+  // ARCH-042: her city view is gone, with a message in its place.
   await expect(cityName(ana.page)).toHaveCount(0);
-  await expect(ana.page.getByRole("heading", { level: 1 })).not.toHaveText("");
+  await expect(
+    ana.page.getByRole("heading", {
+      name: "Your teacher removed you from this game",
+    }),
+  ).toBeVisible();
   await expect(ana.page.getByRole("button", { name: "More" })).toHaveCount(0);
   await expect(ana.page.getByRole("article")).toHaveCount(0);
 

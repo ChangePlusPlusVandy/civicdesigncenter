@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PUFF_COUNT, PUFF_SECONDS, puffPart } from "./dust";
+import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
 
 describe("puffPart", () => {
   it("starts near the building and spreads out as it rises", () => {
@@ -22,5 +22,15 @@ describe("puffPart", () => {
       return Math.atan2(part.z, part.x);
     });
     expect(new Set(angles.map((a) => a.toFixed(3))).size).toBe(PUFF_COUNT);
+  });
+});
+
+describe("secondsSince", () => {
+  it("starts again when the scene clock restarts, so no animation hangs", () => {
+    const start = { current: null as number | null };
+    expect(secondsSince(start, 40)).toBe(0);
+    expect(secondsSince(start, 40.5)).toBe(0.5);
+    expect(secondsSince(start, 0.25)).toBe(0);
+    expect(secondsSince(start, 1.25)).toBe(1);
   });
 });

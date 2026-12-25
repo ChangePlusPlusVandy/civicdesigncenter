@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh, MeshStandardMaterial } from "three";
 import { BUILDINGS, type PublicCity } from "@cs/idle";
 import { BuildingModel } from "./Buildings";
-import { PUFF_COUNT, PUFF_SECONDS, puffPart } from "./dust";
+import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
 import { Ball, Box } from "./parts";
 import { MapContext, MotionContext, hash, toWorld } from "./scene";
 
@@ -183,10 +183,7 @@ function Appear({
   const done = useRef(false);
   useFrame(({ clock, gl }) => {
     if (!enabled || done.current || !group.current) return;
-    // The clock restarts when the map comes back on screen.
-    if (start.current === null || clock.elapsedTime < start.current)
-      start.current = clock.elapsedTime;
-    const t = Math.min((clock.elapsedTime - start.current) / 0.5, 1);
+    const t = Math.min(secondsSince(start, clock.elapsedTime) / 0.5, 1);
     group.current.scale.setScalar(Math.max(easeOutBack(t), 0.001));
     gl.shadowMap.needsUpdate = true;
     done.current = t >= 1;
@@ -205,8 +202,7 @@ function DustPuff() {
   const [done, setDone] = useState(false);
   useFrame(({ clock }) => {
     if (done) return;
-    start.current ??= clock.elapsedTime;
-    const t = clock.elapsedTime - start.current;
+    const t = secondsSince(start, clock.elapsedTime);
     if (t >= PUFF_SECONDS) {
       setDone(true);
       return;
