@@ -131,7 +131,7 @@ The running phases are `auction`, `build` and `resolve`.
 
 ## 5. Map
 
-- RULE-030: The map is a square grid (LC2: 16×16) with 4-neighbour
+- RULE-030: The map is a grid of tiles (LC2: 16×16) with 4-neighbour
   adjacency. Tile `(x, y)` is `map.tiles[y][x]`; characters map to features
   through `map.legend`.
 - RULE-031: Each city owns one rectangular plot (LC2: 4×4). A city may place
