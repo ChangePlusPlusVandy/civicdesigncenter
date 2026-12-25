@@ -330,6 +330,8 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                                              |
 | `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)                              |
 | `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                                                |
+| `land.unlocked`          | player, system  | A city's next field of land opens               | `field` (1 or 2), `reason` (`people` or `bought`), `cost` (coins; 0 if grown)                    |
+| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (bundle)                            |
 | `research.started`       | player          | A city starts studying an idea                  | `researchId`, `cost` (coins), `doneTick`                                                         |
 | `research.completed`     | system          | A study's time is up and the idea is learned    | `researchId`                                                                                     |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                                         |

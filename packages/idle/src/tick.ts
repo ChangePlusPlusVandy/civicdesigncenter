@@ -44,6 +44,7 @@ import {
   taxRate,
   type PolicyContribution,
 } from "./policies.ts";
+import { growLand } from "./land.ts";
 import { pollutionDecay, riverCare } from "./projects.ts";
 import { finishResearch } from "./research.ts";
 import type {
@@ -157,14 +158,16 @@ function stepCities(state: IdleState): {
     riverRunoff += worked.riverRunoff;
     const lived = live(state, worked.city);
     const checked = checkGoals(lived.city);
-    cities[id] = checked.city;
-    events.push(...checked.events);
-    const net = { coins: round3(checked.city.coins - city.coins) } as Record<
+    // Fields of land open as the city grows.
+    const grown = growLand(checked.city);
+    cities[id] = grown.city;
+    events.push(...checked.events, ...grown.events);
+    const net = { coins: round3(grown.city.coins - city.coins) } as Record<
       Good | "coins",
       number
     >;
     for (const good of GOODS) {
-      net[good] = round3(checked.city.goods[good] - city.goods[good]);
+      net[good] = round3(grown.city.goods[good] - city.goods[good]);
     }
     ledgers[id] = { ...worked.ledger, ...lived.ledger, net };
   }

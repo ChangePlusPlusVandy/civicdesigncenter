@@ -17,6 +17,8 @@ import { forecastDay, type DayLedger } from "./tick.ts";
 import type { NewsItem } from "./news.ts";
 import { policiesOf, type CityPolicyId } from "./policies.ts";
 import { projectViews, type ProjectView } from "./projectView.ts";
+import { fieldsOpen } from "./land.ts";
+import { momentFor, type Moment } from "./moments.ts";
 import { researchViews, type ResearchView } from "./researchView.ts";
 import type {
   ActiveEvent,
@@ -50,6 +52,8 @@ export interface PublicCity {
   // The city's own policies: public, so the whole class sees each town's
   // choices.
   policies: CityPolicyId[];
+  // Outer fields of land open (0 to 2), so the map can grey out the rest.
+  land: number;
   // Students' names: only for the viewer's own city, or every city for the
   // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
@@ -170,6 +174,8 @@ export interface Projection {
   projects: ProjectView[];
   // Every city's research. Public: choices are for everyone to see.
   research: ResearchView[];
+  // Player only: a moment to tap on their own city's map, if one is showing.
+  myMoment: Moment | null;
 }
 
 function publicCity(
@@ -189,6 +195,7 @@ function publicCity(
     tradesCompleted: city.tradesCompleted,
     goalCount: city.goals.length,
     policies: [...policiesOf(city)],
+    land: fieldsOpen(city),
     players,
   };
 }
@@ -390,5 +397,6 @@ export function project(
     news: state.news ?? [],
     projects: projectViews(state),
     research: researchViews(state),
+    myMoment: mine ? momentFor(state, mine) : null,
   };
 }

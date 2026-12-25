@@ -40,6 +40,8 @@ import {
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { PolicyPanel } from "@/sandbox/game/play/PolicyPanel";
+import { LandPanel } from "@/sandbox/game/play/LandPanel";
+import { MomentButton } from "@/sandbox/game/play/MomentButton";
 import { ProjectsPanel } from "@/sandbox/game/play/ProjectsPanel";
 import { ResearchPanel } from "@/sandbox/game/play/ResearchPanel";
 import { ProjectCard } from "@/sandbox/game/ProjectCard";
@@ -183,6 +185,8 @@ const ACTION_SOUNDS: Partial<Record<ClientIntent["type"], Sound>> = {
   acceptTrade: "trade",
   vote: "notify",
   reflect: "notify",
+  buyLand: "build",
+  tapMoment: "coin",
 };
 
 // Game-wide moments everyone should hear.
@@ -360,6 +364,15 @@ function PlayView({
       : `Tap a green tile to build your ${BUILDINGS[placing].name}. Esc to cancel.`
     : null;
 
+  function tapMoment() {
+    const moment = state.myMoment;
+    if (moment)
+      void run(
+        { type: "tapMoment", payload: { startTick: moment.startTick } },
+        "Thanks! A little bonus for your city.",
+      );
+  }
+
   const tips = useMemo(() => advise(state, city), [state, city]);
   const tutorial = useTutorial({ state, city, tab });
   const target = tutorial.step?.target;
@@ -412,6 +425,8 @@ function PlayView({
               events={state.events.map((event) => event.kind)}
               flood={latestFlood(game.events)}
               projects={state.projects}
+              moment={state.myMoment}
+              onMomentTap={tapMoment}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
@@ -512,6 +527,12 @@ function PlayView({
           ) : state.phase === "running" && !placing ? (
             <AdvisorCard tips={tips} onAction={handleTip} />
           ) : null}
+          <MomentButton
+            moment={state.phase === "running" ? state.myMoment : null}
+            tick={state.tick}
+            speed={state.speed}
+            onTap={tapMoment}
+          />
         </header>
 
         {hint ? (
@@ -630,6 +651,7 @@ function PlayView({
               </h2>
               {tab === "build" ? (
                 <>
+                  <LandPanel city={city} run={run} />
                   {placing ? (
                     <SpotPicker
                       map={map}

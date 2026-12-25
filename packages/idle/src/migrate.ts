@@ -9,5 +9,6 @@ export function withDefaults(state: IdleState): IdleState {
     ...state,
     projects: state.projects ?? [],
     research: state.research ?? {},
+    moments: state.moments ?? {},
   };
 }

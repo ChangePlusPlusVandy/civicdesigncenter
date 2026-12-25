@@ -12,6 +12,7 @@ import type { CityId, CommonsId, MapId } from "./map.ts";
 import type { NewsItem } from "./news.ts";
 import type { CityPolicyId } from "./policies.ts";
 import type { ProjectId } from "./projects.ts";
+import type { MomentsClaimed } from "./moments.ts";
 import type { ResearchId } from "./research.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
@@ -90,6 +91,9 @@ export interface CityState {
   seasonStart: SeasonSnapshot;
   lastReport: SeasonReport | null;
   history: HistoryPoint[];
+  // Outer fields of land open (land.ts). Games saved before land unlocking
+  // have none set, and all their land is open.
+  land?: number;
 }
 
 // The river or a woods: its stocks, its pollution, and whether it has
@@ -183,6 +187,8 @@ export interface IdleState {
   projects: ProjectState[];
   // Each city's research. A city that never studied has no entry.
   research: Partial<Record<CityId, CityResearch>>;
+  // The moment each city last tapped (moments.ts), by its start tick.
+  moments: MomentsClaimed;
 }
 
 // What a student can ask to do for their own city.
@@ -202,7 +208,9 @@ export type PlayerIntent =
   | { type: "setCityPolicy"; payload: { policyId: CityPolicyId; on: boolean } }
   | { type: "reflect"; payload: { season: number; text: string } }
   | { type: "contribute"; payload: { projectId: ProjectId; give: Bundle } }
-  | { type: "research"; payload: { researchId: ResearchId } };
+  | { type: "research"; payload: { researchId: ResearchId } }
+  | { type: "buyLand"; payload: Record<string, never> }
+  | { type: "tapMoment"; payload: { startTick: number } };
 
 // What the teacher can ask to do for the whole game.
 export type TeacherIntent =
@@ -241,7 +249,8 @@ export type ErrorCode =
   | "MAX_LEVEL"
   | "STORAGE_FULL"
   | "SOLD_OUT"
-  | "TOO_MANY_OFFERS";
+  | "TOO_MANY_OFFERS"
+  | "LAND_LOCKED";
 
 // A refused intent: its code, and a message to show the student.
 export interface RuleError {

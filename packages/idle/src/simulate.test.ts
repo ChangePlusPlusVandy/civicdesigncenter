@@ -18,6 +18,8 @@ import {
   upgradeCost,
   canAfford,
 } from "./economy.ts";
+import { landProblem, nextField } from "./land.ts";
+import { momentFor } from "./moments.ts";
 import { MAP_IDS, type CityId, type MapId } from "./map.ts";
 import type { CityPolicyId } from "./policies.ts";
 import {
@@ -94,6 +96,21 @@ function chipIn(state: IdleState, city: CityState): Intent | null {
   return null;
 }
 
+// Buys the next field of land when every open tile is taken.
+function expand(state: IdleState, city: CityState): Intent | null {
+  const map = mapOf(state);
+  const free = map
+    .plotTiles(map.cityInfo(city.id))
+    .some(
+      ({ x, y }) =>
+        !landProblem(map, city, x, y) &&
+        !city.buildings.some((b) => b.x === x && b.y === y),
+    );
+  const next = nextField(city);
+  if (free || !next || city.coins < next.cost) return null;
+  return { type: "buyLand", payload: {} };
+}
+
 // The next idea on the list the city may study now, if any.
 function nextIdea(
   state: IdleState,
@@ -137,6 +154,8 @@ const sharing =
         return { type: "toggle", payload: { buildingId: dock.id } };
       }
     }
+    const land = expand(state, city);
+    if (land) return land;
     if (city.population >= housing(city) - 1) {
       const house = buildAnywhere(state, city, "house");
       if (house) return house;
@@ -542,15 +561,40 @@ describe.each(MAP_IDS)("research on the %s map", (mapId) => {
   });
 
   it("a class that saves for research reaches tier 3 in a class period", () => {
+    // 600 ticks: 20 minutes at ×1.
     for (const [path, top] of [
       [GREEN_PATH, "solar-power"],
       [INDUSTRY_PATH, "factories"],
     ] as const) {
-      const { state } = play(sharing(path, 3), 450, mapId);
+      const { state } = play(sharing(path, 3), 600, mapId);
       const learned = state.cityIds.filter((id) =>
         state.research[id]?.done.includes(top),
       );
       expect(learned.length, top).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+// Moments (docs/IDLE-PROTOTYPE.md §Moments) are a small bonus, never needed:
+// a team that taps every one gains a little and grows about the same.
+describe.each(MAP_IDS)("moments on the %s map", (mapId) => {
+  it("tapping every moment helps a little, and skipping them costs little", () => {
+    const tapper: Strategy = (state, city) => {
+      const moment = momentFor(state, city);
+      return moment
+        ? { type: "tapMoment", payload: { startTick: moment.startTick } }
+        : sustainable(state, city);
+    };
+    const tapped = play(tapper, 600, mapId);
+    const skipped = play(sustainable, 600, mapId);
+    const taps = tapped.log.filter((i) => i.type === "tapMoment").length;
+    // About one moment per city every 90 ticks: 6 or 7 each in 600 ticks.
+    expect(taps).toBeGreaterThanOrEqual(5 * 5);
+    expect(taps).toBeLessThanOrEqual(5 * 7);
+    for (const id of tapped.state.cityIds) {
+      const a = (tapped.state.cities[id] as CityState).population;
+      const b = (skipped.state.cities[id] as CityState).population;
+      expect(Math.abs(a - b), id).toBeLessThanOrEqual(3);
     }
   });
 });
