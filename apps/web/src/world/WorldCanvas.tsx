@@ -349,9 +349,6 @@ export function WorldCanvas({
         <MapContext.Provider value={map}>
           <MotionContext.Provider value={animate}>
             <Lights />
-            {shadowsFollowMotion(mode) ? null : (
-              <StaticShadows cities={cities} commons={commons} />
-            )}
             {interactive ? (
               <InteractiveCamera quarterTurns={quarterTurns} focus={myCityId} />
             ) : (
@@ -367,6 +364,9 @@ export function WorldCanvas({
             />
             <Landmarks />
             <Settlements cities={cities} />
+            {shadowsFollowMotion(mode) ? null : (
+              <StaticShadows cities={cities} commons={commons} />
+            )}
             <LabelTracker labels={labels} elements={labelElements} />
             {interactive ? (
               <TileMarkers
