@@ -744,7 +744,10 @@ describe("sandbox over sockets", () => {
       cy.events.some((e) => e.type === "market.sold" && e.actorName === "Ana"),
     );
     const team = await cy.waitFor(
-      (p) => p.team?.find((m) => m.name === "Ana")?.contribution?.market === 1,
+      // The sale and the answer can arrive in two updates.
+      (p) =>
+        p.team?.find((m) => m.name === "Ana")?.contribution?.market === 1 &&
+        p.reflections.length > 0,
     );
     expect(team.team?.map((m) => m.name).sort()).toEqual(["Ana", "Cy"]);
     expect(team.reflections[0]).toMatchObject({
