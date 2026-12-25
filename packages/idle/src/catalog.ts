@@ -20,6 +20,7 @@ import {
   type PolicyId,
 } from "./content.ts";
 import { CITY_IDS, type CommonsId } from "./map.ts";
+import { CITY_POLICY_IDS, type CityPolicyId } from "./policies.ts";
 import { isPlainText } from "./text.ts";
 
 // Bumped whenever a payload's shape changes (EVT-010).
@@ -39,6 +40,9 @@ const amount = z.number().nonnegative();
 const good = z.enum(GOODS);
 const cityId = z.enum(CITY_IDS);
 const policyId = z.enum(Object.keys(POLICIES) as PolicyId[]);
+const cityPolicyId = z.enum(
+  CITY_POLICY_IDS as [CityPolicyId, ...CityPolicyId[]],
+);
 const eventKind = z.enum(Object.keys(EVENTS) as EventKind[]);
 const commonsId = z.enum(["river", "westWoods", "eastWoods"] satisfies [
   CommonsId,
@@ -115,6 +119,10 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
   intent("declineTrade", offerRef),
   intent("cancelTrade", offerRef),
   intent("vote", z.strictObject({ policyId, yes: z.boolean() })),
+  intent(
+    "setCityPolicy",
+    z.strictObject({ policyId: cityPolicyId, on: z.boolean() }),
+  ),
   intent(
     "reflect",
     z.strictObject({
@@ -194,6 +202,11 @@ export const EVENT_SCHEMAS = {
     tally: z.partialRecord(policyId, z.strictObject({ yes: count, no: count })),
   }),
   "policy.passed": z.strictObject({ policyId }),
+  "city.policy_changed": z.strictObject({
+    policyId: cityPolicyId,
+    before: z.boolean(),
+    after: z.boolean(),
+  }),
   "season.ended": z.strictObject({ season: z.int().positive() }),
   "event.triggered": z.strictObject({
     kind: eventKind,

@@ -37,6 +37,7 @@ import {
   SeasonReportModal,
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
+import { PolicyPanel } from "@/sandbox/game/play/PolicyPanel";
 import {
   clearSession,
   loadSession,
@@ -654,7 +655,10 @@ function PlayView({
               ) : tab === "trade" ? (
                 <TradePanel game={state} city={city} run={run} />
               ) : (
-                <CityPanel game={state} city={city} events={game.events} />
+                <div className="space-y-5">
+                  <PolicyPanel game={state} city={city} run={run} />
+                  <CityPanel game={state} city={city} events={game.events} />
+                </div>
               )}
             </div>
           </>
