@@ -314,6 +314,8 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `commons.recovered`      | system          | A collapsed commons regrows enough              | `commons`                                                                     |
 | `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id)                                                              |
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                           |
+| `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)           |
+| `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                             |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                      |
 | `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                            |
 | `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                          |

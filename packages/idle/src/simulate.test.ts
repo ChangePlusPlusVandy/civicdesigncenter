@@ -4,7 +4,12 @@
 
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
-import { BUILDABLE, GOODS, type BuildableKind } from "./content.ts";
+import {
+  BUILDABLE,
+  GOODS,
+  type BuildableKind,
+  type Bundle,
+} from "./content.ts";
 import {
   housing,
   mapOf,
@@ -13,6 +18,13 @@ import {
   canAfford,
 } from "./economy.ts";
 import { MAP_IDS, type CityId, type MapId } from "./map.ts";
+import {
+  PROJECT_MIN_PEOPLE,
+  projectDone,
+  projectOwner,
+  projectRemaining,
+  type ProjectId,
+} from "./projects.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { CityState, GameEvent, IdleState, Intent } from "./types.ts";
 
@@ -46,6 +58,37 @@ function upgradeFirst(city: CityState, kinds: BuildableKind[]): Intent | null {
   return target
     ? { type: "upgrade", payload: { buildingId: target.id } }
     : null;
+}
+
+// Pays spare coins and goods into civic projects: the river's plant first,
+// then the city's library, the tram and the monument. Keeps enough back to
+// keep growing.
+const PROJECT_ORDER: ProjectId[] = [
+  "water-treatment",
+  "library",
+  "transit-line",
+  "monument",
+];
+function chipIn(state: IdleState, city: CityState): Intent | null {
+  if (city.population < PROJECT_MIN_PEOPLE) return null;
+  for (const id of PROJECT_ORDER) {
+    const owner = projectOwner(id, city.id);
+    if (projectDone(state, id, owner)) continue;
+    const gift: Bundle = {};
+    for (const [key, left] of Object.entries(
+      projectRemaining(state, id, owner),
+    )) {
+      const spare =
+        key === "coins"
+          ? city.coins - 120
+          : city.goods[key as keyof CityState["goods"]] - 40;
+      const amount = Math.min(left ?? 0, Math.floor(spare));
+      if (amount >= 1) gift[key as keyof Bundle] = amount;
+    }
+    if (Object.keys(gift).length)
+      return { type: "contribute", payload: { projectId: id, give: gift } };
+  }
+  return null;
 }
 
 // Grows steadily, runs extractors only while nature is healthy, builds parks.
@@ -86,6 +129,8 @@ const sustainable: Strategy = (state, city) => {
     const park = buildAnywhere(state, city, "park");
     if (park) return park;
   }
+  const gift = chipIn(state, city);
+  if (gift) return gift;
   if (city.goods.wood > 120)
     return { type: "marketSell", payload: { good: "wood", amount: 20 } };
   return null;
@@ -240,5 +285,34 @@ describe.each(MAP_IDS)("simulation on the %s map", (mapId) => {
       (id) => (sharedGame.state.cities[id] as CityState).population,
     );
     expect(Math.min(...shared)).toBeGreaterThan(15);
+  });
+});
+
+// Civic projects are a late-game sink: a sharing class that saves up
+// finishes both shared projects and its libraries within 600 ticks (20
+// minutes at ×1), after its cities have grown (docs/IDLE-PROTOTYPE.md
+// §Civic projects).
+describe.each(MAP_IDS)("civic projects on the %s map", (mapId) => {
+  it("a sharing class builds both shared projects in a class period", () => {
+    const { state } = play(sustainable, 600, mapId);
+    const done = (id: ProjectId, owner: CityId | null = null) =>
+      state.projects.find((p) => p.id === id && p.owner === owner)
+        ?.completedTick ?? null;
+    const plant = done("water-treatment");
+    const tram = done("transit-line");
+    expect(plant).not.toBeNull();
+    expect(tram).not.toBeNull();
+    // Not a first-minute purchase: cities grow first.
+    expect(plant).toBeGreaterThan(200);
+    const libraries = state.cityIds.filter(
+      (id) => done("library", id) !== null,
+    );
+    expect(libraries.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("free riders build nothing, and the river still collapses", () => {
+    const { state, riverCollapsed } = play(greedy, 450, mapId);
+    expect(state.projects).toEqual([]);
+    expect(riverCollapsed).toBe(true);
   });
 });

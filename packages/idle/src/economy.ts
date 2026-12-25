@@ -20,6 +20,8 @@ import {
   type Good,
 } from "./content.ts";
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
+import { outputModifiers, sumModifiers } from "./modifiers.ts";
+import { projectHappiness } from "./projects.ts";
 import type {
   Building,
   CityState,
@@ -177,6 +179,8 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   ) {
     outputFactor *= 0.5;
   }
+  // Named boosts from civic projects (modifiers.ts).
+  outputFactor *= 1 + sumModifiers(outputModifiers(state, building));
 
   const output: Partial<Record<Good, number>> = {};
   for (const good of GOODS) {
@@ -296,6 +300,7 @@ export function happinessFactors(state: IdleState, city: CityState): Factor[] {
   if (state.policies.includes("park-fund")) {
     factors.push({ label: "Shared Park Fund", value: 10 });
   }
+  factors.push(...projectHappiness(state, city));
 
   for (const commons of ["river", "westWoods", "eastWoods"] as const) {
     if (
