@@ -46,6 +46,7 @@ import {
 import { useToasts } from "@/sandbox/game/hooks";
 import { Section, Toasts } from "@/sandbox/game/ui";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
+import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
@@ -54,6 +55,8 @@ const WorldCanvas = lazy(() =>
     default: module.WorldCanvas,
   })),
 );
+
+const CITY_COUNTS = [2, 3, 4, 5];
 
 export function TeachHomePage() {
   const navigate = useNavigate();
@@ -100,7 +103,11 @@ export function TeachHomePage() {
       >
         <fieldset>
           <legend className="text-sm font-semibold">Which map?</legend>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup">
+          <div
+            className="mt-3 grid gap-2 sm:grid-cols-2"
+            role="radiogroup"
+            aria-label="Which map?"
+          >
             {MAP_IDS.map((id) => {
               const map = getMap(id);
               return (
@@ -109,7 +116,9 @@ export function TeachHomePage() {
                   type="button"
                   role="radio"
                   aria-checked={mapId === id}
+                  tabIndex={mapId === id ? 0 : -1}
                   onClick={() => setMapId(id)}
+                  onKeyDown={(e) => moveChoice(e, MAP_IDS, mapId, setMapId)}
                   className={cn(
                     "rounded-xl border-2 p-3.5 text-left transition-colors",
                     mapId === id
@@ -145,14 +154,20 @@ export function TeachHomePage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Aim for 3 to 6 students per city.
           </p>
-          <div className="mt-3 flex gap-2" role="radiogroup">
-            {[2, 3, 4, 5].map((n) => (
+          <div
+            className="mt-3 flex gap-2"
+            role="radiogroup"
+            aria-label="How many cities?"
+          >
+            {CITY_COUNTS.map((n) => (
               <button
                 key={n}
                 type="button"
                 role="radio"
                 aria-checked={cities === n}
+                tabIndex={cities === n ? 0 : -1}
                 onClick={() => setCities(n)}
+                onKeyDown={(e) => moveChoice(e, CITY_COUNTS, cities, setCities)}
                 className={cn(
                   "h-11 w-14 rounded-xl border-2 text-lg font-semibold tabular-nums transition-colors",
                   cities === n
@@ -292,6 +307,7 @@ function Console({
   return (
     <div className="min-h-dvh bg-background">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b bg-card px-5 py-4">
+        <h1 className="sr-only">Teacher console</h1>
         <div>
           <p className="text-xs text-muted-foreground">Join code</p>
           <p
@@ -339,7 +355,16 @@ function Console({
                 type="button"
                 role="radio"
                 aria-checked={state.speed === speed}
+                tabIndex={state.speed === speed ? 0 : -1}
                 onClick={() => run({ type: "setSpeed", payload: { speed } })}
+                onKeyDown={(e) =>
+                  moveChoice<number>(e, SPEEDS, state.speed, (next) =>
+                    run({
+                      type: "setSpeed",
+                      payload: { speed: next as (typeof SPEEDS)[number] },
+                    }),
+                  )
+                }
                 className={cn(
                   "rounded-lg px-2.5 py-1 text-sm font-semibold tabular-nums",
                   state.speed === speed
@@ -384,7 +409,7 @@ function Console({
         </div>
       </header>
 
-      <div className="grid gap-5 p-5 xl:grid-cols-[1fr_26rem]">
+      <main className="grid gap-5 p-5 xl:grid-cols-[1fr_26rem]">
         <div className="space-y-5">
           {state.meetingResults.length < 2 ? (
             <QuickStart state={state} joinUrl={joinUrl} />
@@ -766,7 +791,7 @@ function Console({
             </Section>
           </section>
         </div>
-      </div>
+      </main>
       <Toasts toasts={toasts} />
     </div>
   );

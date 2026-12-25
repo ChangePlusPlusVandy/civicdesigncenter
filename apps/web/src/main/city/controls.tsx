@@ -1,5 +1,6 @@
 import { Minus, Plus } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 
 // −/number/+ with typing allowed. An empty box means 0.
@@ -121,25 +122,13 @@ export function Tabs<T extends string>({
   top?: ReactNode;
   children: ReactNode;
 }) {
-  const list = useRef<HTMLDivElement>(null);
-  const move = (by: number) => {
-    const at = items.findIndex((i) => i.id === current);
-    const next = items[(at + by + items.length) % items.length]!;
-    onSelect(next.id);
-    list.current?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
-  };
   return (
     <div className={cn("flex min-h-0 min-w-0 flex-col gap-3", className)}>
       {top}
       <div
-        ref={list}
         role="tablist"
         aria-label="Your city"
         className="flex gap-1 rounded-xl border bg-card p-1"
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight") move(1);
-          if (e.key === "ArrowLeft") move(-1);
-        }}
       >
         {items.map((item) => (
           <button
@@ -151,6 +140,14 @@ export function Tabs<T extends string>({
             aria-controls="city-panel"
             tabIndex={item.id === current ? 0 : -1}
             onClick={() => onSelect(item.id)}
+            onKeyDown={(e) =>
+              moveChoice(
+                e,
+                items.map((i) => i.id),
+                current,
+                onSelect,
+              )
+            }
             className={cn(
               "flex h-11 flex-auto items-center justify-center gap-1.5 rounded-lg px-2 text-sm sm:flex-1 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring",
               item.id === current

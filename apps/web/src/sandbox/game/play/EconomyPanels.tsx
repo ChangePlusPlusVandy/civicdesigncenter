@@ -10,6 +10,7 @@ import {
   type TradeOffer,
 } from "@cs/idle";
 import { Button } from "@/components/ui/button";
+import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import { bundleIcon, bundleName, COIN } from "../format";
 import { CostChips, Section } from "../ui";
@@ -48,7 +49,9 @@ export function MarketPanel({
             type="button"
             role="radio"
             aria-checked={amount === n}
+            tabIndex={amount === n ? 0 : -1}
             onClick={() => setAmount(n)}
+            onKeyDown={(e) => moveChoice(e, AMOUNTS, amount, setAmount)}
             className={cn(
               "rounded-md px-3 py-1 text-sm font-semibold",
               amount === n

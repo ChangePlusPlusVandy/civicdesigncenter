@@ -43,7 +43,7 @@ export function ProjectorPage() {
   const joinHost = `${window.location.host}/sandbox/join`;
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
+    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
       <div className="absolute inset-y-0 left-0 right-[26rem]">
         <WebGLBoundary>
           <Suspense fallback={null}>
@@ -57,7 +57,9 @@ export function ProjectorPage() {
           </Suspense>
         </WebGLBoundary>
         <div className={cn(panel, "absolute left-4 top-4 px-5 py-3")}>
-          <p className="font-semibold text-3xl tracking-tight">City Settlers</p>
+          <h1 className="font-semibold text-3xl tracking-tight">
+            City Settlers
+          </h1>
           <p className="text-lg font-semibold text-muted-foreground">
             Season {state.season} · Day {state.tick}
             {state.phase === "paused"
@@ -170,9 +172,9 @@ export function ProjectorPage() {
 
         <section>
           <h2 className="mb-2 text-lg font-semibold">Leaderboards</h2>
-          <Leaderboards game={state} />
+          <Leaderboards game={state} level={3} />
         </section>
       </aside>
-    </div>
+    </main>
   );
 }

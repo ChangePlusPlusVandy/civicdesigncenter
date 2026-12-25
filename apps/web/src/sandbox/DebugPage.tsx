@@ -31,14 +31,14 @@ export function DebugPage() {
   const { state, status, error, events } = useGame(auth);
 
   return (
-    <div className="min-h-dvh bg-background p-4 font-mono text-xs">
+    <main className="min-h-dvh bg-background p-4 font-mono text-xs">
       <header className="flex flex-wrap items-center gap-3">
         <Link to="/" className="font-sans font-semibold">
           City Settlers
         </Link>
-        <span className="font-sans text-muted-foreground">
+        <h1 className="font-sans text-muted-foreground">
           Debug · room {code || "?"}
-        </span>
+        </h1>
         <span
           className={cn(
             "rounded-full px-2 py-0.5 font-sans font-semibold",
@@ -70,7 +70,11 @@ export function DebugPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_28rem]">
         <section>
           <h2 className="mb-2 font-sans text-sm font-semibold">Projection</h2>
-          <pre className="max-h-[80dvh] overflow-auto rounded-lg border bg-card p-3">
+          {/* Scrolls on its own, so it takes focus for the keyboard. */}
+          <pre
+            className="max-h-[80dvh] overflow-auto rounded-lg border bg-card p-3"
+            tabIndex={0}
+          >
             {state ? JSON.stringify(state, null, 2) : "Waiting for state…"}
           </pre>
         </section>
@@ -78,7 +82,10 @@ export function DebugPage() {
           <h2 className="mb-2 font-sans text-sm font-semibold">
             Event log ({events.length})
           </h2>
-          <ol className="max-h-[80dvh] space-y-1 overflow-auto rounded-lg border bg-card p-3">
+          <ol
+            className="max-h-[80dvh] space-y-1 overflow-auto rounded-lg border bg-card p-3"
+            tabIndex={0}
+          >
             {[...events].reverse().map((event) => (
               <li
                 key={event.seq}
@@ -94,6 +101,6 @@ export function DebugPage() {
           </ol>
         </section>
       </div>
-    </div>
+    </main>
   );
 }
