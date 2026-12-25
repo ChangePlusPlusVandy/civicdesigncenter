@@ -6,6 +6,7 @@ import {
   Ambience,
   ambienceMix,
   buildingSites,
+  startWhenAllowed,
   storedMute,
   type Listener,
   type Point,
@@ -137,23 +138,12 @@ function SoundOfThePlace({
   useEffect(() => {
     const play = on && !storedMute();
     engine.setOn(play);
-    if (!play || engine.started) return;
-    if (navigator.userActivation?.hasBeenActive) {
-      engine.start();
-      return;
-    }
-    const begin = () => {
-      engine.start();
-      engine.setOn(true);
-      stop();
-    };
-    const stop = () => {
-      window.removeEventListener("pointerdown", begin);
-      window.removeEventListener("keydown", begin);
-    };
-    window.addEventListener("pointerdown", begin);
-    window.addEventListener("keydown", begin);
-    return stop;
+    if (!play) return;
+    return startWhenAllowed(
+      engine,
+      window,
+      navigator.userActivation?.hasBeenActive ?? false,
+    );
   }, [engine, on]);
 
   useEffect(() => {

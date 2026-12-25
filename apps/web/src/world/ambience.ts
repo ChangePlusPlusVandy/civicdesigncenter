@@ -244,6 +244,19 @@ export class Ambience {
     return this.context !== null;
   }
 
+  // Asks the browser to play; true once it does. Until the page may make
+  // sound the browser neither starts nor refuses, so this may never settle.
+  async resume(): Promise<boolean> {
+    const { context } = this;
+    if (!context) return false;
+    try {
+      await context.resume();
+    } catch {
+      return false;
+    }
+    return context.state === "running";
+  }
+
   setOn(on: boolean): void {
     this.on = on;
     const { context, master } = this;
@@ -499,4 +512,31 @@ export class Ambience {
     osc.start(at);
     osc.stop(at + 0.12);
   }
+}
+
+// What a browser may count as the click that allows sound. The end of a tap
+// counts and its start (pointerdown) doesn't.
+const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
+
+// Starts the engine as soon as the browser allows sound: now if the page has
+// been used before (`used`), and otherwise on a tap, click or key press.
+// Keeps trying until it plays, because some browsers only allow sound asked
+// for inside the tap itself. Returns how to stop trying.
+export function startWhenAllowed(
+  engine: Pick<Ambience, "start" | "resume">,
+  page: EventTarget,
+  used: boolean,
+): () => void {
+  const begin = () => {
+    engine.start();
+    void engine.resume().then((playing) => {
+      if (playing) stop();
+    });
+  };
+  const stop = () => {
+    for (const type of GESTURES) page.removeEventListener(type, begin);
+  };
+  for (const type of GESTURES) page.addEventListener(type, begin);
+  if (used) begin();
+  return stop;
 }

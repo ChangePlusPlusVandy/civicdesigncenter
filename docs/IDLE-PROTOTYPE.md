@@ -179,7 +179,7 @@ changes no numbers (`apps/web/src/world/WorldLife.tsx`).
 The student map and the projector play a quiet synthesized soundscape (no
 audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
 
-- It starts only after a click or key press on the page, follows the
+- It starts only after a tap, click or key press on the page, follows the
   page's mute button and the device's stored mute, and pauses while the tab
   is hidden. The projector has its own mute button, which also mutes its
   stings.
