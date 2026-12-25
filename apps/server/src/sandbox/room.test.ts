@@ -32,6 +32,29 @@ function breakCity(
 
 afterEach(() => vi.restoreAllMocks());
 
+describe("GameRoom activity counts", () => {
+  it("count policy changes in a game saved before they were counted", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    const game = room.snapshot();
+    game.contributions = { [ana.player.id]: { builds: 2 } as never };
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: { game, log: [] },
+    });
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    const set = restored.act(ana, "p1", {
+      type: "setCityPolicy",
+      payload: { policyId: "low-taxes", on: true },
+    });
+    expect(set.ok).toBe(true);
+    expect(restored.roster()[0]?.contribution).toMatchObject({
+      builds: 2,
+      policies: 1,
+    });
+  });
+});
+
 describe("GameRoom failures (ARCH-093, EVT-003, EVT-030)", () => {
   it("logs an action the engine threw on as rejected with INTERNAL", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

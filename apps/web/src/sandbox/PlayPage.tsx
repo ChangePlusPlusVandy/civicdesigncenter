@@ -37,7 +37,6 @@ import {
   SeasonReportModal,
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
-import { PolicyPanel } from "@/sandbox/game/play/PolicyPanel";
 import {
   clearSession,
   loadSession,
@@ -48,6 +47,7 @@ import {
   describeEvent,
   happinessFace,
   panel,
+  refusalTone,
 } from "@/sandbox/game/format";
 import { useCelebration, useToasts } from "@/sandbox/game/hooks";
 import { Stat, Toasts } from "@/sandbox/game/ui";
@@ -194,8 +194,9 @@ function useRun(
     async (intent: ClientIntent, success?: string) => {
       const ack = await game.act(intent);
       if (!ack.ok) {
-        play("error");
-        push(ack.message, "bad");
+        const tone = refusalTone(ack.code);
+        if (tone === "bad") play("error");
+        push(ack.message, tone);
         return false;
       }
       const sound = ACTION_SOUNDS[intent.type];
@@ -655,10 +656,12 @@ function PlayView({
               ) : tab === "trade" ? (
                 <TradePanel game={state} city={city} run={run} />
               ) : (
-                <div className="space-y-5">
-                  <PolicyPanel game={state} city={city} run={run} />
-                  <CityPanel game={state} city={city} events={game.events} />
-                </div>
+                <CityPanel
+                  game={state}
+                  city={city}
+                  events={game.events}
+                  run={run}
+                />
               )}
             </div>
           </>

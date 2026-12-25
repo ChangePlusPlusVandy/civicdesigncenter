@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { COIN, describeAction, happinessFace, panel } from "../format";
 import { Meter, Section, Sparkline } from "../ui";
 import type { Run } from "./BuildPanel";
+import { PolicyPanel } from "./PolicyPanel";
 
 const CONTRIBUTION_LABELS: [keyof Contribution, string, string][] = [
   ["builds", "🏗️", "built"],
@@ -27,6 +28,7 @@ const CONTRIBUTION_LABELS: [keyof Contribution, string, string][] = [
   ["market", "🛒", "used the market"],
   ["votes", "🗳️", "voted"],
   ["reflections", "💭", "reflected"],
+  ["policies", "📜", "changed policies"],
 ];
 
 export function ContributionChips({
@@ -229,10 +231,12 @@ export function CityPanel({
   game,
   city,
   events,
+  run,
 }: {
   game: Projection;
   city: PrivateCity;
   events: LoggedEvent[];
+  run: Run;
 }) {
   const total = city.happinessFactors.reduce((sum, f) => sum + f.value, 0);
   return (
@@ -271,6 +275,10 @@ export function CityPanel({
           40 or more and there are free homes.
         </p>
       </Section>
+
+      {/* After the reasons: the tutorial and the advisor send students here
+          to see why people are happy or not. */}
+      <PolicyPanel game={game} city={city} run={run} />
 
       <Trends game={game} city={city} />
 

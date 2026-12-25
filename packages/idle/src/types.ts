@@ -205,7 +205,9 @@ export type ErrorCode =
   | "MAX_LEVEL"
   | "STORAGE_FULL"
   | "SOLD_OUT"
-  | "TOO_MANY_OFFERS";
+  | "TOO_MANY_OFFERS"
+  // A teammate got there first; the student has nothing to fix.
+  | "ALREADY_DONE";
 
 // A refused intent: its code, and a message to show the student.
 export interface RuleError {

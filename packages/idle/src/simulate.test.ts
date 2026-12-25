@@ -207,13 +207,6 @@ function score(state: IdleState): number {
   }, 0);
 }
 
-export const __play = play;
-export const __strategies = {
-  greedy: () => greedy,
-  sustainable: () => sustainable,
-  score: (s: IdleState) => score(s),
-};
-
 describe.each(MAP_IDS)("simulation on the %s map", (mapId) => {
   it("replays exactly from the same actions", () => {
     const a = play(sustainable, 120, mapId);

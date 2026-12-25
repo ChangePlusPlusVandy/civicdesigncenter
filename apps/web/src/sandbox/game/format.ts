@@ -33,6 +33,12 @@ export function bundleName(key: string): string {
   return key === "coins" ? "Coins" : GOOD_INFO[key as Good].name;
 }
 
+// A refusal is only bad news when the student has something to fix, not when
+// a teammate already did what they asked.
+export function refusalTone(code: string): Toast["tone"] {
+  return code === "ALREADY_DONE" ? "info" : "bad";
+}
+
 export function happinessFace(value: number): string {
   if (value >= 75) return "😄";
   if (value >= 55) return "🙂";
