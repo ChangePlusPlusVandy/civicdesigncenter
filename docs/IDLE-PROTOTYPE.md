@@ -141,9 +141,10 @@ spec in `packages/idle/src/map.ts`.
   to another city, rename them or remove them, and a **Lock game** button
   stops anyone new joining (403 `ROOM_LOCKED`: the student is told the
   teacher locked the game; ARCH-100). Students already in a locked game can
-  still reconnect. A new name
-  follows the same rules as a name typed to join. A finished game can't be
-  locked or unlocked.
+  still reconnect. Renaming opens a dialog with the current name; a new name
+  follows the same rules as a name typed to join, and the server's reason
+  for refusing one shows under the field. A finished game can't be locked
+  or unlocked.
 - **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a

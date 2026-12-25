@@ -1,6 +1,7 @@
 // The teacher's roster controls (REQ-109): lock the game, and move, rename or
 // remove a student.
 
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { Lock, LockOpen } from "lucide-react";
 import type {
   Ack,
@@ -10,7 +11,9 @@ import type {
   RosterEntry,
 } from "@cs/idle";
 import { Button } from "@/components/ui/button";
-import { renamePlayer, type Admin } from "@/sandbox/game/roster";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/main/ui";
+import { saveName, type Admin } from "@/sandbox/game/roster";
 
 // Locks or unlocks the game. A locked game takes nobody new; students already
 // in it can still come back. Hidden once the game has ended.
@@ -49,6 +52,127 @@ export function LockRoom({
   );
 }
 
+// The rename form's fields, without the dialog around it. `error` is the
+// server's reason the last name was refused, shown under the field.
+export function RenameForm({
+  name,
+  current,
+  error,
+  saving,
+  inputRef,
+  onChange,
+  onSubmit,
+  onCancel,
+}: {
+  name: string;
+  current: string;
+  error: string;
+  saving: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+  onChange: (name: string) => void;
+  onSubmit: (event: FormEvent) => void;
+  onCancel: () => void;
+}) {
+  const trimmed = name.trim();
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <label htmlFor="rename-name" className="text-sm font-semibold">
+        New name
+      </label>
+      <Input
+        ref={inputRef}
+        id="rename-name"
+        value={name}
+        maxLength={24}
+        autoComplete="off"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "rename-error" : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-1.5"
+      />
+      {error ? (
+        <p
+          id="rename-error"
+          role="alert"
+          className="mt-1.5 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 min-w-11"
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          className="h-11 min-w-11"
+          disabled={saving || trimmed.length < 2 || trimmed === current}
+        >
+          Save
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// Renames a student in a dialog. A refused name keeps the dialog open with
+// the server's reason; Escape, Cancel or a tap outside closes it, and focus
+// goes back to the Rename button.
+export function RenameDialog({
+  player,
+  admin,
+  onClose,
+}: {
+  player: Pick<RosterEntry, "playerId" | "name">;
+  admin: Admin;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(player.name);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Runs after the Modal inside has opened, so the field can take focus.
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    const result = await saveName(admin, player, name);
+    setSaving(false);
+    if (result.done) onClose();
+    else {
+      setError(result.error);
+      input.current?.focus();
+    }
+  }
+
+  return (
+    <Modal title={`Rename ${player.name}`} onClose={onClose} closeOnBackdrop>
+      <RenameForm
+        name={name}
+        current={player.name}
+        error={error}
+        saving={saving}
+        inputRef={input}
+        onChange={(next) => {
+          setName(next);
+          setError("");
+        }}
+        onSubmit={(event) => void submit(event)}
+        onCancel={onClose}
+      />
+    </Modal>
+  );
+}
+
 // Move, rename and remove buttons for one student in the roster.
 export function PlayerControls({
   player,
@@ -61,8 +185,9 @@ export function PlayerControls({
   admin: Admin;
   onError: (message: string) => void;
 }) {
-  const report = (ack: Ack | null) => {
-    if (ack && !ack.ok) onError(ack.message);
+  const [renaming, setRenaming] = useState(false);
+  const report = (ack: Ack) => {
+    if (!ack.ok) onError(ack.message);
   };
   return (
     <>
@@ -90,16 +215,23 @@ export function PlayerControls({
         type="button"
         className="rounded px-1 text-xs text-muted-foreground hover:text-foreground"
         aria-label={`Rename ${player.name}`}
-        onClick={async () =>
-          report(
-            await renamePlayer(admin, player, (message, current) =>
-              window.prompt(message, current),
-            ),
-          )
-        }
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          // Safari doesn't focus a clicked button, and the dialog gives focus
+          // back to whatever had it when it opened.
+          event.currentTarget.focus();
+          setRenaming(true);
+        }}
       >
         Rename
       </button>
+      {renaming ? (
+        <RenameDialog
+          player={player}
+          admin={admin}
+          onClose={() => setRenaming(false)}
+        />
+      ) : null}
       <button
         type="button"
         className="rounded px-1 text-xs text-muted-foreground hover:text-destructive"
