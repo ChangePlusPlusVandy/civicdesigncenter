@@ -20,6 +20,7 @@ export function TeachPage() {
         (who) => {
           setMe(who);
           setError("");
+          return who;
         },
         (e: Error) => setError(e.message),
       ),

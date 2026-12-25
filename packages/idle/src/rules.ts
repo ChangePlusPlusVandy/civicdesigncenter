@@ -26,6 +26,7 @@ import {
   applyBundle,
   bundleIsEmpty,
   canAfford,
+  closeOffer,
   commonsHealth,
   isBundle,
   mapOf,
@@ -37,6 +38,7 @@ import {
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
+import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
 import type {
   Actor,
@@ -405,7 +407,7 @@ function marketOrder(
       `Trade between 1 and ${MARKET.maxPerOrder} at a time.`,
     );
   }
-  const price = marketPrice(state, good);
+  const price = marketPrice(state, good, amount);
   const stock = state.market[good];
 
   if (side === "buy") {
@@ -519,13 +521,32 @@ function acceptTrade(
   const giver = state.cities[offer.from];
   if (!giver) return fail("NOT_FOUND", "That city left the game.");
   if (!canAfford(giver, offer.give)) {
+    // Naming the city here would tell the accepter what it holds
+    // (REQ-108), so this refusal is as neutral as the storage one below.
     return fail(
       "CANT_AFFORD",
-      `${mapOf(state).cityInfo(giver.id).name} can't pay that anymore.`,
+      "This trade can't go through right now. Try a different offer.",
     );
   }
   if (!canAfford(city, offer.get)) {
     return fail("CANT_AFFORD", `You need more ${missing(city, offer.get)}.`);
+  }
+  // Storage would clamp the extra away, so a swap that overfills either
+  // city is refused instead of destroying goods.
+  const takerFull = overfilled(city, offer.get, offer.give);
+  if (takerFull) {
+    return fail(
+      "STORAGE_FULL",
+      `Your storage can't hold that much ${takerFull}. Use or sell some first.`,
+    );
+  }
+  // Naming the good or the city here would tell the accepter what the other
+  // city holds (REQ-108), so this refusal stays neutral.
+  if (overfilled(giver, offer.give, offer.get)) {
+    return fail(
+      "STORAGE_FULL",
+      "This trade can't go through right now. Try a different offer.",
+    );
   }
 
   const giverAfter = {
@@ -539,9 +560,7 @@ function acceptTrade(
   let next: IdleState = {
     ...state,
     cities: { ...state.cities, [giver.id]: giverAfter, [city.id]: takerAfter },
-    offers: state.offers.map((o) =>
-      o.id === offerId ? { ...o, status: "accepted" as const } : o,
-    ),
+    offers: closeOffer(state.offers, offerId, "accepted"),
   };
   const events: GameEvent[] = [
     {
@@ -562,6 +581,19 @@ function acceptTrade(
   return ok(next, events);
 }
 
+// The first good that would end up over the storage cap after the city pays
+// `out` and receives `incoming`, or undefined if everything fits.
+function overfilled(
+  city: CityState,
+  out: Bundle,
+  incoming: Bundle,
+): Good | undefined {
+  return GOODS.find((good) => {
+    const after = city.goods[good] - (out[good] ?? 0) + (incoming[good] ?? 0);
+    return after > STORAGE_CAP && after > city.goods[good];
+  });
+}
+
 function closeTrade(
   state: IdleState,
   city: CityState,
@@ -579,9 +611,7 @@ function closeTrade(
   return ok(
     {
       ...state,
-      offers: state.offers.map((o) =>
-        o.id === offerId ? { ...o, status } : o,
-      ),
+      offers: closeOffer(state.offers, offerId, status),
     },
     [{ type: `trade.${status}`, city: city.id, payload: { offerId } }],
   );
@@ -638,6 +668,9 @@ function reflect(
       "BAD_REQUEST",
       `Write 1 to ${REFLECTION_MAX_LENGTH} characters.`,
     );
+  }
+  if (!isPlainText(text, true)) {
+    return fail("BAD_REQUEST", "Take out hidden or special characters.");
   }
   if (!Number.isInteger(season) || season < 1 || season > state.season) {
     return fail("BAD_REQUEST", "That season hasn't happened yet.");
@@ -709,7 +742,10 @@ function teacherAction(state: IdleState, intent: Intent): ReduceResult {
     case "end":
       if (state.phase === "ended")
         return fail("WRONG_PHASE", "The game already ended.");
-      return ok(phase("ended"), [event("game.ended", { reason: "teacher" })]);
+      // Ending during a Town Meeting closes it without a vote result.
+      return ok({ ...phase("ended"), meeting: null }, [
+        event("game.ended", { reason: "teacher" }),
+      ]);
     default:
       return fail("NOT_ALLOWED", `Teachers can't ${intent.type}.`);
   }
