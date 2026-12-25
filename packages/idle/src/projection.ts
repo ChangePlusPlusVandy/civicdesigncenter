@@ -21,6 +21,8 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
 import { projectViews, type ProjectView } from "./projectView.ts";
+import { fieldsOpen } from "./land.ts";
+import { momentFor, type Moment } from "./moments.ts";
 import { researchViews, type ResearchView } from "./researchView.ts";
 import type {
   ActiveEvent,
@@ -51,6 +53,8 @@ export interface PublicCity {
   buildings: Building[];
   tradesCompleted: number;
   goalCount: number;
+  // Outer fields of land open (0 to 2), so the map can grey out the rest.
+  land: number;
   // Students' names: only for the viewer's own city, or every city for the
   // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
@@ -162,6 +166,8 @@ export interface Projection {
   projects: ProjectView[];
   // Every city's research. Public: choices are for everyone to see.
   research: ResearchView[];
+  // Player only: a moment to tap on their own city's map, if one is showing.
+  myMoment: Moment | null;
 }
 
 function publicCity(
@@ -180,6 +186,7 @@ function publicCity(
     buildings: city.buildings,
     tradesCompleted: city.tradesCompleted,
     goalCount: city.goals.length,
+    land: fieldsOpen(city),
     players,
   };
 }
@@ -375,5 +382,6 @@ export function project(
     leaderboards: leaderboards(cities),
     projects: projectViews(state),
     research: researchViews(state),
+    myMoment: mine ? momentFor(state, mine) : null,
   };
 }

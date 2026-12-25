@@ -39,6 +39,7 @@ import {
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
 import { contribute } from "./projectRules.ts";
+import { buyLand, tapMoment } from "./landRules.ts";
 import { startResearch } from "./researchRules.ts";
 import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
@@ -92,6 +93,7 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
       seasonStart: { population: 0, coins: 0, happiness: 0, pollution: 0 },
       lastReport: null,
       history: [],
+      land: 0,
     };
     cities[id] = { ...city, seasonStart: snapshot(city) };
   }
@@ -130,6 +132,7 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
     reflections: [],
     projects: [],
     research: {},
+    moments: {},
   };
   return { ...state, seasonStartHealth: healthSnapshot(state) };
 }
@@ -192,6 +195,8 @@ const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
   reflect: ["running", "paused", "meeting", "ended"],
   contribute: RUNNING,
   research: RUNNING,
+  buyLand: RUNNING,
+  tapMoment: RUNNING,
 };
 
 // Applies one intent from one actor. Returns the next state and the events it
@@ -276,6 +281,10 @@ export function reduce(
       return contribute(state, city, intent.payload);
     case "research":
       return startResearch(state, city, intent.payload);
+    case "buyLand":
+      return buyLand(state, city);
+    case "tapMoment":
+      return tapMoment(state, city, intent.payload);
   }
   return fail("NOT_ALLOWED", `Players can't ${intent.type}.`);
 }

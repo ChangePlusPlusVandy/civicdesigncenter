@@ -19,6 +19,7 @@ import {
   type Bundle,
   type Good,
 } from "./content.ts";
+import { landProblem } from "./land.ts";
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
 import {
   extraHappiness,
@@ -407,7 +408,7 @@ export function regionHealth(state: IdleState): number {
 export type BuildingCity = Pick<
   CityState,
   "id" | "coins" | "goods" | "buildings"
->;
+> & { land?: number };
 
 // Why a building can't go on this cell (off the map, not the city's land,
 // taken, needs water or woods next to it, or too expensive), or null if it can.
@@ -435,6 +436,9 @@ export function placementProblem(
       message: `That land belongs to ${owner.name}.`,
     };
   }
+  // Outer fields open as the city grows (land.ts).
+  const locked = landProblem(map, city, x, y);
+  if (locked) return locked;
   if (city.buildings.some((building) => building.x === x && building.y === y)) {
     return { code: "OCCUPIED", message: "Something is already built there." };
   }

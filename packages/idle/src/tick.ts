@@ -35,6 +35,7 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId } from "./map.ts";
 import { checkGoals } from "./goals.ts";
+import { growLand } from "./land.ts";
 import { pollutionDecay, riverCare } from "./projects.ts";
 import { finishResearch } from "./research.ts";
 import type {
@@ -76,8 +77,10 @@ export function runTick(state: IdleState): ReduceResult {
     riverRunoff += worked.riverRunoff;
     const lived = live(state, worked.city);
     const checked = checkGoals(lived);
-    cities[id] = checked.city;
-    events.push(...checked.events);
+    // Fields of land open as the city grows.
+    const grown = growLand(checked.city);
+    cities[id] = grown.city;
+    events.push(...checked.events, ...grown.events);
   }
 
   // Pollution from riverside cities drifts into the river; then it slowly clears.

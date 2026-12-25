@@ -21,6 +21,8 @@ import {
 } from "./content.ts";
 import { CITY_IDS, type CommonsId } from "./map.ts";
 import { PROJECT_IDS } from "./projects.ts";
+import { LAND_FIELDS } from "./land.ts";
+import { MOMENTS, type MomentKind } from "./moments.ts";
 import { RESEARCH_IDS } from "./research.ts";
 import { isPlainText } from "./text.ts";
 
@@ -128,6 +130,8 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
   ),
   intent("contribute", z.strictObject({ projectId, give: bundle })),
   intent("research", z.strictObject({ researchId })),
+  intent("buyLand", z.strictObject({})),
+  intent("tapMoment", z.strictObject({ startTick: count })),
   bare("start"),
   bare("pause"),
   bare("resume"),
@@ -229,6 +233,16 @@ export const EVENT_SCHEMAS = {
     doneTick: count,
   }),
   "research.completed": z.strictObject({ researchId }),
+  "land.unlocked": z.strictObject({
+    field: z.int().min(1).max(LAND_FIELDS.length),
+    reason: z.enum(["people", "bought"]),
+    cost: count,
+  }),
+  "moment.claimed": z.strictObject({
+    kind: z.enum(Object.keys(MOMENTS) as MomentKind[]),
+    startTick: count,
+    reward: bundle,
+  }),
   "teacher.player_moved": z.strictObject({
     playerId: id,
     before: cityId,

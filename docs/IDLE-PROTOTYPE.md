@@ -203,8 +203,8 @@ their next tier-1 or tier-2 research, then keep 200 coins and 40 of each
 good back and pay the rest in) finishes both shared projects within 600
 ticks (20 minutes at ×1) on every map, after its cities have grown, and that
 free riders (the greedy bots) build nothing. One run, studying Green
-growth: the Water Treatment Plant was finished at tick 366 on The Valley and
-423 in Nashville; the Transit Line at 470 and 535; libraries from tick 417.
+growth: the Water Treatment Plant was finished at tick 383 on The Valley and
+432 in Nashville; the Transit Line at 484 and 541; libraries from tick 432.
 Saved games from before projects existed come back with none paid.
 
 All numbers live in `packages/idle/src/projects.ts`.
@@ -242,12 +242,62 @@ later (one day is one tick). Research opens when a city has 8 people.
 
 The simulation plays the same sharing class twice, once studying each
 branch, for 600 ticks. Heavy industry makes more, so it pays for the Water
-Treatment Plant sooner (tick 342 against 366 on The Valley, 393 against 423
+Treatment Plant sooner (tick 356 against 383 on The Valley, 407 against 432
 in Nashville), while Green growth keeps nature healthier (region health 93
-against 78, and 95 against 83). Every city learns tier 2 of its branch, and
-a class that saves for research reaches tier 3 by tick 450.
+against 78, and 94 against 83). Every city learns tier 2 of its branch, and
+a class that saves for research reaches tier 3 within the 600 ticks.
 
 All numbers live in `packages/idle/src/research.ts`.
+
+## Land
+
+A city starts with the land around its town hall: the hall and the 8 cells
+next to it. The rest of its fence opens in two outer fields, in order:
+
+| Field | Which cells                                  | Opens for free at | Or buy it earlier for |
+| ----- | -------------------------------------------- | ----------------- | --------------------- |
+| 1     | The cells two or more rows from the hall     | 8 people          | 40 coins              |
+| 2     | The rest (two or more columns from the hall) | 14 people         | 120 coins             |
+
+- A field opens on the first tick the city has enough people, or at once
+  when a student buys it from the top of the **Build** tab. Field 2 can't
+  open before field 1.
+- Building on a locked cell is refused with `LAND_LOCKED` and a message
+  saying what opens it. The spot picker and the map's green tiles leave
+  locked cells out, because they use the same check.
+- On the map, locked cells are greyed out with a padlock on every city, so
+  the class can watch towns grow. A student's own locked fields also have a
+  tag such as "🔒 8 people or 40 coins".
+- Games saved before land unlocking come back with all their land open.
+
+The sharing bots grow into field 1 by tick 150 and field 2 by tick 300
+without buying, so the balance above already includes land. The
+greedy class can't fit its docks and camps on the home land of most
+cities, stays small, and still empties the river.
+
+## Moments
+
+Now and then something small happens on a student's own map: a trade cart
+passing by (tap to wave it in: +10 coins) or neighbors offering to help with
+the harvest (+6 food). Each city gets one every 90 ticks (3 minutes at ×1),
+taking turns between the two, and each stays for 20 ticks (40 seconds at
+×1). The first comes after tick 30, and cities' moments are spread apart.
+
+- The schedule comes from the tick, so it is the same on every device and
+  replays exactly. The server checks a tap (`tapMoment`) against the moment
+  showing now; a late, repeated or made-up tap is refused with `NOT_FOUND`.
+  One tap per moment for the whole team.
+- A moment shows on the city's open land, as a small model with a bobbing
+  marker, and as a button beside the map with the time left, so it works
+  with a keyboard or screen reader. It is only in that city's players'
+  projections: other cities, the teacher and the projector never see it,
+  so it is never a race.
+- It's never needed. The simulation plays a class that taps every moment
+  (32 taps in 600 ticks) against one that taps none: population ends the
+  same and the shared projects finish about 10 to 18 ticks sooner.
+
+All numbers live in `packages/idle/src/land.ts` and
+`packages/idle/src/moments.ts`.
 
 ## Layout
 
