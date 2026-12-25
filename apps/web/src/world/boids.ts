@@ -61,8 +61,11 @@ export const BOIDS = {
   separation: 2.4,
   alignment: 1.1,
   cohesion: 0.45,
-  // Pull back inside the bounds, per unit outside them.
-  bounds: 3,
+  // Pull back over the woods, per unit past `edge` (a share of the radius).
+  // It starts well inside, and is strong enough to turn a bird at full speed
+  // over the smallest woods, so flocks don't drift over the river.
+  bounds: 8,
+  edge: 0.7,
   // Sideways push around the flock's centre, so it circles.
   circling: 0.35,
   wander: 0.5,
@@ -175,8 +178,9 @@ function step(flock: Flock, dt: number, n: number) {
     const ox = px[i]! - bounds.x;
     const oz = pz[i]! - bounds.z;
     const r = Math.hypot(ox, oz);
-    if (r > bounds.radius) {
-      const out = (r - bounds.radius) / r;
+    const edge = bounds.radius * BOIDS.edge;
+    if (r > edge) {
+      const out = (r - edge) / r;
       fx -= ox * out * BOIDS.bounds;
       fz -= oz * out * BOIDS.bounds;
     }
