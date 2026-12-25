@@ -3,7 +3,13 @@
 // a scenario path that uses ids, not positions, for anything with an id, so a
 // key stays right when buildings or cities are switched off.
 
-import { ScenarioSchema, STAT_IDS, type Scenario } from "@cs/shared";
+import {
+  SCENARIO_RANGES,
+  ScenarioSchema,
+  STAT_IDS,
+  type Range,
+  type Scenario,
+} from "@cs/shared";
 import { kindLook, resourceName } from "../../look";
 
 export type Draft = {
@@ -65,7 +71,7 @@ export function getAt(root: unknown, key: string): unknown {
 // Lists of amounts leave out what is 0, as the built-in scenarios do.
 const SPARSE = new Set(["upkeep", "output", "draws", "affects", "bonusOutput"]);
 
-export function setAt<T>(root: T, key: string, value: unknown): T {
+function setAt<T>(root: T, key: string, value: unknown): T {
   return set(root, key.split("."), value) as T;
 }
 
@@ -146,41 +152,36 @@ export function resetSection(draft: Draft, section: SectionId): Draft {
 
 // --- Limits and problems
 
-export type Range = { min: number; max: number; step: number };
-const whole = (min: number, max: number): Range => ({ min, max, step: 1 });
-
-// The sensible range of every number a teacher can edit: never wider than the
-// schema allows, so what passes here passes there.
+// The range of every number a teacher can edit. The scenario schema enforces
+// the same ranges (RULE-122), so what passes here passes there.
+const R = SCENARIO_RANGES;
 const RANGES: [pattern: string, range: Range][] = [
-  ["start.resources.*", whole(0, 999)],
-  ["start.stats.*", whole(0, 999)],
-  ["auction.lots.*", whole(1, 50)],
-  ["auction.minBid", whole(1, 99)],
-  ["auction.tieCost", whole(0, 99)],
-  ["buildings.*.workers", whole(0, 99)],
-  ["buildings.*.upkeep.*", whole(0, 99)],
-  ["buildings.*.output.*", whole(-99, 99)],
-  ["buildings.*.adjacency.draws.*", whole(0, 99)],
-  ["buildings.*.adjacency.affects.*", whole(-99, 99)],
-  ["buildings.*.adjacency.bonusOutput.*", whole(-99, 99)],
-  ["features.*.stocks.*", whole(0, 9999)],
-  ["features.*.regrowth.*.*", { min: 0, max: 10, step: 0.1 }],
-  [
-    "features.*.regrowth.*.penalties.*.perUnit",
-    { min: 0, max: 10, step: 0.01 },
-  ],
-  ["features.*.regrowth.*.penalties.*.above", whole(0, 9999)],
-  ["features.*.regrowth.*.penalties.*.divisor", whole(1, 9999)],
-  ["features.*.regrowth.*.penalties.*.step", { min: 0, max: 10, step: 0.1 }],
-  ["features.*.regrowth.*.penalties.*.below", whole(0, 9999)],
-  ["stats.peoplePerFood", whole(1, 99)],
-  ["stats.happiness.*", { min: 0, max: 100, step: 0.1 }],
-  ["stats.population.*", { min: 0, max: 100, step: 0.1 }],
-  ["stats.pollutionDecay", whole(0, 99)],
-  ["stats.crowding.divisor", whole(1, 99)],
-  ["stats.crowding.*", whole(0, 999)],
-  ["stats.spread.toCityAbove", whole(0, 999)],
-  ["stats.spread.*", whole(1, 99)],
+  ["start.resources.*", R.startResource],
+  ["start.stats.*", R.startStat],
+  ["auction.lots.*", R.lots],
+  ["auction.minBid", R.minBid],
+  ["auction.tieCost", R.tieCost],
+  ["buildings.*.workers", R.workers],
+  ["buildings.*.upkeep.*", R.upkeep],
+  ["buildings.*.output.*", R.output],
+  ["buildings.*.adjacency.draws.*", R.draws],
+  ["buildings.*.adjacency.affects.*", R.affects],
+  ["buildings.*.adjacency.bonusOutput.*", R.bonusOutput],
+  ["features.*.stocks.*", R.stock],
+  ["features.*.regrowth.*.*", R.regrowth],
+  ["features.*.regrowth.*.penalties.*.perUnit", R.perUnit],
+  ["features.*.regrowth.*.penalties.*.above", R.above],
+  ["features.*.regrowth.*.penalties.*.divisor", R.divisor],
+  ["features.*.regrowth.*.penalties.*.step", R.step],
+  ["features.*.regrowth.*.penalties.*.below", R.below],
+  ["stats.peoplePerFood", R.peoplePerFood],
+  ["stats.happiness.*", R.threshold],
+  ["stats.population.*", R.threshold],
+  ["stats.pollutionDecay", R.pollutionDecay],
+  ["stats.crowding.divisor", R.crowdingDivisor],
+  ["stats.crowding.*", R.crowding],
+  ["stats.spread.toCityAbove", R.toCityAbove],
+  ["stats.spread.*", R.spreadDivisor],
 ];
 
 const matches = (pattern: string, key: string) => {
