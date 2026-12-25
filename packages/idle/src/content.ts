@@ -235,6 +235,74 @@ export const SOFT_CAP: readonly { from: number; factor: number }[] = [
   { from: 7, factor: 0.7 },
 ];
 
+// Adjacency: buildings right next to each other (the four sides, as LC2
+// counts neighbors) help or hurt each other. Each rule changes the building
+// of `kinds` once per neighbor of `near`, counting at most `max` neighbors.
+// Happiness is in points for the city; output and pollution in percent for
+// that building.
+export interface AdjacencyRule {
+  kinds: readonly BuildingKind[];
+  near: readonly BuildingKind[];
+  stat: "happiness" | "output" | "pollution";
+  amount: number;
+  max: number;
+  // Shown to students: "+2 happy from Park next door".
+  source: string;
+}
+
+export const ADJACENCY: readonly AdjacencyRule[] = [
+  {
+    kinds: ["house"],
+    near: ["park"],
+    stat: "happiness",
+    amount: 2,
+    max: 2,
+    source: "Park next door",
+  },
+  {
+    kinds: ["house"],
+    near: ["clay-pit", "copper-mine"],
+    stat: "happiness",
+    amount: -3,
+    max: 2,
+    source: "Noisy pit or mine next door",
+  },
+  {
+    kinds: ["farm"],
+    near: ["farm"],
+    stat: "output",
+    amount: 10,
+    max: 2,
+    source: "Farm next door shares tools",
+  },
+  {
+    kinds: ["clay-pit", "copper-mine"],
+    near: ["clay-pit", "copper-mine"],
+    stat: "pollution",
+    amount: -10,
+    max: 2,
+    source: "Industry next door shares a road",
+  },
+];
+// The most a city's happiness can rise or fall from homes' neighbors, each
+// way.
+export const ADJACENCY_HAPPINESS_CAP = 10;
+
+// Coverage: a park looks after the homes within `reach` steps of it
+// (counting steps along rows and columns, so reach 2 is a diamond). Each
+// house with no park in reach costs the city `happiness` points, down to
+// `cap`. Fewer happy people pay less tax, so uncovered homes pay less.
+export const COVERAGE = {
+  by: ["park"] as readonly BuildingKind[],
+  reach: 2,
+  happiness: -2,
+  cap: -10,
+};
+
+// Demand: "Need more jobs" shows when this many people or more have no job
+// (the same line as the "People need jobs" happiness reason).
+export const JOBLESS_LIMIT = 4;
+
 // What every city starts the game with.
 export const START = {
   coins: 60,

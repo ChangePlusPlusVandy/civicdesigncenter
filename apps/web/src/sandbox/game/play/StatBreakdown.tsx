@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { GOODS, GOOD_INFO, type Phase, type PrivateCity } from "@cs/idle";
 import {
@@ -20,11 +20,14 @@ export function StatBar({
   city,
   phase,
   onShowCity,
+  children,
 }: {
   city: PrivateCity;
   phase: Phase;
   // Opens the City tab, which lists happiness in full.
   onShowCity?: () => void;
+  // Shown after the stats, in the same row (the homes/jobs hint).
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState<StatId | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -136,6 +139,7 @@ export function StatBar({
             <span className="sr-only">. Where it comes from</span>
           </button>
         ))}
+        {children}
       </div>
       {open ? (
         <BreakdownPopover

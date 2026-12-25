@@ -85,6 +85,7 @@ import {
 } from "./scene";
 import { Rain } from "./Rain";
 import { Settlements } from "./Settlements";
+import { CoverageRings } from "./CoverageRings";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
 import { WorldLife } from "./WorldLife";
 import { cityStory } from "./storyCues";
@@ -950,6 +951,7 @@ export function WorldCanvas({
                 <StaticShadows cities={cities} commons={commons} />
               )}
               <LabelTracker labels={labels} elements={labelElements} />
+              {interactive ? <CoverageRings /> : null}
               {interactive ? (
                 <TileMarkers
                   hovered={hovered}
