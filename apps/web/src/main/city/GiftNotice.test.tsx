@@ -39,23 +39,24 @@ describe("GiftNotice", () => {
     };
 
     // What arrived before the page opened is not news.
-    expect(show(before).html).not.toContain("gave you");
+    expect(show(before).html).not.toContain("You got");
 
     // Green gives red 2 clay; red gives pink 1, which red is not told about.
     const later = [...before, gift("green", "red", 2), gift("red", "pink", 1)];
     const { tree, html } = show(later);
     expect(html).toContain("Green City");
-    expect(html).toContain("gave you 2 clay");
+    expect(html).toContain("You got 2 clay");
     expect(html).not.toContain("9 clay");
     expect(html).not.toContain("Pink City");
     expect(html).toContain('aria-live="polite"');
 
     // OK marks them read, which only this page remembers: nothing is sent.
-    const ok = elementsOf(tree).find((e) => e.props.onClick)!;
-    ok.props.onClick();
-    expect(show(later).html).not.toContain("gave you");
+    // The banner's OK button calls its onDismiss (GiftBanner, REQ-025).
+    const banner = elementsOf(tree).find((e) => e.props.onDismiss)!;
+    banner.props.onDismiss();
+    expect(show(later).html).not.toContain("You got");
     const next = [...later, gift("blue", "red", 1)];
-    expect(show(next).html).toContain("gave you 1 clay");
+    expect(show(next).html).toContain("You got 1 clay");
     expect(show(next).html).not.toContain("2 clay");
   });
 });
