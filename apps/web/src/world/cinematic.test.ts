@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { arrivalFrom, easeInOutCubic, poseAt, type Pose } from "./cinematic";
+
+describe("easeInOutCubic", () => {
+  it("starts and ends still, and passes the middle at half way", () => {
+    expect(easeInOutCubic(0)).toBe(0);
+    expect(easeInOutCubic(0.5)).toBe(0.5);
+    expect(easeInOutCubic(1)).toBe(1);
+    // Slow at the ends, fast in the middle.
+    expect(easeInOutCubic(0.1)).toBeLessThan(0.1);
+    expect(easeInOutCubic(0.9)).toBeGreaterThan(0.9);
+  });
+
+  it("holds at the ends when a frame overshoots", () => {
+    expect(easeInOutCubic(-0.2)).toBe(0);
+    expect(easeInOutCubic(1.3)).toBe(1);
+  });
+});
+
+describe("the arrival shot", () => {
+  const city: Pose = { x: 4, z: -3, zoom: 38, yaw: Math.PI / 4 };
+  const wide = arrivalFrom(city, 18);
+
+  it("opens on the middle of the whole map, turned a little", () => {
+    expect(wide).toMatchObject({ x: 0, z: 0, zoom: 18 });
+    expect(wide.yaw).toBeLessThan(city.yaw);
+  });
+
+  it("ends exactly on the city, and stays there after the last frame", () => {
+    expect(poseAt(wide, city, 1)).toEqual(city);
+    expect(poseAt(wide, city, 1.4)).toEqual(city);
+    expect(poseAt(wide, city, 0)).toEqual(wide);
+  });
+
+  it("moves every part of the pose together", () => {
+    const half = poseAt(wide, city, 0.5);
+    expect(half.x).toBeCloseTo(2);
+    expect(half.z).toBeCloseTo(-1.5);
+    expect(half.zoom).toBeCloseTo(28);
+    expect(half.yaw).toBeCloseTo((wide.yaw + city.yaw) / 2);
+  });
+});

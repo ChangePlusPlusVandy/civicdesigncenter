@@ -19,6 +19,7 @@ import {
   Popup,
   type Label,
 } from "./Labels";
+import { ARRIVAL_SECONDS, arrivalFrom, poseAt, type Pose } from "./cinematic";
 import { Landmarks } from "./Landmarks";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
@@ -72,10 +73,14 @@ function BackdropCamera() {
 interface ControlsLike {
   target: Vector3;
   update(): void;
+  addEventListener(type: "start", listener: () => void): void;
+  removeEventListener(type: "start", listener: () => void): void;
 }
 
 // Pan and zoom only; rotation snaps in quarter turns so nobody gets lost.
-// With `focus`, starts zoomed in on that city.
+// With `focus`, opens on the whole map and glides down into that city (the
+// arrival shot); any drag, pinch or scroll takes over at once, and reduced
+// motion starts in the city.
 function InteractiveCamera({
   quarterTurns,
   focus,
@@ -91,16 +96,27 @@ function InteractiveCamera({
   const controls = useThree((state) => state.controls) as ControlsLike | null;
   const yaw = useRef(BASE_YAW);
   const focused = useRef(false);
+  const arrival = useRef<{ from: Pose; to: Pose; t: number } | null>(null);
   // Leave room for the panels above and below the map.
   const fit = Math.min(size.width / 26, size.height / 22);
 
   useLayoutEffect(() => {
     const { camera } = get();
-    camera.zoom = focus ? fit * 1.9 : fit;
+    camera.zoom = focus ? fit * (animate ? 0.9 : 1.9) : fit;
     camera.updateProjectionMatrix();
-  }, [get, fit, focus]);
+  }, [get, fit, focus, animate]);
 
   useEffect(() => invalidate(), [quarterTurns, invalidate]);
+
+  // The student takes the camera: the arrival shot stops where it is.
+  useEffect(() => {
+    if (!controls) return;
+    const stop = () => {
+      arrival.current = null;
+    };
+    controls.addEventListener("start", stop);
+    return () => controls.removeEventListener("start", stop);
+  }, [controls]);
 
   useFrame(({ camera }, delta) => {
     if (!controls) return;
@@ -113,10 +129,30 @@ function InteractiveCamera({
         plot.x + (plot.width - 1) / 2,
         plot.y + (plot.height - 1) / 2,
       );
-      target.set(x, 0, z);
-      camera.position.set(...orbit(yaw.current, x, z));
+      if (animate) {
+        const to = { x, z, zoom: fit * 1.9, yaw: yaw.current };
+        arrival.current = { from: arrivalFrom(to, fit * 0.9), to, t: 0 };
+      } else {
+        target.set(x, 0, z);
+        camera.position.set(...orbit(yaw.current, x, z));
+        camera.lookAt(target);
+        controls.update();
+      }
+    }
+
+    const shot = arrival.current;
+    if (shot) {
+      shot.t += delta / ARRIVAL_SECONDS;
+      const pose = poseAt(shot.from, shot.to, shot.t);
+      yaw.current = pose.yaw;
+      target.set(pose.x, 0, pose.z);
+      camera.zoom = pose.zoom;
+      camera.updateProjectionMatrix();
+      camera.position.set(...orbit(pose.yaw, pose.x, pose.z));
       camera.lookAt(target);
       controls.update();
+      if (shot.t >= 1) arrival.current = null;
+      return;
     }
 
     const x = Math.min(Math.max(target.x, -PAN_LIMIT), PAN_LIMIT);

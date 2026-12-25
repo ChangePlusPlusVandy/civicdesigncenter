@@ -53,6 +53,10 @@ spec in `packages/idle/src/map.ts`.
 
 ## Each student's experience
 
+- **An arrival shot.** The map opens on the whole region, turned a little,
+  and the camera glides down into the student's city over about 2.5 s. Any
+  drag, pinch or scroll takes the camera at once, and with reduced motion the
+  map opens on the city.
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
