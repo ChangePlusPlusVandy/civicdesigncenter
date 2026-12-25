@@ -670,11 +670,3 @@ describe("seed", () => {
     expect(await db.$count(events)).toBe(4);
   });
 });
-
-// Add these once the game logic exists
-test.todo(
-  "applying an action inserts an event and bumps snapshots.version in one transaction",
-);
-test.todo(
-  "two concurrent actions on the same version: one succeeds, the other is rejected",
-);
