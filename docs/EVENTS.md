@@ -287,6 +287,9 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
   payload, no `participantId` and no `city`, and its error code
   (`BAD_NAME`, `NAME_TAKEN`, `GAME_ENDED`, `ROOM_LOCKED` or `GAME_FULL`). A
   join to a code no game holds is not logged.
+- EVT-041: Town Crier stories (IDLE-PROTOTYPE "The Town Crier") are not
+  logged. They are written from logged events and the game state and kept
+  in the state, so they add no event types.
 
 ### 7.3 Event types
 

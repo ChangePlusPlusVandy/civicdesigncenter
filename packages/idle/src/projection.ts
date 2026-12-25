@@ -14,6 +14,7 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
 import { forecastDay, type DayLedger } from "./tick.ts";
+import type { NewsItem } from "./news.ts";
 import type {
   ActiveEvent,
   Building,
@@ -156,6 +157,9 @@ export interface Projection {
   availablePolicies: PolicyId[];
   events: ActiveEvent[];
   leaderboards: Leaderboard[];
+  // The Town Crier, oldest first. The same for every audience: stories use
+  // only public facts and no names (news.ts).
+  news: NewsItem[];
 }
 
 function publicCity(
@@ -372,5 +376,6 @@ export function project(
     ),
     events: state.events,
     leaderboards: leaderboards(cities),
+    news: state.news ?? [],
   };
 }

@@ -9,6 +9,7 @@ import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
 import { isMuted, setMuted } from "@/lib/sound";
+import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -139,6 +140,12 @@ export function ProjectorPage() {
                 : ""}
           </p>
         </div>
+        <NewsFeed
+          variant="projector"
+          news={state.news}
+          cities={state.cities}
+          className="absolute right-4 top-4 w-[min(40rem,55%)]"
+        />
         {state.events.length ? (
           <div className="absolute inset-x-0 bottom-6 flex justify-center">
             <p className={cn(panel, "px-6 py-3 text-2xl font-semibold")}>

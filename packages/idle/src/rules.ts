@@ -38,6 +38,7 @@ import {
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
+import { addNews } from "./news.ts";
 import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
 import type {
@@ -127,6 +128,7 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
     regionHistory: [],
     reflections: [],
     locked: false,
+    news: [],
   };
   return { ...state, seasonStartHealth: healthSnapshot(state) };
 }
@@ -193,7 +195,18 @@ const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
 // caused, or a RuleError with no change. Only the system may tick, teachers run
 // the game, and players act for their own city in the right phase (ARCH-084).
 // Never throws on bad input; the server also validates first (ARCH-081).
+// Every accepted change also runs past the Town Crier (news.ts).
 export function reduce(
+  state: IdleState,
+  actor: Actor,
+  intent: Intent,
+): ReduceResult {
+  const result = applyIntent(state, actor, intent);
+  if (!result.ok) return result;
+  return { ...result, state: addNews(state, result.state, result.events) };
+}
+
+function applyIntent(
   state: IdleState,
   actor: Actor,
   intent: Intent,

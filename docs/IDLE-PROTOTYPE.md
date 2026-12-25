@@ -259,6 +259,57 @@ reports (`world/quality.ts`):
 - Camera moves, the light's fades and the shake use the frame time, so they
   take the same time at any frame rate.
 
+## The Town Crier
+
+A local news feed, written by the game from what just happened
+(`packages/idle/src/news.ts`). Each story is a short headline, one or two
+sentences on why it happened, and sometimes a resident's reaction, such as:
+
+> **Germantown fishers say the Cumberland River smells worse this week**
+> Smoke from riverside towns drifts into the water, most of all from The
+> Gulch (pollution 14). Dirty water makes fish grow back more slowly.
+
+- **What makes the news.** The game starting; Town Meeting results with the
+  tally; drought, festival and flood; the river or a woods collapsing or
+  recovering; fish, trees or animals falling under 50% and 25% of what the
+  commons holds, or back over 50%; region health falling under 50% or 25%,
+  or back over 50%; the river's pollution passing 10 or 20, or falling under
+  5; a city's pollution passing 10 or 20, or falling under 5; a city's
+  happiness falling under 40; goals; a fishing dock, lumber camp or hunting
+  lodge being built (with how much everyone now takes from that commons
+  against the most it can regrow) and copper mines; a city stopping one of
+  those to rest the commons; and a city's 3rd, 5th and 10th trade.
+- **True, with the cause.** Every number in a story is read from the game
+  at that moment: how many docks are fishing, how many fish a day they take,
+  how many the river can regrow at best, which buildings make a city's
+  smoke, the biggest reason a city is unhappy. A story whose real cause
+  can't be told publicly isn't written: a city unhappy mostly from hunger
+  gets no story, since that would tell other cities what it holds.
+- **Public facts only, no names.** Stories use only what the projector may
+  show: city names, buildings, people, happiness, pollution, the river and
+  woods, events and meeting results. Never coins, goods, trade offers or a
+  trade partner, and never students' names. Residents are quoted by role
+  ("a Germantown fisher"), never by name. Every audience gets the same feed
+  in its projection.
+- **Varied, and the same on every replay.** Each kind of story has a few
+  wordings; which one runs is picked by a hash of the day and the story,
+  never by chance, so a replayed game writes the same feed.
+- **Limited.** At most 3 stories per action or tick (the most important
+  first: meetings, then the game starting, events, collapses, region health,
+  goals, the commons, the river, pollution, happiness, resting, building,
+  trades). The same story waits 90 days before it can run again. The game
+  keeps the newest 30.
+- **On screen.** Students see a one-line strip at the bottom of the map
+  with the newest headline; tapping it opens the 6 newest stories. The
+  projector shows a large ticker that steps through the 5 newest stories
+  every 8 s, with a pause button. With reduced motion nothing moves: the
+  strip only changes text, and the projector shows a still list of the 3
+  newest. Screen readers hear new stories through a polite live region, at
+  most one every 15 s (the newest, if several arrived), and not the backlog
+  when the page opens.
+- Stories aren't logged: they are written from events that are logged and
+  from the state, and kept in the game state.
+
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
@@ -351,7 +402,8 @@ checks this in CI:
 - Blue City has no woods, so it must buy or trade for wood. That's the
   interdependence LC2's workshop asked for.
 
-All numbers live in `packages/idle/src/content.ts`.
+All numbers live in `packages/idle/src/content.ts`, apart from the Town
+Crier's limits and thresholds (`NEWS` in `packages/idle/src/news.ts`).
 
 ## Layout
 
@@ -387,6 +439,7 @@ The server is authoritative, as in `ARCHITECTURE.md`:
      what or which city.
    - **Teacher:** everything, plus the roster.
    - **Projector:** public information only.
+   - **Everyone:** the same Town Crier feed, built only from public facts.
 3. Retried actions are deduplicated. The client keeps one `clientActionId`
    per action until the server answers, so pressing "Try again" after a
    timeout can't run it twice. The server remembers recent ids across

@@ -38,6 +38,7 @@ import {
   SeasonReportModal,
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
+import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import {
   clearSession,
   loadSession,
@@ -517,6 +518,13 @@ function PlayView({
             <RotateCw className="size-4" aria-hidden="true" />
           </Button>
         </div>
+
+        <NewsFeed
+          variant="compact"
+          news={state.news}
+          cities={state.cities}
+          className="absolute bottom-3 left-[6.5rem] right-3 w-auto"
+        />
 
         <PhaseOverlay game={state} city={city} />
       </div>
