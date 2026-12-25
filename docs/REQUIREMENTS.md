@@ -1,11 +1,11 @@
 # Product requirements
 
-| Field         | Value                                                                            |
-| ------------- | -------------------------------------------------------------------------------- |
-| Status        | Active                                                                           |
-| Applies to    | The whole product                                                                |
-| Last reviewed | 2026-11-01                                                                       |
-| Related       | [`GAME-RULES.md`](GAME-RULES.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), #27, #43 |
+| Field         | Value                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| Status        | Active                                                                 |
+| Applies to    | The whole product                                                      |
+| Last reviewed | 2026-12-25                                                             |
+| Related       | [`GAME-RULES.md`](GAME-RULES.md), [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 
 ## 1. Scope
 
@@ -54,7 +54,7 @@ Out of scope:
 - REQ-010: The form MUST accept a room code of 4–8 characters `[A-Z0-9]`,
   normalized to upper case by `normalizeRoomCode` in `@cs/shared`.
 - REQ-011: The form MUST accept a username of 2–24 characters, unique within
-  the game and passing a profanity filter (server-side, #24).
+  the game and passing a server-side profanity filter.
 - REQ-012: On success the client MUST store the player token in
   `localStorage` and open the city view.
 - REQ-013: On first join the server MUST issue the player a random PIN
@@ -95,11 +95,7 @@ LC2's player screen: only the trading, for a student's own device.
 - REQ-032: MUST NOT show sealed bid amounts or any team-private data. As in
   LC2, it shows who gave to whom, newest first, without amounts.
 - REQ-033: MUST NOT accept input.
-
-### 3.3.1 Walking skeleton (REQ-007)
-
-Withdrawn (#91): REQ-007, REQ-034, REQ-036 and REQ-037. The city view, the
-projector view and the facilitator console replace these screens.
+- REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
   page MUST store it in `localStorage` and remove it from the address bar.
@@ -151,10 +147,10 @@ Status: Implemented in the facilitator console.
 | REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and phones. |
 | REQ-101 | Layout        | Every view MUST be usable at 1366×768 (Chromebook) and at tablet size. Player views SHOULD be usable at 360 px wide.                                                             |
 | REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped. The map MUST render with DOM or SVG, not WebGL.                                                                             |
-| REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (load test #30).                                                                                              |
+| REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                        |
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                             |
 | REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                    |
-| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles.                                                       |
+| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA. The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles.                                                      |
 | REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username. Logs use pseudonymous IDs (EVENTS §2).                                                         |
 | REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                          |
 | REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                 |
