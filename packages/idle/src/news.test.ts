@@ -344,6 +344,42 @@ describe("the Town Crier over a whole game", () => {
     },
   );
 
+  it("reports a finished project, a research choice and a policy change", () => {
+    let state = rich(running("classic"), "green");
+    const built = step(state, player("green"), {
+      type: "contribute",
+      payload: {
+        projectId: "library",
+        give: { coins: 200, wood: 30, clay: 20 },
+      },
+    });
+    const opened = built.fresh.find((n) => n.topic === "project");
+    expect(opened?.headline).toMatch(/Green City.*Library|Library.*Green City/);
+    expect(opened?.why).toContain(
+      "Every workplace in Green City makes 10% more",
+    );
+    state = built.state;
+
+    const studied = step(state, player("green"), {
+      type: "research",
+      payload: { researchId: "public-health" },
+    });
+    expect(
+      studied.fresh.find((n) => n.topic === "research")?.headline,
+    ).toContain("Public Health");
+    state = studied.state;
+
+    const policy = step(state, player("green"), {
+      type: "setCityPolicy",
+      payload: { policyId: "fishing-limits", on: true },
+    });
+    const story = policy.fresh.find((n) => n.topic === "policy");
+    expect(story?.headline).toBe("Green City turns on Fishing limits");
+    // Public facts only: never coins or goods.
+    for (const item of [opened, story])
+      expect(text(item as NewsItem)).not.toMatch(/coin|wood|clay/i);
+  });
+
   it("replays to exactly the same feed", () => {
     expect(greedyGame("classic").all).toEqual(greedyGame("classic").all);
   });

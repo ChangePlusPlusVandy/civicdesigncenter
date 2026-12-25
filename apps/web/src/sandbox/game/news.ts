@@ -21,6 +21,9 @@ const ICONS: Record<NewsItem["topic"], string> = {
   build: "🔨",
   rest: "🌱",
   trade: "🤝",
+  project: "🏗️",
+  research: "🔬",
+  policy: "📜",
 };
 
 export function newsIcon(item: NewsItem): string {

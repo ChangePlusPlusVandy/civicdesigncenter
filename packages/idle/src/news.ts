@@ -33,6 +33,9 @@ import {
   round3,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap } from "./map.ts";
+import { CITY_POLICIES, type CityPolicyId } from "./policies.ts";
+import { PROJECTS, type ProjectId } from "./projects.ts";
+import { RESEARCH, RESEARCH_BRANCHES, type ResearchId } from "./research.ts";
 import type {
   Building,
   CityState,
@@ -53,7 +56,10 @@ export type NewsTopic =
   | "goal"
   | "build"
   | "rest"
-  | "trade";
+  | "trade"
+  | "project"
+  | "research"
+  | "policy";
 
 // One story in the feed.
 export interface NewsItem {
@@ -424,9 +430,96 @@ function fromEvent(ctx: Context, event: GameEvent): Draft[] {
       return event.city && p.after === false
         ? restStory(ctx, event.city, p.buildingId as string)
         : [];
+    // Civic projects, research and city policies are public: every
+    // audience's projection shows them.
+    case "project.completed":
+      return [
+        projectStory(ctx, p.projectId as ProjectId, p.owner as CityId | null),
+      ];
+    case "research.started":
+      return event.city
+        ? [researchStory(ctx, event.city, p.researchId as ResearchId)]
+        : [];
+    case "city.policy_changed":
+      return event.city
+        ? [
+            policyStory(
+              ctx,
+              event.city,
+              p.policyId as CityPolicyId,
+              p.after === true,
+            ),
+          ]
+        : [];
     default:
       return [];
   }
+}
+
+function projectStory(
+  ctx: Context,
+  id: ProjectId,
+  owner: CityId | null,
+): Draft {
+  const def = PROJECTS[id];
+  const key = `project:${id}:${owner ?? "all"}`;
+  return {
+    priority: 75,
+    key,
+    topic: "project",
+    tone: "good",
+    city: owner ?? undefined,
+    headline: owner
+      ? ctx.pick(key, [
+          `${ctx.city(owner)} opens its ${def.name}`,
+          `Ribbon cut on the ${ctx.city(owner)} ${def.name}`,
+        ])
+      : ctx.pick(key, [
+          `The towns finish the ${def.name} together`,
+          `The shared ${def.name} is open`,
+        ]),
+    why: owner
+      ? `The town paid the last of its price. ${def.effect.replace("your city", ctx.city(owner))}`
+      : `The towns paid the last of its price together. ${def.effect}`,
+  };
+}
+
+function researchStory(ctx: Context, cityId: CityId, id: ResearchId): Draft {
+  const def = RESEARCH[id];
+  const key = `research:${cityId}:${id}`;
+  return {
+    priority: 40,
+    key,
+    topic: "research",
+    tone: "info",
+    city: cityId,
+    headline: ctx.pick(key, [
+      `${ctx.city(cityId)} starts studying ${def.name}`,
+      `${ctx.city(cityId)} bets on ${def.name}`,
+    ]),
+    why: `It's on the ${RESEARCH_BRANCHES[def.branch].name} path. ${def.effect}`,
+  };
+}
+
+function policyStory(
+  ctx: Context,
+  cityId: CityId,
+  id: CityPolicyId,
+  on: boolean,
+): Draft {
+  const def = CITY_POLICIES[id];
+  const key = `policy:${cityId}:${id}`;
+  return {
+    priority: 35,
+    key,
+    topic: "policy",
+    tone: "info",
+    city: cityId,
+    headline: on
+      ? `${ctx.city(cityId)} turns on ${def.name}`
+      : `${ctx.city(cityId)} drops ${def.name}`,
+    why: on ? def.summary : `${def.name} no longer applies there.`,
+  };
 }
 
 function gameStarted(ctx: Context): Draft {

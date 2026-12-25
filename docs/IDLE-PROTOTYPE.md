@@ -289,7 +289,11 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
   happiness falling under 40; goals; a fishing dock, lumber camp or hunting
   lodge being built (with how much everyone now takes from that commons
   against the most it can regrow) and copper mines; a city stopping one of
-  those to rest the commons; and a city's 3rd, 5th and 10th trade.
+  those to rest the commons; a city's 3rd, 5th and 10th trade; a civic
+  project finishing (with what it does); a city starting a research idea
+  (with its path and trade-off); and a city turning one of its own policies
+  on or off. Projects, research and city policies are public: every
+  audience's projection shows them.
 - **True, with the cause.** Every number in a story is read from the game
   at that moment: how many docks are fishing, how many fish a day they take,
   how many the river can regrow at best, which buildings make a city's
@@ -307,8 +311,8 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
   never by chance, so a replayed game writes the same feed.
 - **Limited.** At most 3 stories per action or tick (the most important
   first: meetings, then the game starting, events, collapses, region health,
-  goals, the commons, the river, pollution, happiness, resting, building,
-  trades). The same story waits 90 days before it can run again. The game
+  projects, goals, the commons, the river, pollution, happiness, research,
+  city policies, resting, building, trades). The same story waits 90 days before it can run again. The game
   keeps the newest 30.
 - **On screen.** Students see a one-line strip at the bottom of the map
   with the newest headline; tapping it opens the 6 newest stories. The
