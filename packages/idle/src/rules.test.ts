@@ -406,7 +406,7 @@ describe("trades", () => {
     if (!giverFull.ok) {
       expect(giverFull.error.code).toBe("STORAGE_FULL");
       // Blue can't see green's goods, so the refusal mustn't hint at them
-      // (ARCH-024): no good, no city name.
+      // (REQ-108): no good, no city name.
       expect(giverFull.error.message).not.toMatch(/wood|storage|green/i);
       const greenName = mapOf(state).cityInfo("green").name;
       expect(giverFull.error.message).not.toContain(greenName);
@@ -610,6 +610,27 @@ describe("reflections", () => {
     expect(errorOf(state, ana, say("x".repeat(401)))).toBe("BAD_REQUEST");
     expect(errorOf(state, ana, say("hi", 2))).toBe("BAD_REQUEST");
     expect(errorOf(createGame(5), ana, say("hi"))).toBe("WRONG_PHASE");
+  });
+
+  // Postgres jsonb refuses NUL and lone surrogates, so one such answer would
+  // stop the game from ever saving again.
+  it("rejects control, format and broken characters but keeps line breaks", () => {
+    const state = running();
+    const say = (text: string) => ({
+      type: "reflect" as const,
+      payload: { season: 1, text },
+    });
+    for (const text of [
+      "hi\u0000",
+      "a\u0007b",
+      "a\u202Eb",
+      "a\u200Bb",
+      "\uD800",
+    ]) {
+      expect(errorOf(state, ana, say(text))).toBe("BAD_REQUEST");
+    }
+    const kept = apply(state, ana, say("One.\n\tTwo."));
+    expect(kept.reflections[0]?.text).toBe("One.\n\tTwo.");
   });
 
   it("shows answers to the team and teacher, not other cities or the projector", () => {
@@ -835,7 +856,7 @@ describe("trade offers over a long game", () => {
     expect(state.offers.find((o) => o.id === open)?.status).toBe("open");
   });
 
-  it("doesn't tell the accepting city that the other one can't pay (ARCH-024)", () => {
+  it("doesn't tell the accepting city that the other one can't pay (REQ-108)", () => {
     let state = apply(rich(running()), green, {
       type: "proposeTrade",
       payload: { to: "blue", give: { wood: 50 }, get: {} },

@@ -83,7 +83,8 @@ spec in `packages/idle/src/map.ts`.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
-  console, which also shows each student's activity, and to teammates.
+  console, which also shows each student's activity, and to teammates. An
+  answer is 1 to 400 characters and may keep line breaks and tabs.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
@@ -186,6 +187,14 @@ last 12 hours comes back; a game that was running comes back paused for the
 teacher to resume. An ended game comes back as it was, so the teacher can
 still read its log and download its data; it doesn't tick and nobody can
 join it. Tokens are stored only as SHA-256 hashes.
+
+Postgres `jsonb` refuses NUL and unpaired UTF-16 surrogates, so text a client
+sends (reflections, ids, retry keys) is refused with `BAD_REQUEST` when it
+holds a control character (Unicode `Cc`, apart from line breaks and tabs in
+a reflection), a format character (`Cf`) or an unpaired surrogate. Student
+names are normalised with NFKC, as in the main game, must be 2 to 24
+letters, numbers, spaces, `_`, `'` or `-`, and are compared in lower case
+after NFKC, so "𝐀𝐧𝐚" and "Ａｎａ" count as "Ana".
 
 The drivers match the main schema PR (PR #80); the tables are prefixed
 `sandbox_` and created idempotently, so they don't touch that schema or its

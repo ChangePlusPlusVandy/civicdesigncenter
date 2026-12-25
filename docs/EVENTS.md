@@ -276,7 +276,7 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 - EVT-038: The stored `trade.accepted` row keeps `fromBefore` and
   `toBefore`. The server MUST remove both fields from the event before
   sending it to any receiver other than the teacher, in live updates and in
-  the recent events sent on connecting (ARCH-024).
+  the recent events sent on connecting (REQ-108).
 
 ### 7.3 Event types
 

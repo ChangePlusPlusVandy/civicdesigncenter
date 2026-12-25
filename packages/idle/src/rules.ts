@@ -38,6 +38,7 @@ import {
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
+import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
 import type {
   Actor,
@@ -521,7 +522,7 @@ function acceptTrade(
   if (!giver) return fail("NOT_FOUND", "That city left the game.");
   if (!canAfford(giver, offer.give)) {
     // Naming the city here would tell the accepter what it holds
-    // (ARCH-024), so this refusal is as neutral as the storage one below.
+    // (REQ-108), so this refusal is as neutral as the storage one below.
     return fail(
       "CANT_AFFORD",
       "This trade can't go through right now. Try a different offer.",
@@ -540,7 +541,7 @@ function acceptTrade(
     );
   }
   // Naming the good or the city here would tell the accepter what the other
-  // city holds (ARCH-024), so this refusal stays neutral.
+  // city holds (REQ-108), so this refusal stays neutral.
   if (overfilled(giver, offer.give, offer.get)) {
     return fail(
       "STORAGE_FULL",
@@ -667,6 +668,9 @@ function reflect(
       "BAD_REQUEST",
       `Write 1 to ${REFLECTION_MAX_LENGTH} characters.`,
     );
+  }
+  if (!isPlainText(text, true)) {
+    return fail("BAD_REQUEST", "Take out hidden or special characters.");
   }
   if (!Number.isInteger(season) || season < 1 || season > state.season) {
     return fail("BAD_REQUEST", "That season hasn't happened yet.");

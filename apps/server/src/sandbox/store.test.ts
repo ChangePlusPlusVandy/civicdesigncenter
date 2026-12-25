@@ -19,7 +19,9 @@ import {
 } from "@cs/idle";
 import { createApp } from "../app.ts";
 import { Sandbox } from "./index.ts";
+import type { Identity } from "./room.ts";
 import { MemoryStore, SqlStore, type SavedGame } from "./store.ts";
+import { parseAction } from "./validate.ts";
 
 const cleanup: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -118,6 +120,72 @@ describe("saving", () => {
       Array.from({ length: 2501 }, (_, i) => i + 1),
     );
     expect(Math.max(...store.batches)).toBeLessThanOrEqual(1000);
+  });
+});
+
+// Postgres jsonb refuses NUL (and lone surrogates): one such string in a game
+// stopped it from ever saving again, and its log with it.
+describe("text Postgres can't store", () => {
+  it("is refused before it reaches the saved game or the log", async () => {
+    const { store: make } = freshDb();
+    const store = make();
+    await store.init();
+    const bad = {
+      code: "ZZZZZ",
+      state: { text: "hi\u0000" },
+    } as unknown as SavedGame;
+    await expect(store.saveGame(bad)).rejects.toThrow();
+
+    const sandbox = new Sandbox({ store, tickMs: 0 });
+    cleanup.push(() => sandbox.close());
+    const room = sandbox.create(2);
+    const joined = room.join("Ana");
+    if ("error" in joined) throw new Error(joined.message);
+    const ana: Identity = { kind: "player", player: joined.player };
+    // As the socket handler does: parse, then act or reject.
+    const send = (identity: Identity, raw: unknown) => {
+      const message = parseAction(raw);
+      return message
+        ? room.act(identity, message.clientActionId, message.intent)
+        : room.reject(identity);
+    };
+    expect(
+      send(
+        { kind: "teacher" },
+        { clientActionId: "t1", intent: { type: "start" } },
+      ).ok,
+    ).toBe(true);
+    const tries = [
+      { type: "reflect", payload: { season: 1, text: "hi\u0000" } },
+      { type: "reflect", payload: { season: 1, text: "\uD800" } },
+      { type: "upgrade", payload: { buildingId: "b\u0000" } },
+    ];
+    for (const [i, intent] of tries.entries()) {
+      expect(send(ana, { clientActionId: `a${i}`, intent })).toMatchObject({
+        ok: false,
+        code: "BAD_REQUEST",
+      });
+    }
+    // A bad retry key would be kept in the saved game's dedupe list.
+    expect(
+      send(ana, {
+        clientActionId: "a\u0000",
+        intent: { type: "reflect", payload: { season: 1, text: "fine" } },
+      }),
+    ).toMatchObject({ ok: false, code: "BAD_REQUEST" });
+
+    const quiet = console.error;
+    const errors: unknown[] = [];
+    console.error = (...args: unknown[]) => errors.push(args);
+    try {
+      await sandbox.save();
+    } finally {
+      console.error = quiet;
+    }
+    expect(errors).toEqual([]);
+    const [saved] = await store.loadGames(0);
+    expect(saved?.version).toBe(room.version);
+    expect((await store.loadEvents(room.code)).length).toBe(room.log.length);
   });
 });
 

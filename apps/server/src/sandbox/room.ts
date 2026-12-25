@@ -19,6 +19,7 @@ import {
   type Projection,
   type RosterEntry,
 } from "@cs/idle";
+import { cleanName } from "../game/player-names.ts";
 import type { SavedGame, SavedPlayer } from "./store.ts";
 
 // A student in a game, as the room keeps them.
@@ -73,6 +74,8 @@ export function hashToken(token: string): string {
 const newToken = () => randomBytes(18).toString("base64url");
 
 const NAME_PATTERN = /^[\p{L}\p{N} _'-]{2,24}$/u;
+// What two names are compared on. Older saves may hold names from before NFKC.
+const foldName = (name: string) => name.normalize("NFKC").toLowerCase();
 const MAX_LOG = 5000;
 const MAX_SEEN = 2000;
 
@@ -160,15 +163,17 @@ export class GameRoom {
   join(
     rawName: string,
   ): { player: Player; token: string } | { error: string; message: string } {
-    const name = rawName.trim().replace(/\s+/g, " ");
-    if (!NAME_PATTERN.test(name)) {
+    // NFKC, as in the main game, so "𝐀𝐧𝐚" and "Ａｎａ" become "Ana".
+    const name = cleanName(rawName);
+    if (!name || !NAME_PATTERN.test(name)) {
       return {
         error: "BAD_NAME",
         message: "Use 2–24 letters, numbers or spaces.",
       };
     }
+    const folded = foldName(name);
     const taken = [...this.players.values()].some(
-      (player) => player.name.toLowerCase() === name.toLowerCase(),
+      (player) => foldName(player.name) === folded,
     );
     if (taken) {
       return {
@@ -422,7 +427,7 @@ export class GameRoom {
   }
 
   // The full state this viewer may see, at the current version (ARCH-021,
-  // ARCH-024).
+  // REQ-108).
   projectionFor(identity: Identity): Projection {
     const audience =
       identity.kind === "player"
@@ -446,7 +451,7 @@ export class GameRoom {
   }
 
   // A log row as one viewer receives it. The stored row keeps everything
-  // (EVT-004); other cities' holdings go only to the teacher (ARCH-024), and
+  // (EVT-004); other cities' holdings go only to the teacher (REQ-108), and
   // the actor's name only to the teacher or the actor's own team (EVT-033).
   eventFor(identity: Identity, event: LoggedEvent): LoggedEvent {
     let shaped = event;

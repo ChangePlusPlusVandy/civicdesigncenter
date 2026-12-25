@@ -121,3 +121,28 @@ describe("GameRoom saved data", () => {
     expect(room.snapshot().contributions).toEqual({});
   });
 });
+
+describe("GameRoom names (REQ-011)", () => {
+  it("treats look-alike Unicode forms of a name as the same name", () => {
+    const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+    expect("error" in room.join("Ana")).toBe(false);
+    // Math bold, full-width and a different case all fold to "ana".
+    for (const name of [
+      "\u{1D400}\u{1D427}\u{1D41A}",
+      "\uFF21\uFF4E\uFF41",
+      "ANA",
+    ]) {
+      expect(room.join(name)).toMatchObject({ error: "NAME_TAKEN" });
+    }
+    const bo = room.join("\uFF22\uFF4F");
+    if ("error" in bo) throw new Error(bo.message);
+    expect(bo.player.name).toBe("Bo");
+  });
+
+  it("refuses control and format characters", () => {
+    const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+    for (const name of ["An\u0000a", "An\u200Ba", "Ana\u202E"]) {
+      expect(room.join(name)).toMatchObject({ error: "BAD_NAME" });
+    }
+  });
+});
