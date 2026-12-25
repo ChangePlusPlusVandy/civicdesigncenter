@@ -1,8 +1,9 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // The web app's `@/` imports, as in apps/web/vite.config.ts.
+  // The same `@` alias as apps/web/vite.config.ts and apps/web/tsconfig.json,
+  // so web tests load components with their real `@/…` imports.
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./apps/web/src", import.meta.url)),
