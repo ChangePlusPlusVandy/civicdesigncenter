@@ -57,7 +57,9 @@ import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
+import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
+import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import type { PlacementCell } from "@/world/Markers";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
@@ -354,7 +356,7 @@ function PlayView({
       : null;
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
+    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
       <div
         className={cn(
           "absolute inset-y-0 left-0 right-[19rem] lg:right-[22rem]",
@@ -376,6 +378,10 @@ function PlayView({
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
+              // The camera marks each new season and each goal the city
+              // completes (both only go up).
+              beat={state.season * 100 + city.goals.length}
+              season={state.season}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
@@ -386,6 +392,7 @@ function PlayView({
             />
           </Suspense>
         </WebGLBoundary>
+        <SeasonCard season={state.season} results={state.meetingResults} />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-2 p-3">
           <div
@@ -476,13 +483,14 @@ function PlayView({
                   setTab("city");
                 }}
                 className="-m-1 rounded-lg p-1 text-left hover:bg-secondary"
-                aria-label={`Happiness ${city.happiness}. Show why`}
               >
+                {/* The name starts with the visible text (WCAG 2.5.3). */}
                 <Stat
                   icon={happinessFace(city.happiness)}
                   label="Happy"
                   value={city.happiness}
                 />
+                <span className="sr-only">. Show why</span>
               </button>
               <Stat
                 icon="🏭"
@@ -554,7 +562,7 @@ function PlayView({
           </div>
         ) : (
           <>
-            <nav
+            <div
               className="m-3 mb-0 grid grid-cols-4 gap-1 rounded-xl bg-secondary p-1"
               role="tablist"
               aria-label="Panels"
@@ -562,12 +570,23 @@ function PlayView({
               {TABS.map(({ id, label }) => (
                 <button
                   key={id}
+                  id={`panel-tab-${id}`}
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
+                  aria-controls="side-panel"
+                  tabIndex={tab === id ? 0 : -1}
                   onClick={() => setTab(id)}
+                  onKeyDown={(e) =>
+                    moveChoice(
+                      e,
+                      TABS.map((t) => t.id),
+                      tab,
+                      setTab,
+                    )
+                  }
                   className={cn(
-                    "relative rounded-lg py-1.5 text-sm font-semibold transition-colors",
+                    "relative rounded-lg py-1.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     tab === id
                       ? "bg-card text-foreground shadow-[0_1px_2px_rgb(22_36_27/0.12)]"
                       : "text-muted-foreground hover:text-foreground",
@@ -583,15 +602,27 @@ function PlayView({
                   state.offers.some(
                     (o) => o.to === city.id && o.status === "open",
                   ) ? (
-                    <span
-                      className="absolute right-1.5 top-1.5 size-2 rounded-full bg-warn"
-                      aria-label="New offers"
-                    />
+                    <>
+                      <span
+                        className="absolute right-1.5 top-1.5 size-2 rounded-full bg-warn"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">, new offers</span>
+                    </>
                   ) : null}
                 </button>
               ))}
-            </nav>
-            <div className="flex-1 overflow-y-auto p-3" role="tabpanel">
+            </div>
+            <div
+              id="side-panel"
+              className="flex-1 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              role="tabpanel"
+              aria-labelledby={`panel-tab-${tab}`}
+              tabIndex={0}
+            >
+              <h2 className="sr-only">
+                {TABS.find((t) => t.id === tab)?.label}
+              </h2>
               {tab === "build" ? (
                 <>
                   {placing ? (
@@ -646,6 +677,6 @@ function PlayView({
         className="left-0 right-[19rem] lg:right-[22rem]"
       />
       {burst ? <Confetti key={burst} /> : null}
-    </div>
+    </main>
   );
 }

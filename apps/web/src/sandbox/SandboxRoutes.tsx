@@ -40,7 +40,7 @@ export default function SandboxRoutes() {
         {import.meta.env.DEV ? (
           <Route path="lab" element={<LabPage />} />
         ) : null}
-        <Route element={<AppLayout />}>
+        <Route element={<AppLayout base="/sandbox" />}>
           <Route index element={<TeachHomePage />} />
           <Route path="join" element={<JoinPage />} />
           <Route path="teach" element={<TeachHomePage />} />

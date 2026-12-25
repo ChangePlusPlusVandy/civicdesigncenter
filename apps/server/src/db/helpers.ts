@@ -1,22 +1,32 @@
 // Test helpers: fresh in-memory database, row factories, and a DB error assertion
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { expect } from "vitest";
+import { expect, inject } from "vitest";
 import * as schema from "./drizzle-schema";
 import { games, teams, players, events } from "./drizzle-schema";
+import { migrationsFolder } from "./test-template";
 import { hashToken } from "./tokens";
 
 export type TestDb = Awaited<ReturnType<typeof createTestDb>>;
 
-// New in-memory database with all migrations applied (run npm run db:generate first)
+// New in-memory PGlite with all migrations applied (run npm run db:generate
+// first). Copies the folder test-template.ts saved for this run, which skips
+// a cold start and the migrations; without it, boots and migrates.
+export async function createTestPglite() {
+  const template = inject("pgliteTemplate");
+  if (template) {
+    const loadDataDir = new Blob([readFileSync(template)]);
+    return PGlite.create({ loadDataDir });
+  }
+  const lite = new PGlite();
+  await migrate(drizzle({ client: lite }), { migrationsFolder });
+  return lite;
+}
+
 export async function createTestDb() {
-  const db = drizzle({ client: new PGlite(), schema });
-  await migrate(db, {
-    migrationsFolder: fileURLToPath(new URL("../../drizzle", import.meta.url)),
-  });
-  return db;
+  return drizzle({ client: await createTestPglite(), schema });
 }
 
 // Keeps room codes / usernames / cities unique between calls

@@ -67,7 +67,7 @@ function emptyContribution(): Contribution {
 }
 
 // SHA-256 of a join token, as hex. Only hashes are stored.
-export function hashToken(token: string): string {
+function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -470,6 +470,11 @@ export class GameRoom {
       (identity.kind === "teacher" ||
         (event.city !== undefined && actor.cityId === event.city));
     return named ? { ...shaped, actorName: actor.name } : shaped;
+  }
+
+  // The seq of the newest row logged, 0 before any.
+  get lastSeq(): number {
+    return this.seq;
   }
 
   // Everything needed to bring this game back after a restart.

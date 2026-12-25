@@ -4,6 +4,8 @@
 
 import { randomInt } from "node:crypto";
 import type { Server as HttpServer } from "node:http";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import express, { type Router } from "express";
 import { Server as SocketServer, type Socket } from "socket.io";
 import {
@@ -22,8 +24,14 @@ import { normalizeRoomCode } from "@cs/shared";
 import type { OriginCheck } from "../cors.ts";
 import { RateLimit, clientKey } from "../rate-limit.ts";
 import { GameRoom, canSee, type Identity } from "./room.ts";
-import { EXPORT_KINDS, exportCsv, type ExportKind } from "./export.ts";
-import { MemoryStore, type GameStore } from "./store.ts";
+import {
+  EXPORT_KINDS,
+  exportCsv,
+  exportJson,
+  logJson,
+  type ExportKind,
+} from "./export.ts";
+import { eachEvent, MemoryStore, type GameStore } from "./store.ts";
 import { parseAction, parseAdmin } from "./validate.ts";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -281,7 +289,7 @@ export class Sandbox {
   }
 
   // REST routes, mounted at /api/sandbox: create, look up and join games, plus
-  // the teacher's log and exports (#48).
+  // the teacher's log and exports.
   router(): Router {
     const router = express.Router();
 
@@ -387,7 +395,12 @@ export class Sandbox {
         return;
       }
       await this.save();
-      res.json(await this.store.loadEvents(room.code));
+      const upTo = room.lastSeq;
+      res.set("Content-Type", "application/json; charset=utf-8");
+      await pipeline(
+        Readable.from(logJson(eachEvent(this.store, room.code, upTo))),
+        res,
+      );
     });
 
     // Teacher downloads: CSVs for spreadsheets, or everything as JSON.
@@ -401,25 +414,23 @@ export class Sandbox {
         return;
       }
       await this.save();
-      const events = await this.store.loadEvents(room.code);
+      // The log is read from the database a page at a time and written as it
+      // comes, up to the last row logged when the download started, so a long
+      // game's log is never held whole.
+      const upTo = room.lastSeq;
+      const events = () => eachEvent(this.store, room.code, upTo);
       const roster = room.roster();
       if (kind === "all.json") {
         res
-          .type("application/json")
-          .attachment(`citysettlers-${room.code}.json`)
-          .send(
-            JSON.stringify(
-              {
-                code: room.code,
-                exportedAt: new Date().toISOString(),
-                state: room.state,
-                roster,
-                events,
-              },
-              null,
-              2,
-            ),
-          );
+          .set("Content-Type", "application/json; charset=utf-8")
+          .attachment(`citysettlers-${room.code}.json`);
+        const fields = {
+          code: room.code,
+          exportedAt: new Date().toISOString(),
+          state: room.state,
+          roster,
+        };
+        await pipeline(Readable.from(exportJson(fields, events())), res);
         return;
       }
       const csvKind = kind.replace(/\.csv$/, "");
@@ -430,9 +441,19 @@ export class Sandbox {
         return;
       }
       res
-        .type("text/csv")
-        .attachment(`citysettlers-${room.code}-${csvKind}.csv`)
-        .send(exportCsv(csvKind as ExportKind, room.state, roster, events));
+        .set("Content-Type", "text/csv; charset=utf-8")
+        .attachment(`citysettlers-${room.code}-${csvKind}.csv`);
+      await pipeline(
+        Readable.from(
+          exportCsv(
+            csvKind as ExportKind,
+            room.state,
+            roster,
+            csvKind === "events" ? events() : [],
+          ),
+        ),
+        res,
+      );
     });
 
     return router;

@@ -152,17 +152,21 @@ function Trends({ game, city }: { game: Projection; city: PrivateCity }) {
 export function Leaderboards({
   game,
   highlight,
+  level = 4,
 }: {
   game: Projection;
   highlight?: string;
+  // One below the heading it sits under.
+  level?: 3 | 4;
 }) {
+  const Heading = level === 3 ? "h3" : "h4";
   return (
     <div className="grid grid-cols-2 gap-2">
       {game.leaderboards.map((board) => (
         <div key={board.id} className="rounded-lg border p-2">
-          <h4 className="text-xs font-semibold text-muted-foreground">
+          <Heading className="text-xs font-semibold text-muted-foreground">
             {board.title}
-          </h4>
+          </Heading>
           <ol className="mt-1 space-y-0.5 text-sm">
             {board.ranking.slice(0, 3).map((row, i) => {
               const city = game.cities.find((c) => c.id === row.cityId);
@@ -660,7 +664,7 @@ export function PhaseOverlay({
               {Math.round(city.happiness)} happiness.
             </p>
             <div className="mt-4 text-left">
-              <Leaderboards game={game} highlight={city.id} />
+              <Leaderboards game={game} highlight={city.id} level={3} />
             </div>
           </>
         )}

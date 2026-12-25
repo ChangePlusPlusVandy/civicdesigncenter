@@ -22,6 +22,8 @@ export function GamesList({
 }) {
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [error, setError] = useState("");
+  // Bumped by "Try again" to load the list once more.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -32,7 +34,7 @@ export function GamesList({
     return () => {
       current = false;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8">
@@ -91,12 +93,26 @@ export function GamesList({
             </tbody>
           </table>
         ) : (
-          <p className="p-5 text-muted-foreground" role="status">
-            {error ||
-              (games
-                ? "No games yet. Make one and share its code with your class."
-                : "Loading your games…")}
-          </p>
+          <div className="p-5">
+            <p className="text-muted-foreground" role="status">
+              {error ||
+                (games
+                  ? "No games yet. Make one and share its code with your class."
+                  : "Loading your games…")}
+            </p>
+            {error ? (
+              <Button
+                variant="outline"
+                className="mt-3"
+                onClick={() => {
+                  setError("");
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </Button>
+            ) : null}
+          </div>
         )}
       </div>
 
