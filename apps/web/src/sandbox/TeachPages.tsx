@@ -16,7 +16,6 @@ import {
   GOOD_INFO,
   POLICIES,
   SPEEDS,
-  type CityId,
   type ClientIntent,
   type EventKind,
   type MapId,
@@ -36,6 +35,7 @@ import {
   NatureHealth,
 } from "@/sandbox/game/play/CityPanels";
 import { QuickStart } from "@/sandbox/game/play/QuickStart";
+import { LockRoom, PlayerControls } from "@/sandbox/RosterControls";
 import { loadSession, saveSession } from "@/sandbox/game/session";
 import {
   COIN,
@@ -422,7 +422,14 @@ function Console({
             <QuickStart state={state} joinUrl={joinUrl} />
           ) : null}
           <section className={cn(surface, "overflow-x-auto p-4")}>
-            <h2 className="mb-3 font-semibold">Cities</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Cities</h2>
+              <LockRoom
+                locked={state.locked}
+                ended={state.phase === "ended"}
+                run={run}
+              />
+            </div>
             <table className="w-full min-w-[46rem] text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
@@ -472,45 +479,12 @@ function Console({
                               <span className="min-w-0 truncate font-medium">
                                 {player.name}
                               </span>
-                              <select
-                                aria-label={`Move ${player.name}`}
-                                value={player.cityId}
-                                onChange={async (event) => {
-                                  const ack = await game.admin({
-                                    type: "movePlayer",
-                                    playerId: player.playerId,
-                                    cityId: event.target.value as CityId,
-                                  });
-                                  if (!ack.ok) push(ack.message, "bad");
-                                }}
-                                className="ml-auto h-7 rounded-lg border bg-card px-1 text-xs"
-                              >
-                                {(state.allCities ?? []).map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name.replace(" City", "")}
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                type="button"
-                                className="rounded px-1 text-xs text-muted-foreground hover:text-destructive"
-                                aria-label={`Remove ${player.name}`}
-                                onClick={async () => {
-                                  if (
-                                    !window.confirm(
-                                      `Remove ${player.name} from the game?`,
-                                    )
-                                  )
-                                    return;
-                                  const ack = await game.admin({
-                                    type: "removePlayer",
-                                    playerId: player.playerId,
-                                  });
-                                  if (!ack.ok) push(ack.message, "bad");
-                                }}
-                              >
-                                ✕
-                              </button>
+                              <PlayerControls
+                                player={player}
+                                cities={state.allCities ?? []}
+                                admin={game.admin}
+                                onError={(message) => push(message, "bad")}
+                              />
                               <span className="w-full">
                                 <ContributionChips
                                   contribution={player.contribution}

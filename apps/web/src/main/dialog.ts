@@ -16,3 +16,12 @@ export function openDialog(
     if (opener?.isConnected) opener.focus?.();
   };
 }
+
+type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+// True when a click at (x, y) landed outside the dialog's box, on its
+// backdrop. A click on the dialog's own padding also targets the dialog, so
+// the target alone can't tell.
+export function outsideBox(box: Box, x: number, y: number): boolean {
+  return x < box.left || x > box.right || y < box.top || y > box.bottom;
+}

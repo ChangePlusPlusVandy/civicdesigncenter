@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { openDialog } from "./dialog";
+import { openDialog, outsideBox } from "./dialog";
 
 function fakeDialog() {
   const dialog = {
@@ -42,5 +42,15 @@ describe("openDialog (REQ-106)", () => {
     dialog.open = false; // already closed, e.g. by the browser
     undo();
     expect(dialog.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("outsideBox", () => {
+  const box = { left: 100, right: 300, top: 50, bottom: 250 };
+  it("is true only for points beyond the dialog's edges", () => {
+    expect(outsideBox(box, 200, 150)).toBe(false);
+    expect(outsideBox(box, 100, 50)).toBe(false);
+    expect(outsideBox(box, 99, 150)).toBe(true);
+    expect(outsideBox(box, 200, 251)).toBe(true);
   });
 });

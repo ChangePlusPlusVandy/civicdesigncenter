@@ -31,7 +31,14 @@ export type Ack =
   | { ok: true; version: number; duplicate?: boolean }
   | {
       ok: false;
-      code: ErrorCode | "FORBIDDEN" | "NO_GAME" | "OFFLINE" | "INTERNAL";
+      code:
+        | ErrorCode
+        | "BAD_NAME"
+        | "NAME_TAKEN"
+        | "FORBIDDEN"
+        | "NO_GAME"
+        | "OFFLINE"
+        | "INTERNAL";
       message: string;
     };
 
@@ -47,11 +54,13 @@ export const CLIENT_EVENTS = {
   admin: "admin",
 } as const;
 
-// Teacher-only roster changes. They aren't game rules, so the server
-// handles them outside the engine.
+// Teacher-only roster changes. They aren't game rules, and names never
+// enter the game state, so the server handles them outside the engine
+// (REQ-109). A new name follows the same rules as a name typed to join.
 export type AdminMessage =
   | { type: "movePlayer"; playerId: string; cityId: CityId }
-  | { type: "removePlayer"; playerId: string };
+  | { type: "removePlayer"; playerId: string }
+  | { type: "renamePlayer"; playerId: string; name: string };
 
 // One row of the research log. Rejected attempts are logged too, with no
 // change to the state (docs/ARCHITECTURE.md).

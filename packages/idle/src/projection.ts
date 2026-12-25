@@ -137,6 +137,8 @@ export interface Projection {
   season: number;
   phase: Phase;
   speed: number;
+  // True while nobody new may join (REQ-109).
+  locked: boolean;
   cities: PublicCity[];
   myCity: PrivateCity | null;
   // Teacher only.
@@ -303,6 +305,7 @@ export function project(
     season: state.season,
     phase: state.phase,
     speed: state.speed,
+    locked: state.locked === true,
     cities,
     myCity: mine
       ? privateCity(state, mine, playersByCity[mine.id] ?? [])
