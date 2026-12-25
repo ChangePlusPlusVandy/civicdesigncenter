@@ -1,7 +1,8 @@
 // How much the 3D map draws on this device. School Chromebooks and older
-// tablets get the plain look; laptops and desktops add soft shadows, ambient
-// occlusion and bloom. Picked once per page from what the browser reports,
-// so the map never flips between looks while a student plays.
+// tablets get the plain look; laptops and desktops add softer shadows, ambient
+// occlusion and bloom. Picked when the map opens from what the browser
+// reports, and lowered only if the device can't keep up (TierWatch in
+// WorldCanvas.tsx).
 
 import { createContext, useContext, useState } from "react";
 
@@ -20,30 +21,40 @@ export interface DeviceHints {
   dpr?: number;
   // The screen's short side in CSS px.
   width?: number;
-  reducedMotion?: boolean;
+  // The graphics card's name, as WebGL reports it.
+  gpu?: string;
   // navigator.connection.saveData: the user asked for lighter pages.
   saveData?: boolean;
 }
 
-// Low: 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short
-// side, or save-data. High: 8 cores or more and (if reported) 8 GB, on a
-// screen that isn't a very dense phone panel. Everything else is medium.
-// Reduced motion draws only when something changes, so a mid-range device
-// can afford the high look.
+// Graphics that can't carry more than the plain look: drawing on the CPU, and
+// the chips in ARM Chromebooks and Android tablets, which often have 8 cores.
+const WEAK_GPU =
+  /swiftshader|llvmpipe|software|basic render|mali|adreno|powervr|videocore/i;
+// Graphics known to be strong enough for the high look: separate cards and
+// Apple's Mac chips ("Apple M2"; an iPad says only "Apple GPU").
+const STRONG_GPU = /nvidia|geforce|quadro|\brtx\b|radeon (rx|pro)|apple m\d/i;
+
+// Low: a weak graphics chip, 4 cores or fewer, 4 GB or less, a screen under
+// 800 CSS px on its short side, or save-data. High: only a graphics card
+// known to be strong, with 8 cores or more and (if reported) 8 GB, on a
+// screen that isn't a very dense phone panel. Everything else, and a device
+// that reports nothing, is medium.
 export function pickQuality(hints: DeviceHints): Quality {
-  const { cores, memory, dpr = 1, width, reducedMotion, saveData } = hints;
+  const { cores, memory, dpr = 1, width, gpu = "", saveData } = hints;
   if (saveData) return "low";
+  if (WEAK_GPU.test(gpu)) return "low";
   if (cores !== undefined && cores <= 4) return "low";
   if (memory !== undefined && memory <= 4) return "low";
   if (width !== undefined && width < 800) return "low";
 
   const strong =
+    STRONG_GPU.test(gpu) &&
     cores !== undefined &&
     cores >= 8 &&
     (memory === undefined || memory >= 8) &&
     dpr < 3;
-  if (strong || reducedMotion) return "high";
-  return "medium";
+  return strong ? "high" : "medium";
 }
 
 // One step down, for a device that can't keep up with the tier it got.
@@ -114,6 +125,22 @@ function forcedQuality(): Quality | null {
   return QUALITIES.find((quality) => quality === asked) ?? null;
 }
 
+// The graphics card's name, from a throwaway WebGL context.
+function readGpu(): string | undefined {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (!gl) return undefined;
+    const names = gl.getExtension("WEBGL_debug_renderer_info");
+    const gpu: unknown = gl.getParameter(
+      names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER,
+    );
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return typeof gpu === "string" ? gpu : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function readDeviceHints(): DeviceHints {
   const nav = navigator as Navigator & NavigatorHints;
   return {
@@ -121,18 +148,50 @@ export function readDeviceHints(): DeviceHints {
     memory: nav.deviceMemory,
     dpr: window.devicePixelRatio || 1,
     width: Math.min(window.screen.width, window.screen.height) || undefined,
-    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)")
-      .matches,
+    gpu: readGpu(),
     saveData: nav.connection?.saveData,
   };
 }
 
-// This device's tier, read once when the map mounts.
-export function useDeviceQuality(): Quality {
-  const [quality] = useState(
-    () => forcedQuality() ?? pickQuality(readDeviceHints()),
+// The tier this tab has already had to drop to, so the next map (after the
+// join page, or a reload) doesn't start too high again.
+const LOWERED_KEY = "citysettlers:quality";
+
+export function rememberLowered(quality: Quality): void {
+  try {
+    sessionStorage.setItem(LOWERED_KEY, quality);
+  } catch {
+    // Storage blocked: the next map finds out again.
+  }
+}
+
+// What the device looks able to draw, or less if it already struggled.
+export function startingQuality(hints: DeviceHints): Quality {
+  const picked = pickQuality(hints);
+  let lowered: string | null = null;
+  try {
+    lowered = sessionStorage.getItem(LOWERED_KEY);
+  } catch {
+    // Storage blocked.
+  }
+  const index = QUALITIES.findIndex((quality) => quality === lowered);
+  if (index === -1) return picked;
+  return QUALITIES[Math.min(index, QUALITIES.indexOf(picked))]!;
+}
+
+// This device's tier, read once when the map mounts, and how to drop it one
+// step. A tier forced in the address isn't remembered for the tab.
+export function useDeviceQuality(): [Quality, () => void] {
+  const [forced] = useState(forcedQuality);
+  const [quality, setQuality] = useState(
+    () => forced ?? startingQuality(readDeviceHints()),
   );
-  return quality;
+  const lower = () => {
+    const next = lowerQuality(quality);
+    setQuality(next);
+    if (!forced) rememberLowered(next);
+  };
+  return [quality, lower];
 }
 
 // The tier the map is drawing at, for any component inside WorldCanvas.

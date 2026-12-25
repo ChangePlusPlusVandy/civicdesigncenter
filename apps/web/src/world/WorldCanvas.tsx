@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { MapControls, PerformanceMonitor } from "@react-three/drei";
+import { MapControls } from "@react-three/drei";
 import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
 import {
   Color,
@@ -61,6 +61,7 @@ import {
   nightGlow,
   RAIN_SECONDS,
   rainAfter,
+  toneMapped,
   type Weather,
   droughtHeat,
 } from "./daylight";
@@ -74,14 +75,12 @@ import {
   ambientDue,
   frameloopFor,
   requestShadowRedraw,
-  tierBounds,
-  shadowsFollowMotion,
+  TierJudge,
   useOnScreen,
 } from "./renderLoop";
 import {
-  lowerQuality,
-  type Quality,
   QualityContext,
+  type Quality,
   QUALITY_SETTINGS,
   useDeviceQuality,
 } from "./quality";
@@ -95,6 +94,7 @@ import { Rain } from "./Rain";
 import { Settlements } from "./Settlements";
 import { CoverageRings } from "./CoverageRings";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
+import { WebGLBoundary } from "./WebGLBoundary";
 import { WorldLife } from "./WorldLife";
 import { cityStory } from "./storyCues";
 
@@ -121,6 +121,9 @@ const EXPOSURE = 1.1;
 // into the sky colour, which gives the board depth.
 const FOG_NEAR = RADIUS - 2;
 const FOG_FAR = RADIUS + 30;
+// With post-processing the haze is mixed in before tone mapping, where the
+// same share looks thicker, so it starts to count further away.
+const FOG_FAR_EFFECTS = RADIUS + 60;
 
 // The post-processing chunk, fetched only by medium and high tiers.
 const Effects = lazy(() => import("./Effects"));
@@ -564,7 +567,10 @@ interface LightRefs {
   background: Color;
 }
 
-function showLook(r: LightRefs, look: LightLook) {
+// With post-processing (`effects`) the whole picture is tone mapped at the
+// end. Without it three leaves the haze and the background as they are, so
+// they are tone mapped here and both ways show the same colours.
+function showLook(r: LightRefs, look: LightLook, effects: boolean) {
   r.hemi.color.copy(look.sky);
   r.hemi.groundColor.copy(look.ground);
   r.hemi.intensity = look.ambient;
@@ -574,8 +580,9 @@ function showLook(r: LightRefs, look: LightLook) {
   r.bounce.intensity = look.sunIntensity * BOUNCE;
   r.fog.color.copy(look.fog);
   r.fog.near = FOG_NEAR * look.fogNear;
-  r.fog.far = FOG_FAR;
-  r.background.copy(look.fog);
+  r.fog.far = effects ? FOG_FAR_EFFECTS : FOG_FAR;
+  if (!effects) toneMapped(r.fog.color, EXPOSURE);
+  r.background.copy(r.fog.color);
 }
 
 // The scene's light. It turns with the seasons (seasonLight: a cross-fade
@@ -594,6 +601,7 @@ function Lights({
   rainDrops,
   shadowMapSize,
   shadowRadius,
+  effects,
 }: {
   season?: number;
   tick: number;
@@ -603,6 +611,8 @@ function Lights({
   rainDrops: number;
   shadowMapSize: number;
   shadowRadius: number;
+  // True while post-processing draws the map (Effects.tsx).
+  effects: boolean;
 }) {
   const animate = useContext(MotionContext);
   const get = useThree((state) => state.get);
@@ -669,6 +679,11 @@ function Lights({
       requestShadowRedraw(get);
     }
   }, [tick, drought, animate, get]);
+
+  useLayoutEffect(() => {
+    if (!animate) snap.current = true;
+    invalidate();
+  }, [effects, animate, invalidate]);
 
   // A new flood (not the ones already in the feed when the map opened)
   // starts the rain. With reduced motion no rain falls.
@@ -757,6 +772,7 @@ function Lights({
         { night: night.current, sunHeight: sunHeight.current },
         w,
       ),
+      effects,
     );
   });
 
@@ -797,7 +813,7 @@ function Lights({
 const Y_AXIS = new Vector3(0, 1, 0);
 
 // Redraws the shadow map only when something that casts a shadow changed,
-// not every frame (shadowsFollowMotion). Appear asks for more redraws while a
+// not every frame (renderLoop.ts). Appear asks for more redraws while a
 // new building pops up.
 function StaticShadows({
   cities,
@@ -878,16 +894,34 @@ const NO_EVENTS: readonly EventKind[] = [];
 const SETTLE_SECONDS = 5;
 
 // Drops a tier (quality.ts) when the device can't hold a smooth frame rate,
-// after the map has settled. Only measured while the map animates.
-function TierWatch({ onDecline }: { onDecline: () => void }) {
+// after the map has settled. With reduced motion the map draws only when
+// something changes, which says nothing about speed, so it is drawn non-stop
+// until there is a verdict, once after settling and once after each drop.
+function TierWatch({
+  quality,
+  onDecline,
+}: {
+  quality: Quality;
+  onDecline: () => void;
+}) {
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setSettled(true), SETTLE_SECONDS * 1000);
     return () => window.clearTimeout(id);
   }, []);
-  return settled ? (
-    <PerformanceMonitor bounds={tierBounds} onDecline={onDecline} />
-  ) : null;
+  return settled ? <TierMeter key={quality} onDecline={onDecline} /> : null;
+}
+
+function TierMeter({ onDecline }: { onDecline: () => void }) {
+  const animate = useContext(MotionContext);
+  const invalidate = useThree((state) => state.invalidate);
+  const judge = useMemo(() => new TierJudge(animate), [animate]);
+  useEffect(() => invalidate(), [invalidate, judge]);
+  useFrame(() => {
+    if (judge.frame(performance.now())) onDecline();
+    if (judge.wantsFrames) invalidate();
+  });
+  return null;
 }
 
 // With motion allowed, asks for a frame AMBIENT_FPS times a second, so the
@@ -938,10 +972,12 @@ export function WorldCanvas({
   onTileClick,
 }: WorldCanvasProps) {
   const animate = !usePrefersReducedMotion();
-  const deviceQuality = useDeviceQuality();
-  const [quality, setQuality] = useState<Quality>(deviceQuality);
-  const settings = QUALITY_SETTINGS[quality];
   const interactive = mode === "interactive";
+  const [deviceQuality, lowerQuality] = useDeviceQuality();
+  // A page background sits behind an overlay and must not slow the page.
+  const quality = interactive ? deviceQuality : "low";
+  const settings = QUALITY_SETTINGS[quality];
+  const [effectsOn, setEffectsOn] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(container);
   const labelElements = useRef(new Map<string, HTMLElement>());
@@ -956,7 +992,11 @@ export function WorldCanvas({
   );
 
   return (
-    <div ref={container} className="relative h-full w-full">
+    <div
+      ref={container}
+      className="relative h-full w-full"
+      data-quality={quality}
+    >
       <Canvas
         orthographic
         // PCF shadows; three softens them with the light's shadow radius.
@@ -985,18 +1025,19 @@ export function WorldCanvas({
                 rainDrops={settings.rainDrops}
                 shadowMapSize={settings.shadowMapSize}
                 shadowRadius={settings.shadowRadius}
+                effects={effectsOn}
               />
               {settings.ambientOcclusion ? (
-                <Suspense fallback={null}>
-                  <Effects settings={settings} />
-                </Suspense>
+                // Without its effects (the download failed, or the GPU can't
+                // run them) the map still draws.
+                <WebGLBoundary>
+                  <Suspense fallback={null}>
+                    <Effects settings={settings} onActive={setEffectsOn} />
+                  </Suspense>
+                </WebGLBoundary>
               ) : null}
-              {quality !== "low" && animate ? (
-                <TierWatch
-                  onDecline={() =>
-                    setQuality((current) => lowerQuality(current))
-                  }
-                />
+              {quality !== "low" ? (
+                <TierWatch quality={quality} onDecline={lowerQuality} />
               ) : null}
               {interactive ? (
                 <InteractiveCamera
@@ -1033,9 +1074,7 @@ export function WorldCanvas({
                 myCityId={myCityId}
                 ambience={ambience}
               />
-              {shadowsFollowMotion(mode) ? null : (
-                <StaticShadows cities={cities} commons={commons} />
-              )}
+              <StaticShadows cities={cities} commons={commons} />
               <LabelTracker labels={labels} elements={labelElements} />
               {interactive ? <CoverageRings /> : null}
               {interactive ? (

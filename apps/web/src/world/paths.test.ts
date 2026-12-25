@@ -8,6 +8,7 @@ import {
   CART,
   destinations,
   findPath,
+  layStreets,
   mainGood,
   nearestNode,
   nextStop,
@@ -17,6 +18,7 @@ import {
   spawnCart,
   spawnWalker,
   stepWalker,
+  updateStreets,
   walkersFor,
   WALKERS_PER_CITY,
   type NavGrid,
@@ -280,5 +282,52 @@ describe("pathWear", () => {
     }
     // The same city always wears the same paths.
     expect(pathWear(grid, stops)).toEqual(wear);
+  });
+});
+
+describe("updateStreets", () => {
+  const hall = stop("hall", 0, 0, { kind: "hall" });
+  const farm = stop("farm", 3, 0, { kind: "farm" });
+  const mine = stop("mine", 3, 3, { kind: "copper-mine" });
+  const city = [hall, farm, mine];
+
+  // A city with one cart half-way from the farm to the hall.
+  function withCart() {
+    const streets = layStreets(open4, plot, city);
+    const cart = spawnCart(streets.grid, farm, hall, mulberry32(1))!;
+    for (let t = 0; t < 3; t += 1 / 30)
+      stepWalker(cart, streets.grid, streets.stops, 1 / 30);
+    streets.carts.push(cart);
+    return { streets, cart };
+  }
+
+  it("leaves carts on their way when a building only stops running", () => {
+    const { streets, cart } = withCart();
+    const before = structuredClone({ ...cart, rng: null });
+    const { grid } = streets;
+    const stopped = { ...mine, running: false, status: "no-workers" } as Stop;
+    updateStreets(streets, open4, [hall, farm, stopped]);
+    expect(streets.carts).toEqual([cart]);
+    expect({ ...cart, rng: null }).toEqual(before);
+    expect(streets.grid).toBe(grid);
+    // Nobody visits the mine now, so its street isn't worn.
+    expect(streets.stops.map((s) => s.id)).toEqual(["hall", "farm"]);
+    expect(streets.wear).toEqual(pathWear(grid, [hall, farm]));
+  });
+
+  it("sends carts round a building that goes up, still to the hall", () => {
+    const { streets, cart } = withCart();
+    updateStreets(streets, open4, [...city, stop("new", 1, 1)]);
+    expect(streets.carts).toEqual([cart]);
+    for (const node of cart.path) expect(streets.grid.walkable[node]).toBe(1);
+    for (let t = 0; t < 30 && cart.state === "walk"; t += 1 / 30)
+      stepWalker(cart, streets.grid, streets.stops, 1 / 30);
+    expect(streets.grid.doors.get("hall")).toContain(cart.node);
+  });
+
+  it("takes a cart away when its way is gone", () => {
+    const { streets } = withCart();
+    updateStreets(streets, open4, [farm, mine]);
+    expect(streets.carts).toEqual([]);
   });
 });

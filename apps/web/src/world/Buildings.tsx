@@ -513,7 +513,7 @@ function Farm({
   const animate = useContext(MotionContext);
   const paint = painter(look);
   // The crop rows sway every frame, so they cast no shadow: the game map's
-  // shadows are redrawn only when the world changes (shadowsFollowMotion).
+  // shadows are redrawn only when the world changes (renderLoop.ts).
   const rows = useRef<(Mesh | null)[]>([]);
   useFrame(({ clock }) => {
     if (!animate || !running) return;
@@ -623,7 +623,7 @@ function FishingDock({
   const animate = useContext(MotionContext);
   const map = useContext(MapContext);
   const paint = painter(look);
-  // The boats bob every frame, so they cast no shadow (shadowsFollowMotion).
+  // The boats bob every frame, so they cast no shadow (renderLoop.ts).
   const boats = useRef<(Group | null)[]>([]);
   const [dx, dz] = WATER_DIRECTIONS.find(
     ([ox, oy]) => map.tileAt(x + ox, y + oy)?.kind === "water",

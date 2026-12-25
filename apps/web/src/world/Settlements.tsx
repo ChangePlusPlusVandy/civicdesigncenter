@@ -13,8 +13,8 @@ import { BUILDINGS, type PublicCity } from "@cs/idle";
 import { BuildingModel, type Look } from "./Buildings";
 import { LIGHT_FADE_SECONDS, easeInOutCubic } from "./cinematic";
 import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
-import { Ball, Box } from "./parts";
-import { MapContext, MotionContext, hash, toWorld } from "./scene";
+import { Box } from "./parts";
+import { MapContext, MotionContext, toWorld } from "./scene";
 import { cityStory, homeFill, variantOf, windowGlow } from "./storyCues";
 import { getWindowGlow, setWindowGlow } from "./storyLight";
 import { CitySmoke } from "./storySmoke";
@@ -58,73 +58,6 @@ function Fence({ city }: { city: PublicCity }) {
           position={[x, 0, z]}
           color={city.color}
         />
-      ))}
-    </group>
-  );
-}
-
-// Citizens strolling along their city's fence. More people, more walkers.
-// They cast no shadow, so the game map's shadows need no redraw every frame
-// (shadowsFollowMotion).
-function Walkers({ city }: { city: PublicCity }) {
-  const animate = useContext(MotionContext);
-  const walkers = useRef<(Group | null)[]>([]);
-  const { plot } = useContext(MapContext).cityInfo(city.id);
-  const count = Math.min(Math.max(Math.round(city.population / 2), 1), 10);
-  const [x0, z0] = toWorld(plot.x, plot.y);
-  const inset = 0.12;
-  const minX = x0 - 0.5 + inset;
-  const minZ = z0 - 0.5 + inset;
-  const width = plot.width - inset * 2;
-  const depth = plot.height - inset * 2;
-  const perimeter = 2 * (width + depth);
-
-  function pointAt(distance: number): [number, number] {
-    const d = ((distance % perimeter) + perimeter) % perimeter;
-    if (d < width) return [minX + d, minZ];
-    if (d < width + depth) return [minX + width, minZ + d - width];
-    if (d < 2 * width + depth)
-      return [minX + width - (d - width - depth), minZ + depth];
-    return [minX, minZ + depth - (d - 2 * width - depth)];
-  }
-
-  useFrame(({ clock }) => {
-    const time = animate ? clock.elapsedTime : 0;
-    walkers.current.forEach((walker, i) => {
-      if (!walker) return;
-      const direction = i % 2 ? -1 : 1;
-      const speed = 0.2 + hash(i, plot.x, plot.y) * 0.14;
-      const distance = (i / count) * perimeter + direction * speed * time;
-      const [x, z] = pointAt(distance);
-      const [ax, az] = pointAt(distance + direction * 0.05);
-      walker.position.set(x, Math.abs(Math.sin(time * 9 + i)) * 0.02, z);
-      walker.rotation.y = Math.atan2(ax - x, az - z);
-    });
-  });
-
-  return (
-    <group>
-      {Array.from({ length: count }, (_, i) => (
-        <group
-          key={i}
-          ref={(group) => {
-            walkers.current[i] = group;
-          }}
-        >
-          <Box
-            size={[0.06, 0.1, 0.05]}
-            position={[0, 0.02, 0]}
-            color={city.color}
-            shadow={false}
-          />
-          <Ball
-            radius={0.032}
-            detail={0}
-            position={[0, 0.16, 0]}
-            color="#f0c9a0"
-            shadow={false}
-          />
-        </group>
       ))}
     </group>
   );
@@ -260,7 +193,6 @@ function City({ city, known }: { city: PublicCity; known: Set<string> }) {
   return (
     <group>
       <Fence city={city} />
-      <Walkers city={city} />
       <CitySmoke city={city} smog={story.smog} fill={fill} />
       {city.buildings.map((building) => {
         const [x, z] = toWorld(building.x, building.y);

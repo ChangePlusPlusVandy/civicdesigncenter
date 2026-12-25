@@ -61,8 +61,11 @@ export const BOIDS = {
   separation: 2.4,
   alignment: 1.1,
   cohesion: 0.45,
-  // Pull back inside the bounds, per unit outside them.
-  bounds: 3,
+  // Pull back over the woods, per unit past `edge` (a share of the radius).
+  // It starts well inside, and is strong enough to turn a bird at full speed
+  // over the smallest woods, so flocks don't drift over the river.
+  bounds: 8,
+  edge: 0.7,
   // Sideways push around the flock's centre, so it circles.
   circling: 0.35,
   wander: 0.5,
@@ -175,8 +178,9 @@ function step(flock: Flock, dt: number, n: number) {
     const ox = px[i]! - bounds.x;
     const oz = pz[i]! - bounds.z;
     const r = Math.hypot(ox, oz);
-    if (r > bounds.radius) {
-      const out = (r - bounds.radius) / r;
+    const edge = bounds.radius * BOIDS.edge;
+    if (r > edge) {
+      const out = (r - edge) / r;
       fx -= ox * out * BOIDS.bounds;
       fz -= oz * out * BOIDS.bounds;
     }
@@ -222,17 +226,9 @@ function step(flock: Flock, dt: number, n: number) {
   }
 }
 
+// How much life the map shows: low while the map draws in its low tier
+// (quality.ts), high otherwise.
 export type LifeTier = "high" | "low";
-
-// Weaker devices (school Chromebooks, small tablets) get fewer birds,
-// walkers and carts.
-// Low with 4 or fewer CPU cores or a screen under 700 px on its short side.
-export function lifeTier(
-  cores = navigator.hardwareConcurrency || 8,
-  short = Math.min(window.screen?.width ?? 1024, window.screen?.height ?? 768),
-): LifeTier {
-  return cores <= 4 || short < 700 ? "low" : "high";
-}
 
 // Birds over a woods: a full flock over healthy woods, fewer as the woods
 // are cut down, none once they have collapsed (the commons' health, 0-100).
