@@ -52,6 +52,8 @@ function Fence({ city }: { city: PublicCity }) {
 }
 
 // Citizens strolling along their city's fence. More people, more walkers.
+// They cast no shadow, so the game map's shadows need no redraw every frame
+// (shadowsFollowMotion).
 function Walkers({ city }: { city: PublicCity }) {
   const animate = useContext(MotionContext);
   const walkers = useRef<(Group | null)[]>([]);
@@ -101,12 +103,14 @@ function Walkers({ city }: { city: PublicCity }) {
             size={[0.06, 0.1, 0.05]}
             position={[0, 0.02, 0]}
             color={city.color}
+            shadow={false}
           />
           <Ball
             radius={0.032}
             detail={0}
             position={[0, 0.16, 0]}
             color="#f0c9a0"
+            shadow={false}
           />
         </group>
       ))}
@@ -164,7 +168,8 @@ function easeOutBack(t: number) {
   return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
 }
 
-// Pops a newly built building up out of the ground.
+// Pops a newly built building up out of the ground, redrawing its shadow as
+// it grows.
 function Appear({
   enabled,
   children,
@@ -174,11 +179,16 @@ function Appear({
 }) {
   const group = useRef<Group>(null);
   const start = useRef<number | null>(null);
-  useFrame(({ clock }) => {
-    if (!enabled || !group.current) return;
-    start.current ??= clock.elapsedTime;
+  const done = useRef(false);
+  useFrame(({ clock, gl }) => {
+    if (!enabled || done.current || !group.current) return;
+    // The clock restarts when the map comes back on screen.
+    if (start.current === null || clock.elapsedTime < start.current)
+      start.current = clock.elapsedTime;
     const t = Math.min((clock.elapsedTime - start.current) / 0.5, 1);
     group.current.scale.setScalar(Math.max(easeOutBack(t), 0.001));
+    gl.shadowMap.needsUpdate = true;
+    done.current = t >= 1;
   });
   return (
     <group ref={group} scale={enabled ? 0.001 : 1}>
