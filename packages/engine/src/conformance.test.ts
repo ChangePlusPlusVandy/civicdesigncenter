@@ -1,6 +1,5 @@
 // One focused test per GAME-RULES requirement that no other test cites. Each
-// test name starts with the RULE id it checks; it.todo marks a rule the spec
-// leaves ambiguous.
+// test name starts with the RULE id it checks.
 
 import {
   ActionIntentSchema,
@@ -439,7 +438,7 @@ describe("§2 engine contract", () => {
     });
   });
 
-  it("RULE-008: runs a different scenario that passes ScenarioSchema with no engine change", () => {
+  it("RULE-008, RULE-033: runs a different scenario, with its own feature kind, and no engine change", () => {
     const tiny = ScenarioSchema.parse({
       schemaVersion: 1,
       id: "tiny",
@@ -736,10 +735,6 @@ describe("§5 map", () => {
     expect(after.features["west-woods"]!.stocks.lumber).toBe(103);
     expect(after.features["east-woods"]!.stocks.lumber).toBe(110);
   });
-
-  it.todo(
-    "RULE-033: rejects a feature kind other than woods, water, clay-deposit or copper-deposit — unclear whether the list is closed (ScenarioSchema accepts any id, RULE-008 makes content scenario data)",
-  );
 });
 
 describe("§6 resources and stats", () => {
