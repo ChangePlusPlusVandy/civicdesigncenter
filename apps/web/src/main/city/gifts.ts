@@ -4,6 +4,21 @@ import type { Gift } from "@cs/engine";
 export const newGifts = (gifts: Gift[], seen: number, city: string): Gift[] =>
   gifts.slice(seen).filter((g) => g.to === city);
 
+// The notice's groups, one per giving city, in the order they first gave.
+// Gifts only join the end of a group, so text already shown never changes and
+// screen readers hear only what is new (REQ-025).
+export function giftsBySender(
+  gifts: Gift[],
+): { from: string; gifts: Gift[] }[] {
+  const senders = new Map<string, Gift[]>();
+  for (const gift of gifts) {
+    const list = senders.get(gift.from);
+    if (list) list.push(gift);
+    else senders.set(gift.from, [gift]);
+  }
+  return [...senders].map(([from, list]) => ({ from, gifts: list }));
+}
+
 // Newest round first, and the newest gift first within a round (REQ-026).
 export function giftsByRound(
   gifts: Gift[],

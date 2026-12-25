@@ -12,11 +12,17 @@ import {
 import { ScenarioSchema } from "@cs/shared";
 import lc2 from "../../../../../scenarios/lc2-default.json";
 import { clampBid, overCommitted, shownBid, stepBid } from "./bids";
-import { giftTarget, giftsByRound, newGifts, noGiftTarget } from "./gifts";
+import {
+  giftTarget,
+  giftsByRound,
+  giftsBySender,
+  newGifts,
+  noGiftTarget,
+} from "./gifts";
 import { roundRows } from "./report";
 import { blocked, freeWorkers, shortBy } from "./rules";
 import { contentOf, targetTiles } from "./tiles";
-import { recentGifts } from "../projector/recentGifts";
+import { newGiftRows, recentGifts } from "../projector/recentGifts";
 
 const scenario = ScenarioSchema.parse(lc2);
 const teacher: Actor = { kind: "teacher", teacherId: "t" };
@@ -219,6 +225,30 @@ describe("gifts (REQ-025, REQ-026)", () => {
 
   it("keeps the projector's feed short, newest first", () => {
     expect(recentGifts(gifts, 2).map((g) => g.id)).toEqual([2, 1]);
+  });
+
+  it("groups the notice by giver, in the order they gave", () => {
+    const more = [...gifts, gift(2, "blue", "red")];
+    expect(giftsBySender(newGifts(more, 0, "red"))).toEqual([
+      { from: "blue", gifts: [more[0], more[3]] },
+      { from: "green", gifts: [more[2]] },
+    ]);
+    expect(giftsBySender([])).toEqual([]);
+  });
+
+  it("wipes in only the projector rows that came after the page opened", () => {
+    const rows = recentGifts(gifts, 5);
+    // Opened with all three listed: nothing is new.
+    expect(newGiftRows(rows, 3)).toEqual(new Map());
+    // Opened with one: the two since then, newest first, take turns.
+    expect(newGiftRows(rows, 1)).toEqual(
+      new Map([
+        [2, 0],
+        [1, 1],
+      ]),
+    );
+    // A row that scrolled off the short list is not counted.
+    expect(newGiftRows(recentGifts(gifts, 1), 0)).toEqual(new Map([[2, 0]]));
   });
 
   it("sends to the city the list shows, even after a move", () => {

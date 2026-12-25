@@ -8,7 +8,13 @@ import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { clampBid } from "./bids";
 import { Blocked, Stepper } from "./controls";
-import { giftTarget, giftsByRound, newGifts, noGiftTarget } from "./gifts";
+import {
+  giftTarget,
+  giftsByRound,
+  giftsBySender,
+  newGifts,
+  noGiftTarget,
+} from "./gifts";
 import { blocked, type Situation } from "./rules";
 
 const what = (scenario: Scenario, g: Pick<Gift, "resource" | "amount">) =>
@@ -155,28 +161,49 @@ export function GiftNotice({
   city: string;
 }) {
   const [seen, setSeen] = useState(gifts.length);
-  const arrived = newGifts(gifts, seen, city);
   return (
     <div aria-live="polite" className="empty:sr-only">
-      {arrived.length > 0 ? (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-positive/40 bg-card py-1.5 pr-1.5 pl-4 text-sm font-medium">
-          <ul className="leading-6">
-            {arrived.map((g, i) => (
-              <li key={i}>
-                <span aria-hidden="true">🎁</span> {cityName(scenario, g.from)}{" "}
-                gave you {what(scenario, g)}.
-              </li>
-            ))}
-          </ul>
-          <Button
-            variant="ghost"
-            className="h-11"
-            onClick={() => setSeen(gifts.length)}
-          >
-            OK
-          </Button>
-        </div>
-      ) : null}
+      <GiftBanner
+        scenario={scenario}
+        arrived={newGifts(gifts, seen, city)}
+        onDismiss={() => setSeen(gifts.length)}
+      />
+    </div>
+  );
+}
+
+// REQ-025: the banner drops in when the first new gift arrives, headed by the
+// city that gave it. Later gifts join it without moving it again.
+export function GiftBanner({
+  scenario,
+  arrived,
+  onDismiss,
+}: {
+  scenario: Scenario;
+  arrived: Gift[];
+  onDismiss: () => void;
+}) {
+  if (arrived.length === 0) return null;
+  return (
+    <div className="animate-gift-in flex items-start justify-between gap-3 rounded-2xl border border-positive/40 bg-card py-1.5 pr-1.5 pl-4 text-sm">
+      <div className="flex flex-col gap-1 py-1.5">
+        {giftsBySender(arrived).map(({ from, gifts }) => (
+          <div key={from}>
+            <h2 className="font-semibold">
+              <span aria-hidden="true">🎁</span> Gift from{" "}
+              {cityName(scenario, from)}
+            </h2>
+            <ul className="leading-6">
+              {gifts.map((g, i) => (
+                <li key={i}>You got {what(scenario, g)}.</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <Button variant="ghost" className="h-11" onClick={onDismiss}>
+        OK
+      </Button>
     </div>
   );
 }
