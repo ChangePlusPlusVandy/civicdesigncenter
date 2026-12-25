@@ -11,8 +11,6 @@ import { RotateCcw, RotateCw, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
   BUILDINGS,
-  GOODS,
-  GOOD_INFO,
   getMap,
   hasBonusAt,
   placementProblem,
@@ -42,17 +40,13 @@ import {
   loadSession,
   type Session,
 } from "@/sandbox/game/session";
-import {
-  COIN,
-  describeEvent,
-  happinessFace,
-  panel,
-} from "@/sandbox/game/format";
+import { describeEvent, panel } from "@/sandbox/game/format";
 import { useCelebration, useToasts } from "@/sandbox/game/hooks";
-import { Stat, Toasts } from "@/sandbox/game/ui";
+import { Toasts } from "@/sandbox/game/ui";
 import { advise, type Tip } from "@/sandbox/game/advisor";
 import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/sandbox/game/play/Confetti";
+import { StatBar } from "@/sandbox/game/play/StatBreakdown";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/lib/sound";
@@ -458,54 +452,14 @@ function PlayView({
                 </span>
               ) : null}
             </div>
-            <div
-              className="flex flex-wrap gap-x-5 gap-y-2"
-              aria-label="Your city's stats"
-            >
-              <Stat
-                icon={COIN}
-                label="Coins"
-                value={city.coins}
-                rate={city.income.coins}
-              />
-              {GOODS.map((good) => (
-                <Stat
-                  key={good}
-                  icon={GOOD_INFO[good].icon}
-                  label={GOOD_INFO[good].name}
-                  value={city.goods[good]}
-                  rate={city.income[good]}
-                />
-              ))}
-              <Stat
-                icon="👥"
-                label="People"
-                value={city.population}
-                max={city.housing}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setSelected(null);
-                  setTab("city");
-                }}
-                className="-m-1 rounded-lg p-1 text-left hover:bg-secondary"
-              >
-                {/* The name starts with the visible text (WCAG 2.5.3). */}
-                <Stat
-                  icon={happinessFace(city.happiness)}
-                  label="Happy"
-                  value={city.happiness}
-                />
-                <span className="sr-only">. Show why</span>
-              </button>
-              <Stat
-                icon="🏭"
-                label="Pollution"
-                value={city.pollution}
-                tone={city.pollution >= 8 ? "warn" : undefined}
-              />
-            </div>
+            <StatBar
+              city={city}
+              phase={state.phase}
+              onShowCity={() => {
+                setSelected(null);
+                setTab("city");
+              }}
+            />
           </div>
           {tutorial.step ? (
             <TutorialCard

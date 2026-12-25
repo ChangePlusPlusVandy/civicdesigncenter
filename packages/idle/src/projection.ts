@@ -1,14 +1,7 @@
 // What each audience may see. Players see their own city in full and other
 // cities' public faces; coins and goods stay private so trades need talking.
 
-import {
-  FOOD_PER_PERSON,
-  GOODS,
-  POLICIES,
-  TAX_PER_PERSON,
-  type Good,
-  type PolicyId,
-} from "./content.ts";
+import { GOODS, POLICIES, type Good, type PolicyId } from "./content.ts";
 import {
   commonsHealth,
   happinessFactors,
@@ -20,6 +13,7 @@ import {
   type Factor,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
+import { forecastDay, type DayLedger } from "./tick.ts";
 import type {
   ActiveEvent,
   Building,
@@ -61,8 +55,12 @@ export interface PrivateCity extends PublicCity {
   growth: number;
   housing: number;
   jobs: number;
-  // Per tick, from the last tick's production, food eaten and taxes.
+  // How coins and each good will change on the next tick: production,
+  // food eaten and taxes. The same as `forecast.net`, to 2 decimals.
   income: Record<Good | "coins", number>;
+  // Where the next tick's coins, goods, pollution, happiness and people come
+  // from and go, by source, from the same code as the tick.
+  forecast: DayLedger;
   happinessFactors: Factor[];
   goals: CityState["goals"];
   lastReport: SeasonReport | null;
@@ -180,25 +178,28 @@ function publicCity(
   };
 }
 
+// The next tick's ledgers, worked out once per state however many
+// projections are made from it. States are never changed in place.
+const forecasts = new WeakMap<IdleState, ReturnType<typeof forecastDay>>();
+
+function forecastFor(state: IdleState, id: CityId): DayLedger | undefined {
+  let ledgers = forecasts.get(state);
+  if (!ledgers) {
+    ledgers = forecastDay(state);
+    forecasts.set(state, ledgers);
+  }
+  return ledgers[id];
+}
+
 function privateCity(
   state: IdleState,
   city: CityState,
   players: string[],
 ): PrivateCity {
-  const income = Object.fromEntries(GOODS.map((good) => [good, 0])) as Record<
-    Good | "coins",
-    number
-  >;
-  for (const building of city.buildings) {
-    for (const [good, amount] of Object.entries(building.lastOutput) as [
-      Good,
-      number,
-    ][]) {
-      income[good] += amount;
-    }
-  }
-  income.food -= city.population * FOOD_PER_PERSON;
-  income.coins = city.population * (city.happiness / 100) * TAX_PER_PERSON;
+  const forecast =
+    forecastFor(state, city.id) ??
+    (forecastDay({ ...state, cityIds: [city.id] })[city.id] as DayLedger);
+  const income = { ...forecast.net };
   for (const key of Object.keys(income) as (Good | "coins")[]) {
     income[key] = Math.round(income[key] * 100) / 100;
   }
@@ -211,6 +212,7 @@ function privateCity(
     housing: housing(city),
     jobs: jobs(city),
     income,
+    forecast,
     happinessFactors: happinessFactors(state, city),
     goals: city.goals,
     lastReport: city.lastReport,
