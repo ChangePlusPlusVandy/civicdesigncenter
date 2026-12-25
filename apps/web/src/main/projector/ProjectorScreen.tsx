@@ -24,14 +24,16 @@ export function ProjectorScreen({
   return (
     <main className="flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
-        <p>
-          <span className="block text-muted-foreground">
+        <div>
+          <p className="text-muted-foreground">
             Join at {window.location.host}/join
-          </span>
-          <span className="text-[2.6em] leading-[1.1] font-bold tracking-[0.12em]">
+          </p>
+          {/* The page's one heading, as in the teacher console (REQ-106). */}
+          <h1 className="text-[2.6em] leading-[1.1] font-bold tracking-[0.12em]">
+            <span className="sr-only">Room code </span>
             {room.roomCode}
-          </span>
-        </p>
+          </h1>
+        </div>
         <div aria-live="polite" className="flex-1">
           <p className="flex items-center gap-[0.6em] text-[1.9em] leading-[1.25] font-semibold tracking-tight">
             {running ? (
@@ -317,7 +319,8 @@ function Gifts({ live: { scenario, state } }: Props) {
       <ul aria-live="polite">
         {recentGifts(state.gifts, 5).map(({ id, from, to }) => (
           <li key={id}>
-            🎁 {cityName(scenario, from)} gave to {cityName(scenario, to)}
+            <span aria-hidden="true">🎁</span> {cityName(scenario, from)} gave
+            to {cityName(scenario, to)}
           </li>
         ))}
       </ul>
