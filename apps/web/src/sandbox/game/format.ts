@@ -24,6 +24,21 @@ import {
   type ResearchId,
 } from "@cs/idle";
 
+const GROUPED = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const COMPACT = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+// A whole count for a small box: "3,412" up to 9,999, then "12.3K" and
+// "1.2M", so a rich city's coins still fit the city strip.
+export function formatCount(value: number): string {
+  const whole = Math.floor(value);
+  return Math.abs(whole) < 10_000
+    ? GROUPED.format(whole)
+    : COMPACT.format(whole);
+}
+
 // Floating panels over the 3D world: opaque, with the one soft shadow that
 // separates them from the map. Resting panels on a page use `surface`.
 export const panel =
