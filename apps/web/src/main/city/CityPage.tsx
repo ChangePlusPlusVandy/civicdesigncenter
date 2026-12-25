@@ -9,6 +9,7 @@ import { useNotices } from "../useNotices";
 import { useRoom } from "../useRoom";
 import { CityScreen } from "./CityScreen";
 import { TradeScreen } from "./TradeScreen";
+import { PhaseCard } from "../PhaseCard";
 
 // The city view (REQ-003), or only its trading (REQ-004).
 export function CityPage({ tradeOnly = false }: { tradeOnly?: boolean }) {
@@ -89,6 +90,7 @@ function ConnectedCity({ seat, tradeOnly }: View & { seat: Seat }) {
     <>
       <Screen {...{ live, seat, connected, act, notify }} />
       <Notices notices={notices} onDismiss={dismiss} />
+      <PhaseCard state={live.state} />
     </>
   );
 }

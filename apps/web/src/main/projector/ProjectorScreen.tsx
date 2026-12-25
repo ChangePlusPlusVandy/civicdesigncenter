@@ -8,6 +8,7 @@ import { MapView } from "../MapView";
 import { CityDot } from "../ui";
 import type { Live } from "../useRoom";
 import { recentGifts } from "./recentGifts";
+import { PhaseCard } from "../PhaseCard";
 
 type Props = { live: Live<ProjectorProjection> };
 
@@ -89,6 +90,7 @@ export function ProjectorScreen({
           </div>
         </div>
       </div>
+      <PhaseCard state={state} />
     </main>
   );
 }

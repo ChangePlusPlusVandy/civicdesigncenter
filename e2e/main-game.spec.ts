@@ -102,6 +102,12 @@ test("a teacher customizes a game and a class plays a round", async ({
 
   // Auction: Ana bids 1 on a lot that fits her city, alone, so her city wins it.
   await step(teacher, "Start the game");
+  // REQ-038: the city view and the projector announce the new phase.
+  for (const page of [ana.page, projector]) {
+    await expect(
+      page.getByRole("status").filter({ hasText: "Round 1" }),
+    ).toContainText("Auction");
+  }
   const lot = ana.page
     .getByRole("article")
     .filter({ hasNotText: "no free place" })
@@ -134,7 +140,10 @@ test("a teacher customizes a game and a class plays a round", async ({
   ).toBeVisible();
   await step(teacher, "Run the round");
   await expect(ana.page.getByText("Round 1: your city")).toBeVisible();
-  await expect(projector.getByText("Results", { exact: true })).toBeVisible();
+  // The phase bar, not the phase card that also says "Results" (REQ-038).
+  await expect(
+    projector.getByText("Results", { exact: true }).first(),
+  ).toBeVisible();
   await expectAccessible(teacher, ana.page, ben.page, projector);
   const overflow = await ben.page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,

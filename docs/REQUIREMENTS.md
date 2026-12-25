@@ -95,6 +95,11 @@ LC2's player screen: only the trading, for a student's own device.
 - REQ-032: MUST NOT show sealed bid amounts or any team-private data. As in
   LC2, it shows who gave to whom, newest first, without amounts.
 - REQ-033: MUST NOT accept input.
+- REQ-038: When the phase changes, the projector and the city and trade views
+  SHOULD show the round and the new phase as a title card for about 2.6 s,
+  with what to do now. The card MUST NOT block input, screen readers hear it
+  once, and with reduced motion it shows without movement. Opening a page
+  mid-phase shows no card.
 
 ### 3.3.1 Walking skeleton (REQ-007)
 
