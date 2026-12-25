@@ -163,12 +163,63 @@ describe("session cookie (ARCH-044)", () => {
     }
   });
 
-  // Better Auth checks the origin of its routes but not always the body
-  // type: from a listed origin, sign-in accepts a form post and sign-out
-  // accepts a request with no body.
-  it.todo(
-    "ARCH-044: every cookie request is JSON — spec and code disagree: /api/auth/sign-in/email takes application/x-www-form-urlencoded and /api/auth/sign-out takes no body",
-  );
+  // Better Auth checks the origin of its routes but not the body type, so
+  // the server lets only JSON through to it, even from a listed origin.
+  it("ARCH-044: sign-in and sign-out take only JSON, even from a listed origin", async () => {
+    const email = "arch044-json@example.org";
+    const password = "correct horse battery";
+    const cookie = await h.signUp(email);
+    const auth = (
+      path: string,
+      headers: Record<string, string>,
+      body?: string,
+    ) =>
+      fetch(`${h.url}/api/auth${path}`, {
+        method: "POST",
+        headers: { origin: WEB, ...headers },
+        body,
+      });
+
+    // A form-encoded sign-in, which any site's form can send, starts no session.
+    for (const type of [
+      "application/x-www-form-urlencoded",
+      "multipart/form-data; boundary=x",
+      "text/plain",
+    ]) {
+      const res = await auth(
+        "/sign-in/email",
+        { "content-type": type },
+        new URLSearchParams({ email, password }).toString(),
+      );
+      expect(res.status, type).toBe(415);
+      expect(res.headers.getSetCookie(), type).toEqual([]);
+    }
+
+    // A sign-out with no body, or a form body, leaves the session alone.
+    for (const headers of [
+      {},
+      { "content-type": "application/x-www-form-urlencoded" },
+    ] as Record<string, string>[]) {
+      const res = await auth("/sign-out", { cookie, ...headers });
+      expect(res.status, JSON.stringify(headers)).toBe(415);
+    }
+    const me = await fetch(`${h.url}/api/me`, { headers: { cookie } });
+    expect(me.status).toBe(200);
+
+    // JSON, as the web client sends it, still works both ways.
+    const json = { "content-type": "application/json" };
+    const signIn = await auth(
+      "/sign-in/email",
+      json,
+      JSON.stringify({ email, password }),
+    );
+    expect(signIn.status).toBe(200);
+    expect(signIn.headers.getSetCookie()).not.toEqual([]);
+    const signOut = await auth("/sign-out", { cookie, ...json }, "{}");
+    expect(signOut.status).toBe(200);
+    const after = await fetch(`${h.url}/api/me`, { headers: { cookie } });
+    expect(after.status).toBe(401);
+  });
 });
 
 describe("tables (ARCHITECTURE §7)", () => {
