@@ -327,7 +327,9 @@ socket contract (`Audience`, event names, connect error codes) is
 | Staging    | Served by the server (same origin)          | Droplet    | Neon                                       |
 | Production | Served by the server (same origin)          | Droplet    | Neon                                       |
 
-- ARCH-070: Local development and CI MUST NOT connect to Neon.
+- ARCH-070: Local development (`npm run dev`, tests) and CI MUST NOT connect
+  to Neon. The local demo in ARCH-073 is the one exception: it runs the
+  production build and MAY set `DATABASE_URL` to Neon.
 - ARCH-071: On push to `main`, GitHub Actions builds the server image to
   GHCR (`image.yml`) and then redeploys the droplet through the `droplet`
   environment (`deploy-droplet.yml`). Status: Implemented. See
