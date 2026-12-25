@@ -282,7 +282,7 @@ export class GameRoom {
     }
 
     // The engine's events must match the catalog before anything is kept
-    // (EVT-040). A mismatch is a bug: fail the action, change nothing.
+    // (EVT-030). A mismatch is a bug: fail the action, change nothing.
     const problem = firstProblem(result.events, "accepted");
     if (problem) return internal(`event outside the catalog: ${problem}`);
 
@@ -296,7 +296,7 @@ export class GameRoom {
   }
 
   // A message that didn't parse (ARCH-081), an action or a teacher's roster
-  // change. Logged as an attempt (EVT-003, EVT-042) without anything the
+  // change. Logged as an attempt (EVT-003, EVT-032) without anything the
   // client sent, so junk can't fill the log.
   reject(identity: Identity, message = "Malformed action."): Ack {
     const reply: Ack = { ok: false, code: "BAD_REQUEST", message };
@@ -444,7 +444,7 @@ export class GameRoom {
 
   // A log row as one viewer receives it. The stored row keeps everything
   // (EVT-004); other cities' holdings go only to the teacher (ARCH-024), and
-  // the actor's name only to the teacher or the actor's own team (EVT-043).
+  // the actor's name only to the teacher or the actor's own team (EVT-033).
   eventFor(identity: Identity, event: LoggedEvent): LoggedEvent {
     let shaped = event;
     if (identity.kind !== "teacher" && event.type === "trade.accepted") {

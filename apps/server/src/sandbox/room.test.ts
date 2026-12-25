@@ -32,7 +32,7 @@ function breakCity(
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("GameRoom failures (ARCH-093, EVT-003, EVT-040)", () => {
+describe("GameRoom failures (ARCH-093, EVT-003, EVT-030)", () => {
   it("logs an action the engine threw on as rejected with INTERNAL", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { room, ana, cityId } = startedRoom();

@@ -565,7 +565,7 @@ describe("sandbox over sockets", () => {
     ).json()) as LoggedEvent[];
     const invalid = rows.filter((row) => row.type === "action.invalid");
     // Five bad intents, the null message and the teacher's typo'd change
-    // (EVT-042).
+    // (EVT-032).
     expect(invalid).toHaveLength(7);
     expect(invalid.every((row) => row.errorCode === "BAD_REQUEST")).toBe(true);
     expect(invalid.filter((row) => row.actor === "teacher")).toHaveLength(1);
