@@ -4,6 +4,12 @@ import { STAT_IDS, type Scenario } from "@cs/shared";
 import { fail, ok, own } from "./result.ts";
 import type { CityStart, Decision, GameState } from "./types.ts";
 
+// RULE-132: a teacher sets a value to an integer from 0 to 9999.
+const MAX_ADJUST = 9999;
+function outOfRange(value: number): boolean {
+  return !Number.isInteger(value) || value < 0 || value > MAX_ADJUST;
+}
+
 export function isStat(key: string): key is (typeof STAT_IDS)[number] {
   return (STAT_IDS as readonly string[]).includes(key);
 }
@@ -19,6 +25,12 @@ export function adjustCity(
   const before = isStat(key) ? city.stats[key] : own(city.resources, key);
   if (before === undefined) {
     return fail("UNKNOWN_RESOURCE", `unknown resource or stat "${key}"`);
+  }
+  if (outOfRange(value)) {
+    return fail(
+      "INVALID_AMOUNT",
+      `a value must be a whole number 0–${MAX_ADJUST}`,
+    );
   }
   return ok({
     type: "teacher.city_adjusted",
@@ -39,6 +51,12 @@ export function adjustFeature(
   const before = own(feature.stocks, stock);
   if (before === undefined) {
     return fail("UNKNOWN_RESOURCE", `"${featureId}" has no "${stock}"`);
+  }
+  if (outOfRange(value)) {
+    return fail(
+      "INVALID_AMOUNT",
+      `a value must be a whole number 0–${MAX_ADJUST}`,
+    );
   }
   return ok({
     type: "teacher.feature_adjusted",

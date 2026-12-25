@@ -3,15 +3,11 @@
 // See scenarios/README.md for how lc2-default.json was ported.
 
 import { z } from "zod";
+import { EMPTY_TILE, STAT_IDS } from "./constants.ts";
+
+export { EMPTY_TILE, STAT_IDS, type StatId } from "./constants.ts";
 
 export const SCENARIO_SCHEMA_VERSION = 1;
-
-// City stats every scenario has. Buildings may change them through `output`.
-export const STAT_IDS = ["population", "happiness", "pollution"] as const;
-export type StatId = (typeof STAT_IDS)[number];
-
-// The map character for a tile with no nature feature.
-export const EMPTY_TILE = ".";
 
 // Ids key records and are copied into logged events, rejected attempts
 // included (EVT-003), so an id is short and never names a property every

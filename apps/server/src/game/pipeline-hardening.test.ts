@@ -1,4 +1,4 @@
-// Pipeline hardening (#25): the per-game lock, the conditional snapshot
+// The pipeline's guarantees: the per-game lock, the conditional snapshot
 // update, de-duplication, can(), rejected-attempt logging and rehydration
 // (ARCHITECTURE §4, §7). Calls the action handler directly on an in-memory
 // database; pipeline.test.ts covers the same pipeline over real sockets.
@@ -9,6 +9,7 @@ import type { GameState } from "@cs/engine";
 import type { ActionReply } from "@cs/shared";
 import {
   events,
+  game_roles,
   games,
   players,
   snapshots,
@@ -262,6 +263,23 @@ describe("clientActionId de-duplication (ARCH-012)", () => {
     expect(await eventsOf(gameId)).toHaveLength(1);
   });
 
+  it("returns the original result when the retry's payload differs", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    expect(await send(red, gift("d-5", 1))).toEqual({ ok: true, version: 1 });
+    // Same id, another amount and recipient: still the first action.
+    expect(await send(red, gift("d-5", 3, "blue"))).toEqual({
+      ok: true,
+      version: 1,
+    });
+    const rows = await eventsOf(gameId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.payload).toMatchObject({ toTeam: "green", amount: 1 });
+    const snap = await snapshotOf(gameId);
+    expect(snap.version).toBe(1);
+    expect(snap.state.cities.red?.resources.lumber).toBe(3);
+  });
+
   it("is per participant: another player may reuse the id", async () => {
     const { demo, send } = await setup();
     const red = await sessionOf(demo, "red");
@@ -293,6 +311,33 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
       client_action_id: "f-1",
       payload: { fromTeam: "red", toTeam: "green", fromBefore: 4 },
     });
+    expect((await snapshotOf(gameId)).version).toBe(0);
+  });
+
+  it("refuses an action that waited while its player was kicked", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    const first = send(await sessionOf(demo, "blue"), gift("k-1"));
+    const waiting = send(red, gift("k-2"));
+    red.revoked = true; // what disconnectPlayer does to a live socket
+    expect(await first).toEqual({ ok: true, version: 1 });
+    expect(await waiting).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect((await snapshotOf(gameId)).version).toBe(1);
+  });
+
+  it("refuses a teacher who does not own the game (ARCH-041)", async () => {
+    const { gameId, send } = await setup();
+    const stranger = { kind: "teacher", gameId, teacherId: "other" } as const;
+    for (const [type, payload] of [
+      ["endGame", {}],
+      ["lockRoom", { locked: true }],
+    ] as const) {
+      const action = { clientActionId: `s-${type}`, type, payload };
+      expect(await send(stranger, action)).toEqual({
+        ok: false,
+        code: "FORBIDDEN",
+      });
+    }
     expect((await snapshotOf(gameId)).version).toBe(0);
   });
 
@@ -410,6 +455,51 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
     expect(game?.locked).toBe(false);
   });
 
+  it("refuses and logs every player intent from the game's teacher", async () => {
+    const { gameId, send } = await setup();
+    await db
+      .insert(game_roles)
+      .values({ game_id: gameId, user_id: "owner-1", role: "owner" });
+    const teacher: SocketSession = {
+      kind: "teacher",
+      gameId,
+      teacherId: "owner-1",
+    };
+    const attempts: [type: string, payload: object, logged: string][] = [
+      [
+        "giftResource",
+        { to: "green", resource: "food", amount: 1 },
+        "trade.gift_sent",
+      ],
+      ["placeBid", { lot: "b1", amount: 2 }, "auction.bid_changed"],
+      ["clearBid", { lot: "b1" }, "auction.bid_changed"],
+      ["setReady", { ready: true }, "auction.ready_set"],
+      [
+        "placeBuilding",
+        { building: "b1", cell: { x: 0, y: 0 } },
+        "building.placed",
+      ],
+    ];
+    for (const [i, [type, payload]] of attempts.entries()) {
+      expect(
+        await send(teacher, { clientActionId: `p-${i}`, type, payload }),
+        type,
+      ).toEqual({ ok: false, code: "FORBIDDEN" });
+    }
+    const rows = await eventsOf(gameId);
+    expect(rows.map((r) => r.type)).toEqual(attempts.map(([, , t]) => t));
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        outcome: "rejected",
+        error_code: "FORBIDDEN",
+        actor_type: "teacher",
+        participant_id: null,
+        teacher_id: "owner-1",
+      });
+    }
+    expect((await snapshotOf(gameId)).version).toBe(0);
+  });
+
   it("logs rejected player intents that name nothing real", async () => {
     const { demo, gameId, send } = await setup();
     const red = await sessionOf(demo, "red");
@@ -434,6 +524,39 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
       attempts.map(([, , t]) => [t, "rejected"]),
     );
     expect(rows[0]!.payload).toMatchObject({ before: 0, requested: 3 });
+  });
+});
+
+describe("after the commit (ARCH-019, ARCH-021)", () => {
+  it("still broadcasts a moderation when the roster update fails", async () => {
+    const { gameId } = await setup();
+    await db
+      .insert(game_roles)
+      .values({ game_id: gameId, user_id: "owner-2", role: "owner" });
+    const broadcasts: number[] = [];
+    const handler = actionPipeline({
+      getDb,
+      broadcast: (_id, _state, version) => broadcasts.push(version),
+      live: () => ({
+        rosterChanged: () => Promise.reject(new Error("db down")),
+        movePlayer: () => {},
+        disconnectPlayer: () => 0,
+      }),
+    });
+    const teacher: SocketSession = {
+      kind: "teacher",
+      gameId,
+      teacherId: "owner-2",
+    };
+    const reply = await new Promise((resolve) =>
+      handler(
+        teacher,
+        { clientActionId: "l-1", type: "lockRoom", payload: { locked: true } },
+        resolve,
+      ),
+    );
+    expect(reply).toEqual({ ok: true, version: 1 });
+    expect(broadcasts).toEqual([1]);
   });
 });
 

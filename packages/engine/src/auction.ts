@@ -80,11 +80,11 @@ export function removeLot(state: GameState, lot: string): Decision {
     : fail("UNKNOWN_LOT", `no open lot "${lot}"`);
 }
 
-export function findLot(state: GameState, id: string): Lot | undefined {
+function findLot(state: GameState, id: string): Lot | undefined {
   return state.lots.find((l) => l.id === id);
 }
 
-export function bidOf(state: GameState, lot: string, city: string): number {
+function bidOf(state: GameState, lot: string, city: string): number {
   return own(own(state.bids, lot) ?? {}, city) ?? 0;
 }
 
@@ -123,7 +123,7 @@ export function clearBid(
   return ok(bidChanged(state, city, lot, 0, 0));
 }
 
-export function bidChanged(
+function bidChanged(
   state: GameState,
   city: string,
   lot: Lot,

@@ -71,7 +71,7 @@ export function getAt(root: unknown, key: string): unknown {
 // Lists of amounts leave out what is 0, as the built-in scenarios do.
 const SPARSE = new Set(["upkeep", "output", "draws", "affects", "bonusOutput"]);
 
-export function setAt<T>(root: T, key: string, value: unknown): T {
+function setAt<T>(root: T, key: string, value: unknown): T {
   return set(root, key.split("."), value) as T;
 }
 
