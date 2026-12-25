@@ -185,7 +185,8 @@ game and on shutdown, in batches of 1,000 log rows. Each save writes the log
 rows first and the game snapshot after them, so a saved game is never ahead
 of its log; a game restored after a lost snapshot carries on after the last
 logged row (EVT-001). A failed save keeps its rows and retries them on the
-next save. On startup, every game touched in the
+next save. A game swept out while its save is still pending keeps its join
+code until it saves. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
 teacher to resume. An ended game comes back as it was, so the teacher can
 still read its log and download its data; it doesn't tick and nobody can

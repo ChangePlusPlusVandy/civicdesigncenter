@@ -180,7 +180,7 @@ export class Sandbox {
         { length: 5 },
         () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
       ).join("");
-    } while (this.rooms.has(code));
+    } while (this.rooms.has(code) || this.awaitingSave(code));
     const room = new GameRoom(code, {
       cityCount,
       mapId,
@@ -190,6 +190,13 @@ export class Sandbox {
     });
     this.rooms.set(code, room);
     return room;
+  }
+
+  // True while a swept game with this code still has changes to save. A new
+  // game with its code would have its row overwritten by that save.
+  private awaitingSave(code: string): boolean {
+    for (const room of this.sweptUnsaved) if (room.code === code) return true;
+    return false;
   }
 
   // The room for a join code, in any letter case, or undefined if there is
@@ -233,6 +240,8 @@ export class Sandbox {
       this.rooms.delete(code);
       this.creators.delete(code);
       swept.push(room);
+      // Held until its save succeeds, so its code isn't handed out again.
+      this.sweptUnsaved.add(room);
     }
     if (swept.length) void this.queueSave(swept);
   }
