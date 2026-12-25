@@ -114,6 +114,12 @@ spec in `packages/idle/src/map.ts`.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
+- **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
+  cancels. The Build tab's spot picker is the keyboard path for placing a
+  building (REQ-106): one button per spot on the city's plot, and a spot that
+  can't take the building is disabled with the reason in its label. Keyboard
+  users MUST also be able to open an existing building's details (upgrade,
+  start or stop, demolish) from the panels. Planned (#159).
 
 ## For the teacher
 
