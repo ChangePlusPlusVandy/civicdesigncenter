@@ -175,7 +175,7 @@ describe("visibility (RULE-032)", () => {
   });
 });
 
-// #38: which features each Nashville neighborhood can build next to. The map
+// Which features each Nashville neighborhood can build next to. The map
 // is uneven on purpose: Germantown and The Gulch have no woods and depend on
 // gifts for lumber. Update this table if the map changes.
 describe("nashville-v1 map", () => {

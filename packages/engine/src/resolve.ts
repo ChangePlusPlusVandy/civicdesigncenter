@@ -7,6 +7,7 @@ import type { BuildingDef, FeatureDef, Scenario } from "@cs/shared";
 import { applyEvent } from "./apply.ts";
 import { buildingDef, mapOf, usableFeatures } from "./build.ts";
 import { neighbours } from "./map.ts";
+import { isStat } from "./teacher.ts";
 import type {
   Amounts,
   BuildingState,
@@ -100,9 +101,13 @@ function runBuilding(
 
   employed[building.city] = workers;
   const { inputs, outputs } = production(def, feature !== null);
-  // A building can lower pollution, but not below 0 (RULE-041).
-  if (outputs.pollution !== undefined) {
-    outputs.pollution = Math.max(outputs.pollution, -city.stats.pollution);
+  // A negative output takes at most what the city has left after upkeep, so
+  // nothing goes below 0 (RULE-040, RULE-041, RULE-081). The event records
+  // what was applied, so replay matches.
+  for (const [id, n] of Object.entries(outputs)) {
+    if (n >= 0) continue;
+    const have = Math.max(0, amountOf(city, id) - (inputs[id] ?? 0));
+    outputs[id] = Math.max(n, 0 - have);
   }
   const natureBefore = feature ? { ...state.features[feature]!.stocks } : {};
   const natureAfter = { ...natureBefore };
@@ -196,20 +201,28 @@ function cityStats(
   };
 }
 
-// RULE-063: when people leave, the newest running buildings stop first.
+// RULE-063: when people leave, the most recently acquired running buildings
+// stop first, newest to oldest, until the rest fit. Buildings are kept in the
+// order they were acquired. One with no workers always fits.
 export function overstaffed(
   scenario: Scenario,
   state: GameState,
   city: string,
   population: number,
 ): string[] {
-  let used = 0;
+  const running = state.buildings
+    .filter((b) => b.city === city && b.running)
+    .map((b) => ({
+      id: b.id,
+      workers: buildingDef(scenario, b.type)!.workers,
+    }));
+  let used = running.reduce((sum, b) => sum + b.workers, 0);
   const stopped: string[] = [];
-  for (const b of state.buildings) {
-    if (b.city !== city || !b.running) continue;
-    const { workers } = buildingDef(scenario, b.type)!;
-    if (used + workers > population) stopped.push(b.id);
-    else used += workers;
+  for (const b of running.reverse()) {
+    if (used <= population) break;
+    if (b.workers === 0) continue;
+    stopped.push(b.id);
+    used -= b.workers;
   }
   return stopped;
 }
@@ -329,6 +342,11 @@ function snapshot(state: GameState): GameEvent {
       publicFactories: state.lots.map((l) => ({ ...l })),
     },
   };
+}
+
+// A resource or a stat; the two never share an id (scenario.ts).
+function amountOf(city: CityState, key: string): number {
+  return isStat(key) ? city.stats[key] : (city.resources[key] ?? 0);
 }
 
 function summary(city: CityState): CitySummary {

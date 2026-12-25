@@ -73,14 +73,33 @@ describe("rng", () => {
     expect(seen.size).toBe(6);
   });
 
-  it("rejects bad bounds", () => {
-    expect(() => nextInt(seedRng(0), 0)).toThrow(RangeError);
-    expect(() => nextInt(seedRng(0), 2.5)).toThrow(RangeError);
+  it("draws again instead of favouring small values", () => {
+    // Only values below 3 × 2^30 are fair for this bound; seed 42's third
+    // draw is above it.
+    const bound = 3 * 2 ** 30;
+    const [first, second, third, fourth] = take(seedRng(42), 4);
+    let s = seedRng(42);
+    const drawn: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const [value, next] = nextInt(s, bound);
+      drawn.push(value);
+      s = next;
+    }
+    expect(third).toBeGreaterThanOrEqual(bound);
+    expect(drawn).toEqual([first, second, fourth]);
+  });
+
+  it("accepts bounds from 1 to 2^32 only", () => {
+    expect(nextInt(seedRng(42), 1)[0]).toBe(0);
+    expect(nextInt(seedRng(42), 2 ** 32)[0]).toBe(2581720956);
+    for (const bound of [0, 2.5, 2 ** 32 + 1]) {
+      expect(() => nextInt(seedRng(0), bound)).toThrow(RangeError);
+    }
   });
 
   it("picks an element and refuses an empty list", () => {
     const [item] = pick(seedRng(5), ["clay", "copper", "food", "lumber"]);
     expect(["clay", "copper", "food", "lumber"]).toContain(item);
-    expect(() => pick(seedRng(5), [])).toThrow(RangeError);
+    expect(() => pick(seedRng(5), [])).toThrow("empty list");
   });
 });

@@ -4,7 +4,7 @@
 | ------------- | ------------------------------------------------ |
 | Status        | Active                                           |
 | Applies to    | Every file in `docs/`, `AGENTS.md`, `README.md`  |
-| Last reviewed | 2026-11-02                                       |
+| Last reviewed | 2026-12-25                                       |
 | Related       | [`docs/README.md`](README.md), `CONTRIBUTING.md` |
 
 ## 1. Purpose
