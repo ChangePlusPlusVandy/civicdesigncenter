@@ -159,8 +159,8 @@ The running phases are `auction`, `build` and `resolve`.
 
 - RULE-040: City resources (LC2): `lumber`, `clay`, `copper`, `food`. Nature
   resources: `fish`, `animals`. All amounts are integers ≥ 0.
-- RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number),
-  `pollution` (integer ≥ 0).
+- RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number; a
+  scenario's starting value is a whole number), `pollution` (integer ≥ 0).
 - RULE-042: `wealth` is the sum of a city's resources except `food` (LC2:
   `clay + lumber + copper`).
 - RULE-043: Starting values come from `scenario.start` (LC2: 4 of each
