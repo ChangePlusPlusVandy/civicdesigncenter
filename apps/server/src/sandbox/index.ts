@@ -258,7 +258,7 @@ export class Sandbox {
         // hours, and ended games count, so "wait a minute" would mislead.
         res.status(429).json({
           error: "TOO_MANY_TRIES",
-          message: `This network already has ${this.limits.maxRoomsPerClient} games open. End or reuse one, or try again later.`,
+          message: `This network already has ${this.limits.maxRoomsPerClient} games on the server, ended ones included. Reuse one, or try again later.`,
         });
         return;
       }

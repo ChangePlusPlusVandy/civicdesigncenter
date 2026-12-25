@@ -786,7 +786,7 @@ describe("sandbox limits", () => {
     expect(refused.body).toEqual({
       error: "TOO_MANY_TRIES",
       message:
-        "This network already has 2 games open. End or reuse one, or try again later.",
+        "This network already has 2 games on the server, ended ones included. Reuse one, or try again later.",
     });
     expect(h.sandbox.rooms.size).toBe(2);
 
