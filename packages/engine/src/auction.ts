@@ -102,7 +102,7 @@ export function placeBid(
   if (!Number.isInteger(amount) || amount < minBid) {
     return fail("INVALID_AMOUNT", `a bid must be at least ${minBid}`);
   }
-  const held = state.cities[city]!.resources[lot.resource] ?? 0;
+  const held = own(state.cities[city]!.resources, lot.resource) ?? 0;
   if (held < amount) {
     return fail(
       "NOT_ENOUGH_RESOURCES",
@@ -154,7 +154,8 @@ export function resolveBids(scenario: Scenario, state: GameState): GameEvent[] {
   return state.lots.map((lot): GameEvent => {
     const { resource, buildingType } = lot;
     const affordable = Object.entries(own(state.bids, lot.id) ?? {}).filter(
-      ([city, amount]) => amount <= (stock[city]?.[resource] ?? 0),
+      ([city, amount]) =>
+        amount <= (own(own(stock, city) ?? {}, resource) ?? 0),
     );
     const amount = Math.max(0, ...affordable.map(([, a]) => a));
     const top = affordable
@@ -165,7 +166,7 @@ export function resolveBids(scenario: Scenario, state: GameState): GameEvent[] {
     if (top.length === 1) {
       const held = stock[top[0]!]!;
       const resourcesBefore = { ...held };
-      held[resource] = (held[resource] ?? 0) - amount;
+      held[resource] = (own(held, resource) ?? 0) - amount;
       return {
         type: "auction.lot_won",
         payload: {

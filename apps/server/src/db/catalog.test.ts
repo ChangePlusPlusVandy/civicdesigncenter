@@ -1,7 +1,7 @@
 // Event catalog tests: npm test
 // No database except for the seed check, which uses an in-memory PGlite like db.test.ts.
 
-import { test, describe, expect } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   actorTypes,
   eventActors,
@@ -17,7 +17,7 @@ import {
   outcomeEnum,
   phaseEnum,
 } from "./drizzle-schema";
-import { createTestDb } from "./helpers";
+import { createTestDb, type TestDb } from "./helpers";
 import { seed } from "./seed";
 
 const participant = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -499,18 +499,23 @@ describe("system events with reasons", () => {
 });
 
 describe("seed", () => {
+  // Made in beforeAll like db.test.ts: opening the database is setup, not
+  // what the test checks, so it doesn't count against the test's time limit.
+  let db: TestDb;
+  beforeAll(async () => {
+    db = await createTestDb();
+  });
+  afterAll(async () => {
+    await db?.$client.close();
+  });
+
   test("every seeded event row passes parseEvent", async () => {
-    const db = await createTestDb();
-    try {
-      await seed(db);
-      const rows = await db.select().from(events);
-      expect(rows.length).toBeGreaterThan(0);
-      for (const row of rows) {
-        // seq, version and schema_version are row columns, not part of the envelope parseEvent checks
-        expect(parseEvent(row).type).toBe(row.type);
-      }
-    } finally {
-      await db.$client.close();
+    await seed(db);
+    const rows = await db.select().from(events);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      // seq, version and schema_version are row columns, not part of the envelope parseEvent checks
+      expect(parseEvent(row).type).toBe(row.type);
     }
   });
 });

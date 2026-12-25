@@ -2,6 +2,7 @@
 // problem below it.
 
 import type { ReactNode } from "react";
+import { MAX_NAME_LENGTH } from "@cs/shared";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { icon, resourceName } from "../../look";
@@ -136,7 +137,7 @@ export function NameField({
       <Input
         id={fieldId(k)}
         value={String(getAt(scenario, k) ?? "")}
-        maxLength={60}
+        maxLength={MAX_NAME_LENGTH}
         onChange={(e) => set(k, e.target.value)}
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${fieldId(k)}-error` : undefined}

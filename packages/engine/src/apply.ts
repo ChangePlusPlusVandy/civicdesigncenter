@@ -1,4 +1,5 @@
 import { isStat } from "./teacher.ts";
+import { own } from "./result.ts";
 import type {
   BuildingState,
   CityState,
@@ -296,7 +297,7 @@ function withResource(
     ...city,
     resources: {
       ...city.resources,
-      [resource]: (city.resources[resource] ?? 0) + delta,
+      [resource]: (own(city.resources, resource) ?? 0) + delta,
     },
   };
 }

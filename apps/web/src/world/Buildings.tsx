@@ -245,6 +245,8 @@ function Park({ level }: { level: number }) {
 
 function Farm({ level, running }: { level: number; running: boolean }) {
   const animate = useContext(MotionContext);
+  // The crop rows sway every frame, so they cast no shadow: the game map's
+  // shadows are redrawn only when the world changes (shadowsFollowMotion).
   const rows = useRef<(Mesh | null)[]>([]);
   useFrame(({ clock }) => {
     if (!animate || !running) return;
@@ -264,6 +266,7 @@ function Farm({ level, running }: { level: number; running: boolean }) {
           size={[0.56, 0.1, 0.08]}
           position={[-0.12, 0.04, z]}
           color={running ? (i % 2 ? "#e0bf4f" : "#8cb850") : "#a39270"}
+          shadow={false}
         />
       ))}
       <group position={[0.3, 0, 0.26]}>
@@ -317,6 +320,7 @@ function FishingDock({
 }) {
   const animate = useContext(MotionContext);
   const map = useContext(MapContext);
+  // The boats bob every frame, so they cast no shadow (shadowsFollowMotion).
   const boats = useRef<(Group | null)[]>([]);
   const [dx, dz] = WATER_DIRECTIONS.find(
     ([ox, oy]) => map.tileAt(x + ox, y + oy)?.kind === "water",
@@ -362,7 +366,7 @@ function FishingDock({
           ]}
           rotation={[0, along ? 0 : Math.PI / 2, 0]}
         >
-          <Box size={[0.3, 0.07, 0.13]} color="#c0533c" />
+          <Box size={[0.3, 0.07, 0.13]} color="#c0533c" shadow={false} />
           <Cylinder
             radius={0.01}
             height={0.22}

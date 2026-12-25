@@ -8,13 +8,15 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive && "bg-secondary text-foreground",
   );
 
-export function AppLayout() {
+// `base` is the path the links start from: "" for the main game, "/sandbox"
+// for the idle-builder prototype.
+export function AppLayout({ base = "" }: { base?: string }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b bg-background">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
           <Link
-            to="/"
+            to={base || "/"}
             className="flex items-center gap-2.5 font-semibold tracking-tight"
           >
             <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
@@ -23,10 +25,10 @@ export function AppLayout() {
             <span>City Settlers</span>
           </Link>
           <nav className="flex items-center gap-1" aria-label="Main navigation">
-            <NavLink to="/join" className={navLinkClass}>
+            <NavLink to={`${base}/join`} className={navLinkClass}>
               Join game
             </NavLink>
-            <NavLink to="/teach" className={navLinkClass}>
+            <NavLink to={`${base}/teach`} className={navLinkClass}>
               Teach
             </NavLink>
           </nav>

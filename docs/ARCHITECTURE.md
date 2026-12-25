@@ -173,7 +173,8 @@ socket contract (`Audience`, event names, connect error codes) is
   `SESSION_SECRET`. A new player is put on the smallest team (RULE-021).
   Joining is refused after the game ends, for a kicked player, and for a new
   player while the room is locked. The server limits joins per IP address,
-  and wrong PINs per name and per IP address. Status: Implemented.
+  and wrong PINs per player (per name when no player has it) and per IP
+  address. An IPv6 /64 counts as one address. Status: Implemented.
 - ARCH-031: The token is an opaque random value; it carries no data. The
   server hashes it and reads the session's `gameId`, `participantId`, `teamId`
   and `role` from the `players` row. `role` defaults to `seat`.
@@ -212,7 +213,8 @@ socket contract (`Audience`, event names, connect error codes) is
   password or Google, via Better Auth. Google sign-in is enabled only on the
   staging origin; previews use email + password. Sign-up needs
   `TEACHER_INVITE_CODE`; without it, production accepts no new account. Sign-in and
-  sign-up are each limited to 30 requests a minute per IP address.
+  sign-up are each limited to 30 requests a minute per IP address (ARCH-066)
+  in every environment.
   Status: Implemented; the Google flow is untested against Google.
 - ARCH-041: Every teacher action MUST check `game_roles` for the target game.
   A game that is not the teacher's answers `404`.
@@ -279,7 +281,10 @@ socket contract (`Audience`, event names, connect error codes) is
 
 - ARCH-060: Unknown `/api/*` paths return `404 { error: "not_found" }`.
 - ARCH-061: In production the server serves `apps/web/dist` and leaves `/api`
-  and `/socket.io` to their handlers.
+  and `/socket.io` to their handlers. Files under `/assets/` have content
+  hashes in their names and MUST be sent with
+  `Cache-Control: public, max-age=31536000, immutable`; `index.html` MUST NOT
+  be marked immutable, so a deploy reaches browsers on the next load.
 - ARCH-062: CORS, for HTTP and Socket.IO, allows only the server's own
   origin and the origins in `CORS_ORIGINS`. An entry may hold one `*` between
   two fixed parts of a host label, to match this project's Vercel previews.
@@ -288,6 +293,25 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-063: Withdrawn (#91).
 - ARCH-064: Bodies are JSON types in `packages/shared/src/api.ts`. An error is
   `{ error, message }`, plus `issues` for `INVALID_SCENARIO`.
+- ARCH-065: Every HTTP response carries the headers below. Status:
+  Implemented (`apps/server/src/security-headers.ts`).
+
+| Header                      | Value                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `Content-Security-Policy`   | Scripts, connections and frames from the server's own origin only; no plugins; no `<base>` |
+| `X-Content-Type-Options`    | `nosniff`                                                                                  |
+| `X-Frame-Options`           | `SAMEORIGIN`                                                                               |
+| `Referrer-Policy`           | `same-origin`                                                                              |
+| `Strict-Transport-Security` | `max-age=15552000`, with `NODE_ENV=production` and only on requests that arrived by HTTPS  |
+
+- ARCH-066: The client IP address used by the limits of ARCH-030 and ARCH-040
+  is the last address in `X-Forwarded-For` that is not a loopback,
+  link-local or private address. The header counts only on a connection from
+  such an address. Behind the deployment's proxy (deploy/droplet) a client
+  therefore cannot choose the address it is counted under. A client that
+  connects directly from a private network, as on a local demo on a school
+  network (ARCH-073), can set the header and choose its address. Status:
+  Implemented.
 
 ## 9. Environments
 
@@ -362,3 +386,15 @@ without sharing its engine, tables or routes. The design is in
   Rows are written at most 1,000 per statement.
 - ARCH-096: With `NODE_ENV=production`, the server MUST exit at startup with
   a message when neither `DATABASE_URL` nor `SANDBOX_PGLITE_DIR` is set.
+- ARCH-097: The server MUST refuse with HTTP 429 and `TOO_MANY_TRIES` more
+  than 10 game creations or more than 120 join requests per IP address per
+  minute. An IPv6 /64 counts as one address.
+- ARCH-098: The server MUST refuse a new game with HTTP 503 and
+  `SERVER_FULL` while it holds 200 games, ended games included, after
+  removing games idle for 12 hours. A game with a connected client is not
+  idle. The server MUST save a game's unsaved changes before removing it.
+  It MUST refuse a new game with HTTP 429 and `TOO_MANY_TRIES` while the
+  requesting IP address created 20 of the games it holds. Games restored
+  after a restart count against no address.
+- ARCH-099: The server MUST refuse a join with HTTP 409 and `GAME_FULL` once
+  a game has 60 players.

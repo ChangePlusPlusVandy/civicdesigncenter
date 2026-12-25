@@ -145,7 +145,7 @@ scenario or the game state.
   listed for its type. Rejected attempts are exempt (EVT-003).
 - EVT-029: `game.ended` has `actor_type: teacher` for reason `teacher` and
   `actor_type: system` for reason `resources_exhausted`.
-- EVT-030: Payloads hold everything `replay` needs, so a game's applied events
+- EVT-035: Payloads hold everything `replay` needs, so a game's applied events
   rebuild its state without the `teams` table (RULE-004). Moderation events
   (`teacher.team_assigned`, `teacher.player_*`,
   `teacher.seat_reset`, `teacher.room_locked`) change server rows only and are
@@ -177,10 +177,10 @@ catalog.
 
 ### 5.3 CSV export
 
-- EVT-031: `events.csv` has one row per event in `seq` order: the envelope (§3)
+- EVT-036: `events.csv` has one row per event in `seq` order: the envelope (§3)
   without `event_id`, with the scenario city id in `city` in place of
   `team_id`, and the payload as JSON.
-- EVT-032: `snapshots.csv` has one row per city per round from
+- EVT-037: `snapshots.csv` has one row per city per round from
   `round.snapshot`: `game_id`, `round`, `server_timestamp`, `city`,
   `population`, `happiness`, `pollution`, one column per resource,
   `buildings` and `buildings_running`.
@@ -270,10 +270,15 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
   with an empty payload and `errorCode: BAD_REQUEST`. Nothing the client
   sent is stored.
 - EVT-033: Display names never appear in a row. The server adds the actor's
-  name only when sending an event to the actor's own team or the teacher.
+  name to an event it sends only when the receiver is the teacher or the
+  actor's current city is the event's `city`.
 - EVT-034: Production, consumption and population changes on each tick are
   not logged per tick. City trends are kept in the game state
   (`history`) and exported with the season reports.
+- EVT-038: The stored `trade.accepted` row keeps `fromBefore` and
+  `toBefore`. The server MUST remove both fields from the event before
+  sending it to any receiver other than the teacher, in live updates and in
+  the recent events sent on connecting (REQ-108).
 
 ### 7.3 Event types
 
@@ -295,7 +300,7 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `market.bought`          | player          | A city buys from the class market               | `good`, `amount`, `price` (per unit), `total`                                 |
 | `market.sold`            | player          | A city sells to the class market                | `good`, `amount`, `price` (per unit), `total`                                 |
 | `trade.proposed`         | player          | A city offers a swap to another city            | `offer` (full offer)                                                          |
-| `trade.accepted`         | player          | The receiving city accepts                      | `offer`, `fromBefore`, `toBefore` (each `{ coins, goods }`)                   |
+| `trade.accepted`         | player          | The receiving city accepts                      | `offer`, `fromBefore`, `toBefore` (each `{ coins, goods }`; EVT-038)          |
 | `trade.declined`         | player          | The receiving city declines                     | `offerId`                                                                     |
 | `trade.cancelled`        | player          | The offering city withdraws                     | `offerId`                                                                     |
 | `trade.expired`          | system          | An open offer runs out of time                  | `offerId`                                                                     |

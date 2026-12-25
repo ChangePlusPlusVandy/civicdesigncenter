@@ -103,7 +103,12 @@ function ConnectedCity({ seat, tradeOnly }: View & { seat: Seat }) {
   const Screen = tradeOnly ? TradeScreen : CityScreen;
   return (
     <>
-      <Screen {...{ live, seat, connected, act, notify }} />
+      {/* A teacher can move the player to another city mid-game: start
+          the screen afresh, so no tile, tab or form of the old city stays. */}
+      <Screen
+        key={live.state.cityId}
+        {...{ live, seat, connected, act, notify }}
+      />
       <Notices notices={notices} onDismiss={dismiss} />
       <PhaseCard state={live.state} />
     </>

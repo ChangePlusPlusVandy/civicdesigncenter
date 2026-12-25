@@ -46,6 +46,12 @@ import {
 import { Landmarks } from "./Landmarks";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
+  frameloopFor,
+  requestShadowRedraw,
+  shadowsFollowMotion,
+  useOnScreen,
+} from "./renderLoop";
+import {
   MapContext,
   MotionContext,
   toWorld,
@@ -502,6 +508,41 @@ function Lights({ season = 1 }: { season?: number }) {
   );
 }
 
+// Redraws the shadow map only when something that casts a shadow changed,
+// not every frame (shadowsFollowMotion). Appear asks for more redraws while a
+// new building pops up.
+function StaticShadows({
+  cities,
+  commons,
+}: {
+  cities: PublicCity[];
+  commons: CommonsView[];
+}) {
+  const get = useThree((state) => state.get);
+
+  useLayoutEffect(() => {
+    // three's own restore listener was added when the renderer was made, so
+    // it runs first and swaps in a new shadow map (keeping autoUpdate off);
+    // redraw reads gl.shadowMap afresh to reach that new one.
+    const { domElement } = get().gl;
+    const redraw = () => requestShadowRedraw(get);
+    get().gl.shadowMap.autoUpdate = false;
+    redraw();
+    domElement.addEventListener("webglcontextrestored", redraw);
+    return () => {
+      get().gl.shadowMap.autoUpdate = true;
+      domElement.removeEventListener("webglcontextrestored", redraw);
+    };
+  }, [get]);
+
+  // Buildings, trees and their levels all arrive through these two props.
+  useLayoutEffect(() => {
+    requestShadowRedraw(get);
+  }, [get, cities, commons]);
+
+  return null;
+}
+
 export interface WorldCanvasProps extends TileHandlers {
   mode: "backdrop" | "interactive";
   cities: PublicCity[];
@@ -547,6 +588,8 @@ export function WorldCanvas({
 }: WorldCanvasProps) {
   const animate = !usePrefersReducedMotion();
   const interactive = mode === "interactive";
+  const container = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(container);
   const labelElements = useRef(new Map<string, HTMLElement>());
   const map = getMap(mapId);
   const labels = useMemo(
@@ -558,13 +601,13 @@ export function WorldCanvas({
   );
 
   return (
-    <div className="relative h-full w-full">
+    <div ref={container} className="relative h-full w-full">
       <Canvas
         orthographic
         shadows
         flat
         dpr={[1, 1.5]}
-        frameloop={animate ? "always" : "demand"}
+        frameloop={frameloopFor(animate, onScreen)}
         gl={{ antialias: true, alpha: true }}
         camera={{ position: orbit(BASE_YAW), zoom: 40, near: 0.1, far: 200 }}
         style={
@@ -596,6 +639,9 @@ export function WorldCanvas({
             />
             <Landmarks />
             <Settlements cities={cities} />
+            {shadowsFollowMotion(mode) ? null : (
+              <StaticShadows cities={cities} commons={commons} />
+            )}
             <LabelTracker labels={labels} elements={labelElements} />
             {interactive ? (
               <TileMarkers

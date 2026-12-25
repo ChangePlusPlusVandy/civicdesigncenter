@@ -20,6 +20,7 @@ import {
 } from "@cs/shared";
 import { closedError, PendingActions } from "./pendingActions";
 import { API_BASE_URL } from "@/lib/api";
+import { createRetry } from "@/lib/retry";
 
 export type RoomAuth = GameSocketAuth | ProjectorSocketAuth | TeacherSocketAuth;
 
@@ -86,6 +87,7 @@ export function useRoom<P extends Projection>(
     const options = { auth, withCredentials: true };
     const socket = API_BASE_URL ? io(API_BASE_URL, options) : io(options);
     socketRef.current = socket;
+    const retry = createRetry(() => socket.connect());
     let held = -1;
 
     socket.on(GAME_SOCKET_EVENTS.scenario, setScenario);
@@ -95,6 +97,7 @@ export function useRoom<P extends Projection>(
       setLatest(message);
     });
     socket.on("connect", () => {
+      retry.connected();
       setConnected(true);
       setError(null);
     });
@@ -117,9 +120,12 @@ export function useRoom<P extends Projection>(
       setError(e.message);
       // A refused credential stays refused; stop retrying (ARCH-026).
       if (e.message === "UNAUTHORIZED") socket.disconnect();
+      // Any other refusal may pass, but socket.io won't retry it (REQ-105).
+      else if (!socket.active) retry.refused();
     });
 
     return () => {
+      retry.stop();
       socket.disconnect();
       socketRef.current = null;
       setScenario(null);

@@ -75,6 +75,31 @@ describe("migrations", () => {
     }
   });
 
+  // Lookups by token (every socket handshake) and by teacher (the game list) use these
+  test("create the lookup indexes", async () => {
+    const result = await db.$client.query<{
+      tablename: string;
+      indexname: string;
+      indexdef: string;
+    }>(
+      "select tablename, indexname, indexdef from pg_indexes where schemaname = 'public' and indexname in ('players_token_hash_idx', 'game_roles_user_idx') order by indexname",
+    );
+    expect(result.rows).toEqual([
+      expect.objectContaining({
+        tablename: "game_roles",
+        indexname: "game_roles_user_idx",
+        indexdef: expect.stringMatching(/\(user_id\)$/),
+      }),
+      expect.objectContaining({
+        tablename: "players",
+        indexname: "players_token_hash_idx",
+        indexdef: expect.stringMatching(
+          /^CREATE UNIQUE INDEX .*\(token_hash\)$/,
+        ),
+      }),
+    ]);
+  });
+
   // ARCH-091: the sandbox shares the database and drivers but keeps its own sandbox_* tables
   test("coexist with the sandbox tables in one database", async () => {
     const ours = Object.values(schema)
@@ -257,6 +282,17 @@ describe("players", () => {
     await expectDbError(
       makePlayer(db, game.game_id, { token_hash: null as any }),
       PG.NOT_NULL,
+    );
+  });
+
+  test("two players cannot share a token_hash, even across games", async () => {
+    const g1 = await makeGame(db);
+    const g2 = await makeGame(db);
+    const first = await makePlayer(db, g1.game_id);
+    await expectDbError(
+      makePlayer(db, g2.game_id, { token_hash: first.token_hash }),
+      PG.UNIQUE,
+      "players_token_hash_idx",
     );
   });
 

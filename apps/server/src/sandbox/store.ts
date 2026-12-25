@@ -38,10 +38,41 @@ export interface GameStore {
   // Games touched since `since` (ms since the epoch).
   loadGames(since: number): Promise<SavedGame[]>;
   saveGame(game: SavedGame): Promise<void>;
+  // True when a game with this code was ever saved, swept games included.
+  hasGame(code: string): Promise<boolean>;
   appendEvents(code: string, rows: LoggedEvent[]): Promise<void>;
   // The newest `limit` events, oldest first; every event without a limit.
   loadEvents(code: string, limit?: number): Promise<LoggedEvent[]>;
+  // Up to `limit` events with seq above `after`, oldest first: one page of
+  // the log, so a long log is read without holding it whole.
+  loadEventsAfter(
+    code: string,
+    after: number,
+    limit: number,
+  ): Promise<LoggedEvent[]>;
   close(): Promise<void>;
+}
+
+// Rows per page when the whole log is read for the teacher.
+export const EVENT_PAGE = 500;
+
+// Every event with seq up to `upTo`, oldest first, read a page at a time.
+export async function* eachEvent(
+  store: GameStore,
+  code: string,
+  upTo = Infinity,
+  page = EVENT_PAGE,
+): AsyncGenerator<LoggedEvent> {
+  let after = 0;
+  for (;;) {
+    const rows = await store.loadEventsAfter(code, after, page);
+    for (const row of rows) {
+      if (row.seq > upTo) return;
+      yield row;
+    }
+    if (rows.length < page) return;
+    after = rows.at(-1)!.seq;
+  }
 }
 
 // Nothing is saved: for tests and for running without a database.
@@ -59,6 +90,10 @@ export class MemoryStore implements GameStore {
     this.games.set(game.code, structuredClone(game));
   }
 
+  async hasGame(code: string) {
+    return this.games.has(code) || this.events.has(code);
+  }
+
   async appendEvents(code: string, rows: LoggedEvent[]) {
     const list = this.events.get(code) ?? [];
     const known = new Set(list.map((row) => row.seq));
@@ -69,6 +104,13 @@ export class MemoryStore implements GameStore {
   async loadEvents(code: string, limit?: number) {
     const list = this.events.get(code) ?? [];
     return limit === undefined ? [...list] : list.slice(-limit);
+  }
+
+  async loadEventsAfter(code: string, after: number, limit: number) {
+    return (this.events.get(code) ?? [])
+      .filter((row) => row.seq > after)
+      .sort((a, b) => a.seq - b.seq)
+      .slice(0, limit);
   }
 
   async close() {}
@@ -118,6 +160,15 @@ export class SqlStore implements GameStore {
     );
   }
 
+  async hasGame(code: string) {
+    const { rows } = await this.db.query(
+      `SELECT 1 FROM sandbox_games WHERE code = $1
+       UNION ALL SELECT 1 FROM sandbox_events WHERE code = $1 LIMIT 1`,
+      [code],
+    );
+    return rows.length > 0;
+  }
+
   async appendEvents(code: string, rows: LoggedEvent[]) {
     if (!rows.length) return;
     const values = rows
@@ -137,6 +188,14 @@ export class SqlStore implements GameStore {
         ? "SELECT data FROM sandbox_events WHERE code = $1 ORDER BY seq"
         : "SELECT data FROM (SELECT seq, data FROM sandbox_events WHERE code = $1 ORDER BY seq DESC LIMIT $2) newest ORDER BY seq",
       limit === undefined ? [code] : [code, limit],
+    );
+    return rows.map((row) => parse<LoggedEvent>(row.data));
+  }
+
+  async loadEventsAfter(code: string, after: number, limit: number) {
+    const { rows } = await this.db.query<{ data: LoggedEvent | string }>(
+      "SELECT data FROM sandbox_events WHERE code = $1 AND seq > $2 ORDER BY seq LIMIT $3",
+      [code, after, limit],
     );
     return rows.map((row) => parse<LoggedEvent>(row.data));
   }
