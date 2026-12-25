@@ -264,7 +264,9 @@ profanity filter (`apps/server/src/game/player-names.ts`; "Please pick
 another name."), and are compared in lower case after NFKC, so "𝐀𝐧𝐚" and
 "Ａｎａ" count as "Ana". A teacher's rename follows the same rules. Every
 refused join is logged as a rejected `player.joined` with its error code
-and nothing the student typed (EVENTS EVT-040).
+and nothing the student typed, up to 10 per game per minute (EVENTS
+EVT-040). A locked, full or ended game is reported before any problem with
+the name.
 
 The tables are prefixed `sandbox_` and created idempotently, outside the main
 game's schema and migrations (ARCH-056, ARCH-091).

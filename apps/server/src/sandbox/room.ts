@@ -20,6 +20,7 @@ import {
   type RosterEntry,
 } from "@cs/idle";
 import { cleanName, isProfane } from "../game/player-names.ts";
+import { RateLimit } from "../rate-limit.ts";
 import type { SavedGame, SavedPlayer } from "./store.ts";
 
 // A student in a game, as the room keeps them.
@@ -85,6 +86,9 @@ const NAME_PATTERN = /^[\p{L}\p{N} _'-]{2,24}$/u;
 const foldName = (name: string) => name.normalize("NFKC").toLowerCase();
 const MAX_LOG = 5000;
 const MAX_SEEN = 2000;
+// Refused joins logged per game each minute (EVT-040). Joining needs no token,
+// so without a limit anyone with the code could fill the log.
+const REFUSED_JOINS_PER_MINUTE = 10;
 
 // One game: its state, players, research log and tick timer. Every change goes
 // through act(), admin() or tick(), which apply the rules, log the result
@@ -109,6 +113,10 @@ export class GameRoom {
   private readonly tickMs: number;
   private readonly onChange: RoomOptions["onChange"];
   private readonly maxPlayers: number;
+  private readonly refusedJoins = new RateLimit(
+    REFUSED_JOINS_PER_MINUTE,
+    60_000,
+  );
   // Waiting to be saved.
   private dirty = true;
   private unsaved: LoggedEvent[] = [];
@@ -169,13 +177,13 @@ export class GameRoom {
 
   // Adds a student under a unique display name and puts them in the city with
   // the fewest players. Returns the player and their token, or an error code
-  // and message. A refused join is logged with its code (EVT-040). Names
-  // never go into the log (EVT-008).
+  // and message. A closed game says so whatever the name is. Names never go
+  // into the log (EVT-008).
   join(rawName: string): { player: Player; token: string } | Refusal {
-    const checked = this.checkName(rawName);
-    if ("error" in checked) return this.refuseJoin(checked);
     const closed = this.closedToJoins();
     if (closed) return this.refuseJoin(closed);
+    const checked = this.checkName(rawName);
+    if ("error" in checked) return this.refuseJoin(checked);
     const token = newToken();
     const player: Player = {
       id: randomUUID(),
@@ -218,8 +226,10 @@ export class GameRoom {
   }
 
   // Logs a refused join as a rejected `player.joined` with nothing the
-  // student typed (EVT-040), and returns the refusal.
+  // student typed, up to the limit per minute (EVT-040), and returns the
+  // refusal.
   private refuseJoin(refusal: Refusal): Refusal {
+    if (!this.refusedJoins.take("join")) return refusal;
     this.record(
       [{ type: "player.joined", payload: {} }],
       "system",
@@ -526,10 +536,11 @@ export class GameRoom {
   }
 
   // Events a given audience may see: their own city's and game-wide ones,
-  // as eventFor() shapes them.
+  // as eventFor() shapes them. Refused joins are left out, so they can't push
+  // what happened in the game off a teacher's list (EVT-040).
   visibleLog(identity: Identity, limit = 50): LoggedEvent[] {
     return this.log
-      .filter((row) => canSee(identity, row))
+      .filter((row) => canSee(identity, row) && !isRefusedJoin(row))
       .slice(-limit)
       .map((row) => this.eventFor(identity, row));
   }
@@ -639,6 +650,10 @@ export function canSee(identity: Identity, event: LoggedEvent): boolean {
     !event.city ||
     (identity.kind === "player" && event.city === identity.player.cityId)
   );
+}
+
+function isRefusedJoin(row: LoggedEvent): boolean {
+  return row.type === "player.joined" && row.outcome === "rejected";
 }
 
 function actorOf(identity: Identity & { kind: "teacher" | "player" }): Actor {
