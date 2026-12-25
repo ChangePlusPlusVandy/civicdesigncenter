@@ -22,19 +22,21 @@ requirements. Game mechanics are in [`GAME-RULES.md`](GAME-RULES.md).
 Out of scope:
 
 - Native mobile apps; the product runs in a browser only.
-- 3D graphics; the product is a dashboard and map UI.
-- A win state.
+- 3D graphics in the main game, which is a dashboard and map UI. The idle
+  sandbox (REQ-008) draws a 3D map ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
+- A win state in the main game. The sandbox has leaderboards and a finale
+  ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
 - Hex grids.
 - Research operations: IRB, consent and study design.
 
 ## 2. Users
 
-| User       | Context                                                               | Account                           |
-| ---------- | --------------------------------------------------------------------- | --------------------------------- |
-| Player     | High-school or middle-school student, 2–5 per team, up to 30 per game | None; room code + username + PIN  |
-| Teacher    | Runs and moderates the game from a laptop                             | Invite-only account               |
-| Audience   | The whole classroom, watching the projector                           | None; read-only display           |
-| Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports |
+| User       | Context                                                               | Account                                            |
+| ---------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| Player     | High-school or middle-school student, 2–5 per team, up to 30 per game | None; room code + username + PIN                   |
+| Teacher    | Runs and moderates the game from a laptop                             | Invite-only account; none in the sandbox (REQ-008) |
+| Audience   | The whole classroom, watching the projector                           | None; read-only display                            |
+| Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports                  |
 
 ## 3. Interfaces
 
@@ -173,21 +175,24 @@ Status: Implemented in the facilitator console.
 - REQ-060: The teacher MUST be able to download, per game, the event log
   (`events.csv`) and the per-round snapshots (`snapshots.csv`) as CSV files
   (EVENTS §5.3).
-- REQ-061: Exports MUST identify players only by pseudonymous
-  `participant_id`.
+- REQ-061: Research exports MUST identify players only by pseudonymous
+  `participant_id`: the main game's `events.csv` and `snapshots.csv`, and the
+  sandbox's event log. The sandbox's activity, reflection and JSON downloads
+  name students, for the teacher's own records
+  ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) §For the teacher).
 
 ## 4. Non-functional requirements
 
-| ID      | Category      | Requirement                                                                                                                                                                                                                                                                                                                                                                   |
-| ------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and phones.                                                                                                                                                                                              |
-| REQ-101 | Layout        | Every view MUST be usable at 1366×768 and 1280×800 (Chromebook) and on an iPad in portrait and landscape (768 px wide and up). Player views SHOULD be usable at 360 px wide. On a touch screen, controls SHOULD be at least 44×44 CSS px and form fields use 16 px text, so the page does not zoom in. `npm run test:e2e:devices` checks every main-game view at these sizes. |
-| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The map MUST render with DOM or SVG, not WebGL.                                                                                                                                                                                                                           |
-| REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                                                                                                                                                                                                                     |
-| REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                                                                                                                                                                                                                          |
-| REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                                                                                                                                                                                                                 |
-| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA. The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles. A tab list or radio group is one Tab stop; arrow keys move the choice.                                                                                                                                                                            |
-| REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username. Logs use pseudonymous IDs (EVENTS §2).                                                                                                                                                                                                                                                      |
-| REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                                                                                                                                                                                                                       |
-| REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                                                                                                                                                                                                              |
-| REQ-110 | Cost          | All hosting and services MUST run on free tiers or stakeholder-provided infrastructure.                                                                                                                                                                                                                                                                                       |
+| ID      | Category      | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and (main game) phones.                                                                                                                                                                                                                                 |
+| REQ-101 | Layout        | Every view MUST be usable at 1366×768 and 1280×800 (Chromebook) and on an iPad in portrait and landscape (768 px wide and up). Main-game player views SHOULD be usable at 360 px wide; the sandbox blocks phones (REQ-008). On a touch screen, controls SHOULD be at least 44×44 CSS px and form fields use 16 px text, so the page does not zoom in. `npm run test:e2e:devices` checks every main-game view at these sizes. |
+| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The main game's map MUST render with DOM or SVG, not WebGL; the sandbox's is 3D (REQ-008).                                                                                                                                                                                                                               |
+| REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                                                                                                                                                                                                                                                                    |
+| REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                                                                                                                                                                                                                                                                         |
+| REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                                                                                                                                                                                                                                                                |
+| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA; the browser tests run axe. A main-game map is one Tab stop; arrow keys move between tiles. A tab list or a radio group is one Tab stop; arrow keys move the choice.                                                                                                                                                                                                                           |
+| REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username and, in the sandbox, reflection answers. Logs use pseudonymous IDs (EVENTS §2).                                                                                                                                                                                                                                                             |
+| REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                                                                                                                                                                                                                                                                      |
+| REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                                                                                                                                                                                                                                                             |
+| REQ-110 | Cost          | All hosting and services MUST run on free tiers or stakeholder-provided infrastructure.                                                                                                                                                                                                                                                                                                                                      |

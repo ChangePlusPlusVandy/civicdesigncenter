@@ -114,6 +114,12 @@ spec in `packages/idle/src/map.ts`.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
+- **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
+  cancels. The Build tab's spot picker is the keyboard path for placing a
+  building (REQ-106): one button per spot on the city's plot, and a spot that
+  can't take the building is disabled with the reason in its label. Keyboard
+  users MUST also be able to open an existing building's details (upgrade,
+  start or stop, demolish) from the panels. Planned (#159).
 
 ## For the teacher
 
@@ -139,8 +145,10 @@ spec in `packages/idle/src/map.ts`.
   With reduced motion the camera and card stay still.
 - **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
-  (pseudonymous, for research), or everything as JSON. CSVs defuse text a
-  spreadsheet would run as a formula.
+  (pseudonymous, for research), or everything as JSON. The event log keeps
+  each reflection's text (EVT-008), and the JSON download holds the roster,
+  with names, beside the log. CSVs defuse text a spreadsheet would run as a
+  formula.
 
 ## The commons, and proof the lesson works
 
@@ -216,7 +224,16 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 **Devices.** Every route is blocked on phones: a screen whose short side is
 under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
 pass. The check uses screen size, not the user agent, because iPad Safari
-reports itself as a Mac.
+reports itself as a Mac. `SandboxRoutes.tsx` wraps every route in
+`DeviceGate` (`apps/web/src/components/DeviceGate.tsx`). This is the
+sandbox's exception to REQ-100 and REQ-101, which keep phones for the main
+game.
+
+**No WebGL.** The 3D map is drawn with WebGL, and it loads only on
+`/sandbox/*` routes, outside the main game's initial JavaScript (REQ-102).
+On a device that can't draw it (`apps/web/src/world/WebGLBoundary.tsx`), the
+play screen says "This device can't show the 3D city" and the panels still
+work; the teacher console, the projector and the join page leave the map out.
 
 ## Saving games
 

@@ -209,12 +209,14 @@ socket contract (`Audience`, event names, connect error codes) is
 
 ### 6.2 Teachers
 
-- ARCH-040: Teachers sign up with an invite code and sign in with email +
-  password or Google, via Better Auth. Google sign-in is enabled only on the
-  staging origin; previews use email + password. Sign-up needs
+- ARCH-040: Main-game teachers sign up with an invite code and sign in with
+  email + password or Google, via Better Auth. Google sign-in is enabled only
+  on the staging origin; previews use email + password. Sign-up needs
   `TEACHER_INVITE_CODE`; without it, production accepts no new account. Sign-in and
   sign-up are each limited to 30 requests a minute per IP address (ARCH-066)
-  in every environment.
+  in every environment. The sandbox has no teacher accounts: anyone may
+  create a sandbox game, and its teacher token stays in the browser that
+  created it (§11, ARCH-097, ARCH-098).
   Status: Implemented; the Google flow is untested against Google.
 - ARCH-041: Every teacher action MUST check `game_roles` for the target game.
   A game that is not the teacher's answers `404`.
@@ -292,7 +294,9 @@ socket contract (`Audience`, event names, connect error codes) is
   domain, such as `https://*.vercel.app`.
 - ARCH-063: Withdrawn (#91).
 - ARCH-064: Bodies are JSON types in `packages/shared/src/api.ts`. An error is
-  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`.
+  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`. The one
+  exception is the ARCH-060 body for an unknown `/api/*` path, which has no
+  `message`.
 - ARCH-065: Every HTTP response carries the headers below. Status:
   Implemented (`apps/server/src/security-headers.ts`).
 
@@ -323,7 +327,9 @@ socket contract (`Audience`, event names, connect error codes) is
 | Staging    | Served by the server (same origin)          | Droplet    | Neon                                       |
 | Production | Served by the server (same origin)          | Droplet    | Neon                                       |
 
-- ARCH-070: Local development and CI MUST NOT connect to Neon.
+- ARCH-070: Local development (`npm run dev`, tests) and CI MUST NOT connect
+  to Neon. The local demo in ARCH-073 is the one exception: it runs the
+  production build and MAY set `DATABASE_URL` to Neon.
 - ARCH-071: On push to `main`, GitHub Actions builds the server image to
   GHCR (`image.yml`) and then redeploys the droplet through the `droplet`
   environment (`deploy-droplet.yml`). Status: Implemented. See
