@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Laptop, Tablet } from "lucide-react";
 
 // Phones are about 360–430 CSS px on their short side; the smallest iPad
 // (mini) is 744. Checking the screen, not the user agent, is what works:
@@ -32,19 +31,12 @@ export function DeviceGate({ children }: { children: ReactNode }) {
       data-testid="device-gate"
     >
       <div className="max-w-sm">
-        <div
-          className="mx-auto flex w-fit gap-3 text-primary"
-          aria-hidden="true"
-        >
-          <Tablet className="size-10" />
-          <Laptop className="size-10" />
-        </div>
-        <h1 className="mt-6 font-semibold text-3xl tracking-tight">
+        <h1 className="font-semibold text-3xl tracking-tight">
           City Settlers needs a bigger screen
         </h1>
-        <p className="mt-3 leading-7 text-muted-foreground">
-          Please use an iPad, a Chromebook or a computer. Phones are too small
-          to see your whole city.
+        <p className="mt-3 text-lg leading-7">
+          Open this link on an iPad, a Chromebook or a computer. On a phone the
+          3D map is too small to see your whole city.
         </p>
       </div>
     </main>
