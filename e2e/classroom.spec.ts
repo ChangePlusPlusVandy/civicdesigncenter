@@ -5,12 +5,27 @@ test.afterEach(async ({ browser }) => {
   for (const context of browser.contexts()) await context.close();
 });
 
+// Headless Chromium draws WebGL on the CPU, and every open game page draws
+// its own 3D map. With reduced motion a map draws only when something
+// changes, so the pages that don't need animation stop starving the others.
+// One student keeps full motion, so animated drawing is still covered.
+async function openPage(
+  browser: Browser,
+  motion: "full" | "reduced" = "reduced",
+): Promise<Page> {
+  const context = await browser.newContext(
+    motion === "reduced" ? { reducedMotion: "reduce" } : {},
+  );
+  return context.newPage();
+}
+
 async function joinAs(
   browser: Browser,
   code: string,
   name: string,
+  motion: "full" | "reduced" = "reduced",
 ): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+  const page = await openPage(browser, motion);
   await page.goto(`/sandbox/join?code=${code}`);
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "Join game" }).click();
@@ -22,7 +37,7 @@ async function joinAs(
 test("a teacher and two students play one game together", async ({
   browser,
 }) => {
-  const teacher = await (await browser.newContext()).newPage();
+  const teacher = await openPage(browser);
   await teacher.goto("/sandbox/teach");
   await teacher.getByRole("radio", { name: "2", exact: true }).click();
   await teacher.getByRole("button", { name: "Create game" }).click();
@@ -30,7 +45,7 @@ test("a teacher and two students play one game together", async ({
   const code =
     (await teacher.getByTestId("join-code").textContent())?.trim() ?? "";
 
-  const ana = await joinAs(browser, code, "Ana");
+  const ana = await joinAs(browser, code, "Ana", "full");
   const ben = await joinAs(browser, code, "Ben");
   await expect(teacher.getByText("2 students")).toBeVisible();
 
@@ -63,6 +78,7 @@ test("a teacher and two students play one game together", async ({
   await benDebug.goto(`/sandbox/debug/${code}`);
   await expect(benDebug.getByTestId("debug-status")).toHaveText("connected");
   await expect(benDebug.locator("pre")).toContainText('"kind": "farm"');
+  await benDebug.close();
 
   // The teacher calls a Town Meeting; both students vote; the season ends.
   await teacher.getByRole("checkbox", { name: /River Protection/ }).check();
@@ -87,7 +103,7 @@ test("a teacher and two students play one game together", async ({
   await expect(teacher.getByText("We should share the river.")).toBeVisible();
   await expect(teacher.getByText(/Ana · .* · season 1/)).toBeVisible();
 
-  const projector = await (await browser.newContext()).newPage();
+  const projector = await openPage(browser);
   await projector.goto(`/sandbox/projector/${code}`);
   await expect(
     projector.getByRole("listitem").filter({ hasText: "River Protection" }),

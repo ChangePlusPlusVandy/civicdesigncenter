@@ -31,6 +31,8 @@ export function AuctionPanel({
     <div className="flex flex-col gap-3">
       {open ? (
         <>
+          {/* Names the lot cards below for heading navigation. */}
+          <h2 className="sr-only">Up for auction</h2>
           {/* The warning takes the hint's place, so the bid buttons don't
               jump, and stays in view while the cards scroll. */}
           <div

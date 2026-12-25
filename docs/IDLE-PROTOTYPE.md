@@ -1,10 +1,18 @@
 # Idle-builder prototype
 
-Status: **proposal**. A full, playable version of City Settlers as an idle
-city builder with a shared commons, built to try the idea in a real class and
-to give the team something concrete to react to. It lives beside the planned
-architecture without replacing anyone's pieces (see
-[Adopting it](#adopting-it)).
+| Field         | Value                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| Status        | Draft                                                                                                  |
+| Applies to    | `packages/idle`, `apps/server/src/sandbox`, `apps/web/src/sandbox`, `apps/web/src/world`, `/sandbox/*` |
+| Last reviewed | 2026-12-25                                                                                             |
+| Related       | #26, #38, #48, [`ARCHITECTURE.md`](ARCHITECTURE.md) §11, [`EVENTS.md`](EVENTS.md) §7                   |
+
+## Scope
+
+A full, playable version of City Settlers as an idle
+city builder with a shared commons, built to try the idea in a real class. It
+runs at `/sandbox`, beside the main game, and shares no engine, tables or
+routes with it (ARCHITECTURE §11).
 
 ## Why
 
@@ -21,14 +29,25 @@ This prototype keeps the commons lesson and changes the rest:
 
 - **One money.** Coins come from taxes, which happy residents pay.
 - **Goods with jobs.** Food grows the population. Wood and clay build and
-  upgrade. Copper unlocks level 2 and 3.
+  upgrade. Copper unlocks level 2 and 3. A city stores up to 150 of each
+  good; a market buy or an accepted trade that would overfill either city
+  is refused, so no goods are lost.
 - **Idle production.** Buildings produce every tick (2 s at ×1) while students
   build, upgrade and trade, so nobody waits for a turn.
 - **Visible happiness.** It's a list of reasons, like "+10 Plenty of food" or
   "−6 Pollution", never a formula.
 - **Teacher-run seasons.** A season ends with a **Town Meeting**: each city
   votes on rules (River Protection, Clean Air Act, Forest Reserve, Shared Park
-  Fund, Free Trade), and passed rules change the game for everyone.
+  Fund, Free Trade), and passed rules change the game for everyone. Ending
+  the game during a meeting closes it without a result.
+- **Trades between cities.** A city offers a swap to another, which accepts
+  or declines; an open offer expires after 90 ticks. The game keeps every
+  open offer and each city's 4 most recently closed ones for its Trade tab;
+  older offers are only in the research log, so a long game doesn't grow.
+- **A class market.** Cities buy and sell goods for coins. Prices rise as
+  the market runs low. A buy is priced at the stock it leaves behind and a
+  sale at the stock it makes, so buying and selling straight back always
+  costs coins.
 - **Several ways to win.** Biggest, Happiest, Greenest and Best Trader, plus a
   shared Region Health bar.
 
@@ -37,7 +56,8 @@ This prototype keeps the commons lesson and changes the rest:
 Every map is a 16×16 grid with five city slots, one river and two woods, so
 the rules and balance carry over. Teachers pick one when creating a game.
 
-- **Nashville** (the default; see #38): the Cumberland River winds past
+- **Nashville** (the teacher form's default; the API uses The Valley when no
+  map is given): the Cumberland River winds past
   Germantown, East Nashville and The Gulch; Percy Warner Woods line the west
   for Sylvan Park and 12 South; Shelby Bottoms sits by East Nashville; The
   Gulch has rail-yard copper and 12 South has clay.
@@ -53,6 +73,20 @@ spec in `packages/idle/src/map.ts`.
 
 ## Each student's experience
 
+- **An arrival shot.** The map opens on the whole region, turned a little,
+  and the camera glides down into the student's city over about 2.5 s. Any
+  drag, pinch or scroll takes the camera at once, and with reduced motion the
+  map opens on the city.
+- **Season title cards.** When a new season starts, the map and projector
+  show "Season N" like a chapter heading, with what the Town Meeting decided
+  ("New rules: River Protection."), while the camera pulls back a little and
+  settles. Screen readers hear it once; reduced motion shows the card without
+  movement, and opening the page mid-season shows no card. The same camera
+  move marks each goal a student's city completes, with the confetti.
+- **Light that turns with the seasons.** The first season has the map's usual
+  light; the next are bright, golden and cool, and round again, fading over
+  about 2.5 s when a season starts (at once with reduced motion). It's a
+  mood only: the game has no weather.
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
@@ -65,12 +99,15 @@ spec in `packages/idle/src/map.ts`.
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
   upgraded, traded, used the market, voted, reflected), and a feed like "Ana
-  built a Farm". Names reach only teammates and the teacher; the research log
+  built a Farm". Names reach only teammates and the teacher: other cities
+  and the projector see no names, and an event about a city carries a name
+  only when the student who caused it is on that city. The research log
   stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
-  console, which also shows each student's activity, and to teammates.
+  console, which also shows each student's activity, and to teammates. An
+  answer is 1 to 400 characters and may keep line breaks and tabs.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
@@ -78,7 +115,26 @@ spec in `packages/idle/src/map.ts`.
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
-- **Class data downloads** (#48): student activity and reflections (with
+- **A projector tour.** While the game runs, the projector's camera glides
+  from city to city every 12 s, with a caption of the city's name, people and
+  happiness, so the class sees every town. It stops for meetings, pauses and
+  the end of the game, and with reduced motion the projector keeps the whole
+  map.
+- **A Town Meeting card.** When the teacher opens a meeting, the projector
+  shows "Town Meeting · Time to vote" with the rules on the ballot, like the
+  season card, so the class knows to stop and talk.
+- **Stings on the projector.** The projector, usually the room's speakers,
+  plays a short synthesized sting for each new season, each Town Meeting and
+  the finale (the finale's only if the game ended while it was open). Student
+  devices stay quiet for these, so 30 tablets don't all play at once.
+  Browsers allow sound only after a click on the page, so click the projector
+  once at the start.
+- **A finale.** When the game ends, the projector's camera pulls back over the
+  whole region and orbits slowly, and a closing card shows how many seasons
+  the class played and who led each leaderboard (every city tied for first is
+  named; a board where nobody scored, such as no trades at all, is left out).
+  With reduced motion the camera and card stay still.
+- **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a
   spreadsheet would run as a formula.
@@ -110,8 +166,8 @@ packages/idle/            Rules: content, economy, reduce(), tick, projections,
 apps/server/src/sandbox/  Games: REST create/join/export, Socket.IO play,
                           tick timer, research log, saving (store.ts).
 apps/server/scripts/      bots.ts: a simulated classroom.
-apps/web/src/game/        useGame (#26), session, API, game UI.
-apps/web/src/pages/       Play, teacher console, projector, debug, lab.
+apps/web/src/sandbox/     Play, teacher console, projector, debug, lab; `game/`
+                          holds useGame, session, API and game UI.
 apps/web/src/world/       The 3D world (React Three Fiber), drawn from the
                           server's projection.
 e2e/                      Playwright: real browsers, real server.
@@ -122,11 +178,15 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 1. A client sends `{ clientActionId, intent }` and gets an ack. The server
    validates every message with zod before the engine sees it (ARCH-081):
    anything malformed is rejected as `BAD_REQUEST` and logged as
-   `action.invalid` without what was sent. Messages over 16 KB close the
-   connection. An error inside the engine fails that action with `INTERNAL`
-   instead of stopping the server.
+   `action.invalid` without what was sent; this includes a teacher's roster
+   change. Messages over 16 KB close the connection. An error inside the
+   engine fails that action with `INTERNAL` instead of stopping the server,
+   and the attempt is logged as rejected with `INTERNAL`.
 2. Every change broadcasts a full, versioned projection per audience:
    - **Player:** their own city in full, other cities' public faces only.
+     A trade's event reaches them without the other city's coins and goods,
+     and a trade refused because of what the other city holds doesn't say
+     what or which city.
    - **Teacher:** everything, plus the roster.
    - **Projector:** public information only.
 3. Retried actions are deduplicated. The client keeps one `clientActionId`
@@ -163,14 +223,53 @@ Games are saved to `sandbox_games` (one snapshot per game) and
 (`./.pglite-sandbox`, relative to where the server starts). Production
 needs `DATABASE_URL` or an explicit `SANDBOX_PGLITE_DIR`; without either, the
 server exits with a message. Saves happen at most once a second per changed
-game and on shutdown, in batches of 1,000 log rows. A failed save keeps its
-rows and retries them on the next save. On startup, every game touched in the
+game and on shutdown, in batches of 1,000 log rows. Each save writes the log
+rows first and the game snapshot after them, so a saved game is never ahead
+of its log; a game restored after a lost snapshot carries on after the last
+logged row (EVT-001). A failed save keeps its rows and retries them on the
+next save. A game swept out while its save is still pending keeps its join
+code until it saves. A new game never gets the join code of a saved game or
+log, swept ones included, so two games' data never share a code; if the
+database can't be checked, the code is checked only against games in
+memory. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
-teacher to resume. Tokens are stored only as SHA-256 hashes.
+teacher to resume. An ended game comes back as it was, so the teacher can
+still read its log and download its data; it doesn't tick and nobody can
+join it. Tokens are stored only as SHA-256 hashes. The teacher's log and
+downloads read `sandbox_events` 500 rows at a time by `seq`, up to the last
+row logged when the request started, and are streamed as they are read, so a
+long game's log is never held in memory whole.
 
-The drivers match the main schema PR (PR #80); the tables are prefixed
-`sandbox_` and created idempotently, so they don't touch that schema or its
-migrations. Folding them into Drizzle later is a table move.
+Postgres `jsonb` refuses NUL and unpaired UTF-16 surrogates, so text a client
+sends (reflections, ids, retry keys) is refused with `BAD_REQUEST` when it
+holds a control character (Unicode `Cc`, apart from line breaks and tabs in
+a reflection), a format character (`Cf`) or an unpaired surrogate. Student
+names are normalised with NFKC, as in the main game, must be 2 to 24
+letters, numbers, spaces, `_`, `'` or `-`, and are compared in lower case
+after NFKC, so "𝐀𝐧𝐚" and "Ａｎａ" count as "Ana".
+
+The tables are prefixed `sandbox_` and created idempotently, outside the main
+game's schema and migrations (ARCH-056, ARCH-091).
+
+## Limits
+
+The sandbox shares the server process with the classroom game, so one
+client can't use it all up (`SANDBOX_LIMITS` in `sandbox/index.ts`,
+ARCH-097 – ARCH-099):
+
+| Limit                         | Value | Over it              |
+| ----------------------------- | ----- | -------------------- |
+| New games per IP per minute   | 10    | 429 `TOO_MANY_TRIES` |
+| Join requests per IP per min. | 120   | 429 `TOO_MANY_TRIES` |
+| Games on the server           | 200   | 503 `SERVER_FULL`    |
+| Games one IP holds at once    | 20    | 429 `TOO_MANY_TRIES` |
+| Students in one game          | 60    | 409 `GAME_FULL`      |
+
+A school is often one IP address, so the join limit allows several classes
+joining at once. Games idle for 12 hours are removed, after saving them,
+before the game limits are checked; a game anyone is connected to isn't
+idle. Who created a game is kept in memory only, never saved,
+so games restored after a restart count against no address.
 
 ## Running and testing
 
@@ -190,29 +289,10 @@ create a game for real.
 One measured run on a laptop: 30 bots at ×2 speed had acks at p50 1 ms and
 p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
 
-## Adopting it
-
-Nothing here edits teammates' code. The only changes to the existing server
-are mounting `/api/sandbox` in `app.ts` and attaching Socket.IO in `index.ts`.
-
-| Piece                                 | Fits into                                                                                             |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@cs/idle` rules                      | #21 / #22 / #23 engine work: same `reduce()` shape (state + actor + intent → state + events or error) |
-| `sandbox/room.ts`, `sandbox/index.ts` | #17 rooms and projections, #25 action pipeline (dedupe, rejected-action logging)                      |
-| Player join and tokens                | #24 identity (teacher accounts are a placeholder token here)                                          |
-| `sandbox/store.ts` (saving)           | #16 database (PR #80): snapshots and the events table, same drivers                                   |
-| Economy, policies, Nashville map      | #27 Nashville mechanics spec, #38 nashville-v1                                                        |
-| Exports                               | #48 gameplay data export                                                                              |
-| `useGame`, debug page                 | #26                                                                                                   |
-| Bots script                           | #30 load test                                                                                         |
-| Playwright tests                      | #39 smoke test                                                                                        |
-
-## Not done yet
+## Limits
 
 - **Teacher identity is a token** saved in the browser that created the game.
-  No accounts yet (#24).
-- **Vercel previews** would need CORS for `/api/sandbox` and the socket. Today
-  only same-origin and the Vite proxy work.
+  It does not use the main game's teacher accounts.
 - **Real devices.** Performance is checked in desktop Chrome and headless
   Chromium only, not on a real Chromebook or iPad.
 - **Balance is checked by bots, not children.** It needs a playtest.
