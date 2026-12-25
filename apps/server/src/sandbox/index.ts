@@ -93,6 +93,8 @@ export class Sandbox {
   // in memory only, never saved with the game, so games restored after a
   // restart count against nobody.
   private readonly creators = new Map<string, string>();
+  // Swept games whose last save failed, retried by the next save.
+  private readonly sweptUnsaved = new Set<GameRoom>();
 
   constructor(private readonly options: SandboxOptions = {}) {
     this.store = options.store ?? new MemoryStore();
@@ -131,14 +133,17 @@ export class Sandbox {
 
   // Writes every changed game and its new log rows. One save at a time.
   save(): Promise<void> {
-    return this.queueSave([...this.rooms.values()]);
+    return this.queueSave([...this.rooms.values(), ...this.sweptUnsaved]);
   }
 
   private queueSave(rooms: GameRoom[]): Promise<void> {
     this.saving = this.saving.then(async () => {
       for (const room of rooms) {
         const unsaved = room.takeUnsaved();
-        if (!unsaved) continue;
+        if (!unsaved) {
+          this.sweptUnsaved.delete(room);
+          continue;
+        }
         try {
           await this.store.saveGame(unsaved.game);
           for (let i = 0; i < unsaved.events.length; i += SAVE_BATCH) {
@@ -147,10 +152,13 @@ export class Sandbox {
               unsaved.events.slice(i, i + SAVE_BATCH),
             );
           }
+          this.sweptUnsaved.delete(room);
         } catch (error) {
           // Retried on the next save. Rows already written are skipped then
           // (ON CONFLICT DO NOTHING), so nothing is lost or doubled.
           room.restoreUnsaved(unsaved.events);
+          // A swept game is no longer in rooms; keep it until it saves.
+          if (this.rooms.get(room.code) !== room) this.sweptUnsaved.add(room);
           console.error(`Couldn't save game ${room.code}`, error);
         }
       }

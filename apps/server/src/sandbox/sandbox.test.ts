@@ -876,4 +876,34 @@ describe("sweeping idle games (ARCH-098)", () => {
       (await store.loadEvents(made.body.code)).map((row) => row.type),
     ).toContain("player.joined");
   });
+
+  it("retries a swept game's save that failed", async () => {
+    class FailsOnce extends MemoryStore {
+      failNext = false;
+      override async saveGame(game: Parameters<MemoryStore["saveGame"]>[0]) {
+        if (this.failNext) {
+          this.failNext = false;
+          throw new Error("database away");
+        }
+        return super.saveGame(game);
+      }
+    }
+    const store = new FailsOnce();
+    const h = await start(0, { store });
+    const made = await post<CreateGameResponse>(h, "/games", { cityCount: 2 });
+    const room = h.sandbox.rooms.get(made.body.code);
+    if (!room) throw new Error("no room");
+    await h.sandbox.save();
+    room.join("Ana");
+    room.lastActivity = thirteenHoursAgo();
+    store.failNext = true;
+
+    // The sweep's save fails; the game is gone from memory but not lost.
+    expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    expect(h.sandbox.rooms.has(made.body.code)).toBe(false);
+    await h.sandbox.save();
+    expect(
+      (await store.loadEvents(made.body.code)).map((row) => row.type),
+    ).toContain("player.joined");
+  });
 });
