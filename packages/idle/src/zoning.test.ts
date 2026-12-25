@@ -239,20 +239,23 @@ describe("demand", () => {
   it("says what the city needs in plain words", () => {
     expect(JOBLESS_LIMIT).toBe(4);
     expect(demand({ population: 11, housing: 11, jobs: 11 }).text).toBe(
-      "Need more homes",
+      "Homes are full",
     );
     expect(demand({ population: 8, housing: 11, jobs: 4 }).text).toBe(
-      "Need more jobs",
+      "4 people have no job",
     );
     expect(demand({ population: 4, housing: 11, jobs: 6 }).text).toBe(
-      "Need more people to fill jobs",
+      "2 jobs have no worker",
+    );
+    expect(demand({ population: 5, housing: 11, jobs: 6 }).text).toBe(
+      "1 job has no worker",
     );
     expect(demand({ population: 6, housing: 11, jobs: 5 }).text).toBe(
       "Homes and jobs are balanced",
     );
     expect(demand({ population: 11, housing: 11, jobs: 2 })).toEqual({
       needs: ["homes", "jobs"],
-      text: "Need more homes · Need more jobs",
+      text: "Homes are full · 9 people have no job",
     });
   });
 });
