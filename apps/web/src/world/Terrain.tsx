@@ -578,6 +578,7 @@ export function Clouds() {
               position={[x, y, z]}
               color="#ffffff"
               opacity={0.85}
+              shadow={false}
             />
           ))}
         </group>

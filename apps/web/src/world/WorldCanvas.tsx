@@ -64,12 +64,7 @@ import {
 } from "./daylight";
 import { Landmarks } from "./Landmarks";
 import { TileMarkers, type PlacementCell } from "./Markers";
-import {
-  frameloopFor,
-  requestShadowRedraw,
-  shadowsFollowMotion,
-  useOnScreen,
-} from "./renderLoop";
+import { frameloopFor, requestShadowRedraw, useOnScreen } from "./renderLoop";
 import {
   QualityContext,
   type Quality,
@@ -751,7 +746,7 @@ function Lights({
 const Y_AXIS = new Vector3(0, 1, 0);
 
 // Redraws the shadow map only when something that casts a shadow changed,
-// not every frame (shadowsFollowMotion). Appear asks for more redraws while a
+// not every frame (renderLoop.ts). Appear asks for more redraws while a
 // new building pops up.
 function StaticShadows({
   cities,
@@ -892,9 +887,11 @@ export function WorldCanvas({
   onTileClick,
 }: WorldCanvasProps) {
   const animate = !usePrefersReducedMotion();
-  const [quality, lowerQuality] = useDeviceQuality();
-  const settings = QUALITY_SETTINGS[quality];
   const interactive = mode === "interactive";
+  const [deviceQuality, lowerQuality] = useDeviceQuality();
+  // A page background sits behind an overlay and must not slow the page.
+  const quality = interactive ? deviceQuality : "low";
+  const settings = QUALITY_SETTINGS[quality];
   const container = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(container);
   const labelElements = useRef(new Map<string, HTMLElement>());
@@ -978,9 +975,7 @@ export function WorldCanvas({
                 myCityId={myCityId}
                 ambience={ambience}
               />
-              {shadowsFollowMotion(mode) ? null : (
-                <StaticShadows cities={cities} commons={commons} />
-              )}
+              <StaticShadows cities={cities} commons={commons} />
               <LabelTracker labels={labels} elements={labelElements} />
               {interactive ? (
                 <TileMarkers

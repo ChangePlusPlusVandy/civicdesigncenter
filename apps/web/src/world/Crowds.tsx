@@ -200,7 +200,7 @@ function useTinted(make: () => BufferGeometry, capacity: number) {
 //   to the town hall, more often the more it made, coloured by the good.
 // - Worn footpaths along the streets walked most.
 // None cast shadows, so the game map's shadows need no redraw every frame
-// (shadowsFollowMotion). With reduced motion, citizens stand still at their
+// (renderLoop.ts). With reduced motion, citizens stand still at their
 // homes and no carts run.
 export function Crowds({
   cities,

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   frameloopFor,
   requestShadowRedraw,
-  shadowsFollowMotion,
   type ShadowStore,
 } from "./renderLoop";
 
@@ -18,13 +17,6 @@ describe("frameloopFor", () => {
   it("draws nothing while the map is scrolled out of view", () => {
     expect(frameloopFor(true, false)).toBe("never");
     expect(frameloopFor(false, false)).toBe("never");
-  });
-});
-
-describe("shadowsFollowMotion", () => {
-  it("redraws shadows every frame only behind the drifting clouds", () => {
-    expect(shadowsFollowMotion("backdrop")).toBe(true);
-    expect(shadowsFollowMotion("interactive")).toBe(false);
   });
 });
 

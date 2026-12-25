@@ -225,6 +225,8 @@ The map picks a render tier when it opens, from what the browser reports
   only when the map opens; low never does. The map never uses chromatic
   aberration, motion blur or depth of field, which blur small text and
   tiles on a projector.
+- The join page's background map always draws in the low tier. Its clouds
+  cast no shadow, so its shadows are drawn once.
 - If the frame rate stays low after the first 5 s, the map drops one tier
   at a time. With reduced motion, where the map draws only on changes, it
   draws non-stop for a few seconds to measure. The browser tab remembers the
