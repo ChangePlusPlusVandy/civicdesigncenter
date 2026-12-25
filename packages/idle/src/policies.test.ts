@@ -115,7 +115,8 @@ describe("city policies", () => {
       type: "setCityPolicy",
       payload: { policyId: "quiet-nights", on: true },
     });
-    expect(again.ok).toBe(false);
+    // Two teammates pressed it together: nothing for the second to fix.
+    expect(again.ok ? null : again.error.code).toBe("ALREADY_DONE");
     const paused = step(state, teacher, { type: "pause" }).state;
     const late = reduce(paused, green, {
       type: "setCityPolicy",

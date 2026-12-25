@@ -1,9 +1,9 @@
 import {
   CITY_POLICIES,
   CITY_POLICY_IDS,
-  CITY_POLICY_NUMBERS,
   POLICIES,
   coveredBy,
+  subsidyBill,
   type CityPolicyId,
   type PrivateCity,
   type Projection,
@@ -13,13 +13,14 @@ import { Section } from "@/sandbox/game/ui";
 import { cn } from "@/lib/utils";
 import type { Run } from "./BuildPanel";
 
-// What the renewable subsidy would cost today: per running clay pit and
-// copper mine (policies.ts).
-function subsidyBill(city: PrivateCity): number {
-  const machines = city.buildings.filter(
-    (b) => b.running && (b.kind === "clay-pit" || b.kind === "copper-mine"),
-  ).length;
-  return Math.round(machines * CITY_POLICY_NUMBERS.subsidyCost * 100) / 100;
+// What the renewable subsidy costs or would cost today, and whether the city
+// can pay it.
+function subsidyLine(city: PrivateCity, on: boolean): string {
+  const bill = subsidyBill(city);
+  if (!on) return `Would cost ${bill} coins a day right now.`;
+  return city.coins >= bill
+    ? `Today: ${bill} coins a day.`
+    : `The city can't pay today's ${bill} coins, so it isn't working.`;
 }
 
 // The City tab's policy levers: each a toggle with its effects spelled out,
@@ -64,7 +65,9 @@ export function PolicyPanel({
                 </div>
                 <button
                   type="button"
-                  aria-pressed={on}
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={def.name}
                   disabled={!live}
                   onClick={() =>
                     void run(
@@ -76,14 +79,13 @@ export function PolicyPanel({
                     )
                   }
                   className={cn(
-                    "shrink-0 rounded-full px-3 py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                    "min-h-11 min-w-14 shrink-0 rounded-full px-3 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                     on
                       ? "bg-primary text-primary-foreground"
                       : "bg-secondary text-foreground hover:bg-secondary/80",
                   )}
                 >
                   {on ? "On" : "Off"}
-                  <span className="sr-only"> {def.name}</span>
                 </button>
               </div>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-8 text-xs">
@@ -91,9 +93,7 @@ export function PolicyPanel({
                   <li key={line}>{line}</li>
                 ))}
                 {id === "renewable-subsidy" && !rule ? (
-                  <li className="font-semibold">
-                    Today: {subsidyBill(city)} coins a day.
-                  </li>
+                  <li className="font-semibold">{subsidyLine(city, on)}</li>
                 ) : null}
               </ul>
               {rule && def.overlaps ? (

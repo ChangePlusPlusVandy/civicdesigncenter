@@ -54,6 +54,7 @@ const CONTRIBUTION_KEYS: Record<string, keyof Contribution> = {
   marketBuy: "market",
   marketSell: "market",
   vote: "votes",
+  setCityPolicy: "policies",
   reflect: "reflections",
 };
 
@@ -65,6 +66,7 @@ function emptyContribution(): Contribution {
     market: 0,
     votes: 0,
     reflections: 0,
+    policies: 0,
   };
 }
 
@@ -137,7 +139,8 @@ export class GameRoom {
       for (const player of saved.players)
         this.players.set(player.tokenHash, player);
       for (const [id, counts] of Object.entries(saved.contributions)) {
-        this.contributions.set(id, counts);
+        // Older saves lack the counts added since.
+        this.contributions.set(id, { ...emptyContribution(), ...counts });
       }
       // Older saves have no retry keys.
       for (const [key, version] of saved.seen ?? [])
