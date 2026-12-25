@@ -30,12 +30,12 @@ Out of scope:
 
 ## 2. Users
 
-| User       | Context                                                               | Account                           |
-| ---------- | --------------------------------------------------------------------- | --------------------------------- |
-| Player     | High-school or middle-school student, 2–5 per team, up to 30 per game | None; room code + username + PIN  |
-| Teacher    | Runs and moderates the game from a laptop                             | Invite-only account               |
-| Audience   | The whole classroom, watching the projector                           | None; read-only display           |
-| Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports |
+| User       | Context                                                               | Account                                            |
+| ---------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| Player     | High-school or middle-school student, 2–5 per team, up to 30 per game | None; room code + username + PIN                   |
+| Teacher    | Runs and moderates the game from a laptop                             | Invite-only account; none in the sandbox (REQ-008) |
+| Audience   | The whole classroom, watching the projector                           | None; read-only display                            |
+| Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports                  |
 
 ## 3. Interfaces
 

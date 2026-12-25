@@ -209,12 +209,14 @@ socket contract (`Audience`, event names, connect error codes) is
 
 ### 6.2 Teachers
 
-- ARCH-040: Teachers sign up with an invite code and sign in with email +
-  password or Google, via Better Auth. Google sign-in is enabled only on the
-  staging origin; previews use email + password. Sign-up needs
+- ARCH-040: Main-game teachers sign up with an invite code and sign in with
+  email + password or Google, via Better Auth. Google sign-in is enabled only
+  on the staging origin; previews use email + password. Sign-up needs
   `TEACHER_INVITE_CODE`; without it, production accepts no new account. Sign-in and
   sign-up are each limited to 30 requests a minute per IP address (ARCH-066)
-  in every environment.
+  in every environment. The sandbox has no teacher accounts: anyone may
+  create a sandbox game, and its teacher token stays in the browser that
+  created it (§11, ARCH-097, ARCH-098).
   Status: Implemented; the Google flow is untested against Google.
 - ARCH-041: Every teacher action MUST check `game_roles` for the target game.
   A game that is not the teacher's answers `404`.
