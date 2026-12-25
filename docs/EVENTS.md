@@ -54,8 +54,8 @@ and the input to replay (RULE-004) and export (§5.3).
 | `game_id`          | integer           | Required                                                                |
 | `seq`              | integer ≥ 1       | Per game, gapless; unique with `game_id`                                |
 | `version`          | integer ≥ 0       | Snapshot version this event produced; unchanged for rejected events     |
-| `round`            | integer ≥ 1       | Round in effect when the event was written                              |
-| `phase`            | enum §4           | Phase in effect when the event was written                              |
+| `round`            | integer ≥ 1       | Round in effect when the action was taken, before it applied            |
+| `phase`            | enum §4           | Phase in effect when the action was taken, before it applied            |
 | `server_timestamp` | timestamptz       | Write time                                                              |
 | `actor_type`       | enum §4           | Required                                                                |
 | `participant_id`   | uuid, nullable    | Set only when `actor_type = player`                                     |
@@ -89,7 +89,7 @@ scenario or the game state.
 | `game.paused`               | teacher         | `pauseGame`                                | `at`                                                                                                                                                                                 | (new)                | Implemented |
 | `game.resumed`              | teacher         | `resumeGame`                               | `at`                                                                                                                                                                                 | (new)                | Implemented |
 | `game.ended`                | teacher, system | `endGame`, or RULE-090 at round end        | `reason` (§4), `at`                                                                                                                                                                  | (new)                | Implemented |
-| `phase.advanced`            | teacher         | Any phase transition                       | `from`, `to` (§4 phases), `round` (round in effect after the change), `at`                                                                                                           | (new)                | Implemented |
+| `phase.advanced`            | teacher         | Any phase transition except into `ended`   | `from`, `to` (§4 phases), `round` (round in effect after the change), `at`                                                                                                           | (new)                | Implemented |
 | `round.ended`               | system          | Leaving `resolve`                          | `round`                                                                                                                                                                              | (new)                | Implemented |
 | `round.snapshot`            | system          | End of every round (snapshot row)          | `teams`, `features`, `ownedFactories`, `publicFactories` (arrays of records)                                                                                                         | (end-of-round state) | Implemented |
 | `round.city_stats`          | system          | Per city, during resolution                | `team`, `before`, `after` (each `{ resources, population, happiness, pollution }`), `happinessFactor`, `populationFactor` (null when the denominator is 0), `stopped` (building ids) | `cityStatUpdate`     | Implemented |
@@ -125,6 +125,8 @@ scenario or the game state.
   when rejected. A gift has no trade id.
 - EVT-022: A skipped building (`skipReason` set) has empty `inputs` and
   `outputs` and `natureAfter = natureBefore`.
+  `production.building_ran.outputs` holds the amounts applied, after a
+  negative output is limited by RULE-070, not the scenario's `output`.
 - EVT-023: On a rejected event nothing changes: `before` equals `after` when
   both are present, and a rejected `auction.ready_set` has `ready = before`.
 - EVT-024: `building.toggled.applied` MUST agree with `outcome`: `true` when

@@ -1,6 +1,15 @@
 # Idle-builder prototype
 
-Status: **Draft**. A full, playable version of City Settlers as an idle
+| Field         | Value                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| Status        | Draft                                                                                                  |
+| Applies to    | `packages/idle`, `apps/server/src/sandbox`, `apps/web/src/sandbox`, `apps/web/src/world`, `/sandbox/*` |
+| Last reviewed | 2026-12-25                                                                                             |
+| Related       | #26, #38, #48, [`ARCHITECTURE.md`](ARCHITECTURE.md) §11, [`EVENTS.md`](EVENTS.md) §7                   |
+
+## Scope
+
+A full, playable version of City Settlers as an idle
 city builder with a shared commons, built to try the idea in a real class. It
 runs at `/sandbox`, beside the main game, and shares no engine, tables or
 routes with it (ARCHITECTURE §11).
@@ -36,7 +45,8 @@ This prototype keeps the commons lesson and changes the rest:
 Every map is a 16×16 grid with five city slots, one river and two woods, so
 the rules and balance carry over. Teachers pick one when creating a game.
 
-- **Nashville** (the default): the Cumberland River winds past
+- **Nashville** (the teacher form's default; the API uses The Valley when no
+  map is given): the Cumberland River winds past
   Germantown, East Nashville and The Gulch; Percy Warner Woods line the west
   for Sylvan Park and 12 South; Shelby Bottoms sits by East Nashville; The
   Gulch has rail-yard copper and 12 South has clay.
@@ -52,6 +62,20 @@ spec in `packages/idle/src/map.ts`.
 
 ## Each student's experience
 
+- **An arrival shot.** The map opens on the whole region, turned a little,
+  and the camera glides down into the student's city over about 2.5 s. Any
+  drag, pinch or scroll takes the camera at once, and with reduced motion the
+  map opens on the city.
+- **Season title cards.** When a new season starts, the map and projector
+  show "Season N" like a chapter heading, with what the Town Meeting decided
+  ("New rules: River Protection."), while the camera pulls back a little and
+  settles. Screen readers hear it once; reduced motion shows the card without
+  movement, and opening the page mid-season shows no card. The same camera
+  move marks each goal a student's city completes, with the confetti.
+- **Light that turns with the seasons.** The first season has the map's usual
+  light; the next are bright, golden and cool, and round again, fading over
+  about 2.5 s when a season starts (at once with reduced motion). It's a
+  mood only: the game has no weather.
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
@@ -77,6 +101,25 @@ spec in `packages/idle/src/map.ts`.
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
+- **A projector tour.** While the game runs, the projector's camera glides
+  from city to city every 12 s, with a caption of the city's name, people and
+  happiness, so the class sees every town. It stops for meetings, pauses and
+  the end of the game, and with reduced motion the projector keeps the whole
+  map.
+- **A Town Meeting card.** When the teacher opens a meeting, the projector
+  shows "Town Meeting · Time to vote" with the rules on the ballot, like the
+  season card, so the class knows to stop and talk.
+- **Stings on the projector.** The projector, usually the room's speakers,
+  plays a short synthesized sting for each new season, each Town Meeting and
+  the finale (the finale's only if the game ended while it was open). Student
+  devices stay quiet for these, so 30 tablets don't all play at once.
+  Browsers allow sound only after a click on the page, so click the projector
+  once at the start.
+- **A finale.** When the game ends, the projector's camera pulls back over the
+  whole region and orbits slowly, and a closing card shows how many seasons
+  the class played and who led each leaderboard (every city tied for first is
+  named; a board where nobody scored, such as no trades at all, is left out).
+  With reduced motion the camera and card stay still.
 - **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a

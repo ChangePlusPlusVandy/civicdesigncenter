@@ -120,7 +120,7 @@ The running phases are `auction`, `build` and `resolve`.
 
 ## 5. Map
 
-- RULE-030: The map is a square grid (LC2: 16×16) with 4-neighbour
+- RULE-030: The map is a grid of tiles (LC2: 16×16) with 4-neighbour
   adjacency. Tile `(x, y)` is `map.tiles[y][x]`; characters map to features
   through `map.legend`.
 - RULE-031: Each city owns one rectangular plot (LC2: 4×4). A city may place
@@ -131,9 +131,10 @@ The running phases are `auction`, `build` and `resolve`.
   the full stocks of every feature that is at least partly in view and the
   city's own buildings. As in LC2, a city does not see other cities'
   buildings. The projector and the teacher see the whole map.
-- RULE-033: Features have a `kind` (`woods`, `water`, `clay-deposit`,
-  `copper-deposit`), finite `stocks` shared by all cities, and a per-stock
-  regrowth factor applied once per round (§9.3).
+- RULE-033: Features have a `kind` (LC2: `woods`, `water`, `clay-deposit`,
+  `copper-deposit`; a scenario may name others, RULE-008), finite `stocks`
+  shared by all cities, and a per-stock regrowth factor applied once per round
+  (§9.3).
 - RULE-034: After regrowth, each stock is `floor(stock × factor)`. There is
   no upper cap, and a stock never goes below 0.
 
@@ -147,8 +148,8 @@ The running phases are `auction`, `build` and `resolve`.
 
 - RULE-040: City resources (LC2): `lumber`, `clay`, `copper`, `food`. Nature
   resources: `fish`, `animals`. All amounts are integers ≥ 0.
-- RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number),
-  `pollution` (integer ≥ 0).
+- RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number; a
+  scenario's starting value is a whole number), `pollution` (integer ≥ 0).
 - RULE-042: `wealth` is the sum of a city's resources except `food` (LC2:
   `clay + lumber + copper`).
 - RULE-043: Starting values come from `scenario.start` (LC2: 4 of each
@@ -218,7 +219,8 @@ Resolution runs once per round, in this order:
   `affects` and `bonusOutput`. A building that cannot pay its upkeep is
   skipped. Every running building emits `production.building_ran` with
   inputs, outputs and either the result or a `skipReason` (`no_workers`,
-  `upkeep`, `feature_depleted`).
+  `upkeep`, `feature_depleted`). A negative output takes away at most what
+  the city holds after its upkeep, so no resource or stat goes below 0.
 
 | Building (LC2) | Upkeep           | Output                 | Adjacent feature | Required | Draws     | Affects      | Bonus output            |
 | -------------- | ---------------- | ---------------------- | ---------------- | :------: | --------- | ------------ | ----------------------- |
@@ -344,7 +346,8 @@ These replicate LC2's admin panel.
 - RULE-133: `grantBuilding { city, buildingType, cell? }` gives a city a
   building, on a tile that RULE-060 allows or, without `cell`, in storage.
 - RULE-134: `reset { what: "cities" }` gives every city the scenario's
-  starting resources and stats and keeps its buildings.
+  starting resources and stats and keeps its buildings. RULE-063 applies
+  after a population is lowered.
 - RULE-135: `reset { what: "features" }` restores every feature's starting
   stocks.
 - RULE-136: `reset { what: "buildings" }` destroys every owned building and

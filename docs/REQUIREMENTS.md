@@ -56,7 +56,8 @@ Out of scope:
 - REQ-011: The form MUST accept a username of 2–24 characters, unique within
   the game and passing a server-side profanity filter.
 - REQ-012: On success the client MUST store the player token in
-  `localStorage` and open the city view.
+  `localStorage`, show the player's PIN (REQ-013), and then open the city
+  view.
 - REQ-013: On first join the server MUST issue the player a random PIN
   (ARCH-030). A player MUST be able to re-join the same game with the same
   username and PIN.
@@ -95,6 +96,12 @@ LC2's player screen: only the trading, for a student's own device.
 - REQ-032: MUST NOT show sealed bid amounts or any team-private data. As in
   LC2, it shows who gave to whom, newest first, without amounts.
 - REQ-033: MUST NOT accept input.
+- REQ-038: When the phase changes, the projector and the city and trade views
+  SHOULD show the round and the new phase as a title card for about 2.6 s,
+  with what to do now. The card MUST NOT block input, screen readers hear it
+  once, and with reduced motion it shows without movement. Opening a page
+  mid-phase shows no card. When the auction results first appear, the
+  projector SHOULD reveal them one lot at a time, after the card has gone.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
@@ -146,7 +153,7 @@ Status: Implemented in the facilitator console.
 | ------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and phones. |
 | REQ-101 | Layout        | Every view MUST be usable at 1366×768 (Chromebook) and at tablet size. Player views SHOULD be usable at 360 px wide.                                                             |
-| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped. The map MUST render with DOM or SVG, not WebGL.                                                                             |
+| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The map MUST render with DOM or SVG, not WebGL.                              |
 | REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                        |
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                             |
 | REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                    |

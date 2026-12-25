@@ -8,6 +8,7 @@ import { project, type GameState, type Projection } from "@cs/engine";
 import {
   GAME_SOCKET_EVENTS,
   type Audience,
+  type ClosedMessage,
   type Scenario,
   type SocketConnectError,
   type StateMessage,
@@ -268,12 +269,14 @@ export class Realtime {
   }
 
   // Disconnects a player's sockets, except those opened with `keepTokenHash`.
-  // A re-join calls it with the new token's hash (ARCH-035); a kick calls it
-  // without one. Returns how many sockets it closed.
+  // A re-join calls it with the new token's hash (ARCH-035); a kick or a seat
+  // reset calls it without one, and with its `reason`. Each socket is first
+  // told the reason (ARCH-038). Returns how many sockets it closed.
   disconnectPlayer(
     gameId: number,
     participantId: string,
     keepTokenHash?: string,
+    reason: ClosedMessage["reason"] = "REPLACED",
   ): number {
     let closed = 0;
     for (const socket of this.socketsIn(rooms.player(gameId, participantId))) {
@@ -283,6 +286,10 @@ export class Realtime {
         continue;
       }
       session.revoked = true;
+      // Sent before the close, so it arrives first.
+      socket.emit(GAME_SOCKET_EVENTS.closed, {
+        reason,
+      } satisfies ClosedMessage);
       socket.disconnect(true);
       closed++;
     }

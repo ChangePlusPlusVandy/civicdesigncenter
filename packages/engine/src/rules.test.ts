@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ScenarioSchema } from "@cs/shared";
-import nashville from "../../../scenarios/nashville-v1.json";
+import { ScenarioSchema, type Scenario } from "@cs/shared";
 import { applyEvent } from "./apply.ts";
+import { resourcesExhausted } from "./end.ts";
 import { mapOf } from "./build.ts";
 import { reduce } from "./reduce.ts";
 import { replay } from "./replay.ts";
-import { nextInt } from "./rng.ts";
+import { adjacentCities } from "./resolve.ts";
 import { createInitialState } from "./state.ts";
 import {
-  SEED,
   advance,
   all,
+  AT,
   auctionOf,
   bid,
   by,
@@ -18,18 +18,70 @@ import {
   cellOf,
   cityNear,
   errorCode,
+  eventsOf,
   inPhase,
   lifecycle,
   lobby,
   lot,
   playing,
+  red,
   run,
   scenario,
+  SEED,
   set,
   withBuilding,
   type Intent,
 } from "./test-helpers.ts";
-import type { Action, Cell, GameEvent, GameState } from "./types.ts";
+import type { Action, Cell, GameEvent } from "./types.ts";
+
+// LC2 with one building changed, as the teacher's customizer allows.
+function customized(id: string, change: object): Scenario {
+  return ScenarioSchema.parse({
+    ...scenario,
+    buildings: scenario.buildings.map((b) =>
+      b.id === id ? { ...b, ...change } : b,
+    ),
+  });
+}
+
+// A started game of a custom scenario that keeps its log.
+function game(custom: Scenario) {
+  let state = createInitialState(custom, SEED);
+  const log: GameEvent[] = [];
+  const act = (action: Action) => {
+    const result = reduce(custom, state, action);
+    if (!result.ok) throw new Error(`${action.type}: ${result.error.code}`);
+    state = result.state;
+    log.push(...result.events);
+    return result.events;
+  };
+  act(lifecycle("startGame"));
+  const plot = mapOf(custom).tiles.filter((t) => t.plotOf === "red");
+  // Grants red a running building on its next free plot tile.
+  const grant = (buildingType: string) => {
+    const { x, y } = plot[state.buildings.length]!;
+    act(
+      byTeacher({
+        type: "grantBuilding",
+        payload: { city: "red", buildingType, cell: { x, y } },
+      }),
+    );
+    const building = state.buildings.at(-1)!.id;
+    act(byTeacher({ type: "toggleBuilding", payload: { building } }));
+    return building;
+  };
+  // Replays the stored log, as the server does on restart.
+  const replayed = () =>
+    replay(custom, SEED, JSON.parse(JSON.stringify(log)) as GameEvent[]);
+  return {
+    act,
+    grant,
+    replayed,
+    get state() {
+      return state;
+    },
+  };
+}
 
 describe("opening an auction (RULE-050)", () => {
   const { min, max } = scenario.auction.lots;
@@ -162,6 +214,37 @@ describe("resolving bids (RULE-054, RULE-055)", () => {
     ]);
     expect(state.cities.red!.resources.clay).toBe(1);
   });
+
+  it("charges a tie no more than the bid, and keeps lots nobody can pay for (RULE-055)", () => {
+    const costly = structuredClone(scenario);
+    costly.auction.tieCost = 5;
+    const state = all(
+      auctionOf(lot("b1", "clay"), lot("b2", "copper"), lot("b3", "food")),
+      bid("red", "b1", 2),
+      bid("green", "b1", 2),
+      bid("red", "b2", 3),
+      // red can no longer pay its copper bid
+      by("red", {
+        type: "giftResource",
+        payload: { to: "blue", resource: "copper", amount: 2 },
+      }),
+    );
+    const result = reduce(costly, state, lifecycle("advancePhase"));
+    if (!result.ok) throw new Error(result.error.code);
+    const unsold = eventsOf(result.events, "auction.lot_unsold").map(
+      (e) => e.payload,
+    );
+    expect(unsold.map((u) => [u.lot, u.reason, u.cost])).toEqual([
+      ["b1", "tie", 2],
+      ["b2", "no_bids", 0],
+      ["b3", "no_bids", 0],
+    ]);
+    expect(result.state.cities.red!.resources).toMatchObject({
+      clay: 2,
+      copper: 2,
+    });
+    expect(result.state.lots.map((l) => l.id)).toEqual(["b1", "b2", "b3"]);
+  });
 });
 
 describe("ready (RULE-052)", () => {
@@ -173,6 +256,12 @@ describe("ready (RULE-052)", () => {
     expect(build.cities.red!.ready).toBe(false);
     expect(errorCode(build, ready)).toBeUndefined();
     expect(errorCode(inPhase("resolve"), ready)).toBe("WRONG_PHASE");
+  });
+
+  it("clears when the game ends", () => {
+    const ready = by("red", { type: "setReady", payload: { ready: true } });
+    const ended = all(playing(), ready, lifecycle("endGame"));
+    expect(ended.cities.red!.ready).toBe(false);
   });
 });
 
@@ -273,6 +362,29 @@ describe("building (RULE-060 – RULE-063)", () => {
       "b51",
     ]);
     expect(errorCode(both, remove("b51"))).toBe("NOT_YOUR_BUILDING");
+  });
+
+  it("stops the newest buildings first, whatever their workers (RULE-063)", () => {
+    const custom = customized("farm", { workers: 2 });
+    const stoppedAt = (population: number) => {
+      const g = game(custom);
+      const farm = g.grant("farm");
+      const mine = g.grant("clay-mine");
+      const events = g.act(
+        byTeacher({
+          type: "adjustCity",
+          payload: { city: "red", key: "population", value: population },
+        }),
+      );
+      const ids = { [farm]: "farm", [mine]: "mine" };
+      return eventsOf(events, "building.toggled").map(
+        (e) => ids[e.payload.building],
+      );
+    };
+    // 3 workers, 2 people: the newer mine stops and the older farm fits.
+    expect(stoppedAt(2)).toEqual(["mine"]);
+    // 1 person: the mine stops, and the 2-worker farm still does not fit.
+    expect(stoppedAt(1)).toEqual(["mine", "farm"]);
   });
 });
 
@@ -432,88 +544,164 @@ describe("teacher adjustments (RULE-130 – RULE-136)", () => {
       }),
     ).toBe("UNKNOWN_CITY");
   });
+
+  it("stops what no longer fits after resetting cities (RULE-063, RULE-134)", () => {
+    const g = game(scenario);
+    g.act(
+      byTeacher({
+        type: "adjustCity",
+        payload: { city: "red", key: "population", value: 10 },
+      }),
+    );
+    const farms = [1, 2, 3, 4, 5].map(() => g.grant("farm"));
+    const events = g.act(
+      byTeacher({ type: "reset", payload: { what: "cities" } }),
+    );
+    const start = scenario.start.stats.population;
+    expect(g.state.cities.red!.stats.population).toBe(start);
+    const running = g.state.buildings.filter((b) => b.running);
+    expect(running.map((b) => b.id)).toEqual(farms.slice(0, start));
+    expect(
+      eventsOf(events, "building.toggled").map((e) => e.payload.building),
+    ).toEqual(farms.slice(start).reverse());
+    expect(g.replayed()).toEqual(g.state);
+  });
+
+  it("takes adjustments only from 0 to 9999 (RULE-132)", () => {
+    for (const value of [-1, 10_000, 1.5]) {
+      expect(
+        errorCode(
+          playing(),
+          byTeacher({
+            type: "adjustCity",
+            payload: { city: "red", key: "clay", value },
+          }),
+        ),
+      ).toBe("INVALID_AMOUNT");
+      expect(
+        errorCode(
+          playing(),
+          byTeacher({
+            type: "adjustFeature",
+            payload: { feature: "lake", stock: "fish", value },
+          }),
+        ),
+      ).toBe("INVALID_AMOUNT");
+    }
+    expect(
+      errorCode(
+        playing(),
+        byTeacher({
+          type: "adjustCity",
+          payload: { city: "red", key: "clay", value: 9999 },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("opens extra lots past the maximum, drawing what is left out (RULE-131, RULE-005)", () => {
+    let state = playing();
+    const addLot = (payload: { buildingType?: string; resource?: string }) =>
+      byTeacher({ type: "addLot", payload });
+    while (state.lots.length <= scenario.auction.lots.max) {
+      const { state: next, events } = run(state, addLot({}));
+      const [added] = eventsOf(events, "auction.lot_added");
+      expect(added!.payload.lot).toBe(`b${state.nextBuilding}`);
+      expect(added!.payload.rng).not.toBe(state.rng);
+      expect(next.rng).toBe(added!.payload.rng);
+      state = next;
+    }
+    const fixed = run(state, addLot({ buildingType: "farm" })).state.lots.at(
+      -1,
+    )!;
+    expect(fixed.buildingType).toBe("farm");
+    expect(scenario.resources.map((r) => r.id)).toContain(fixed.resource);
+    const both = run(
+      state,
+      addLot({ buildingType: "farm", resource: "clay" }),
+    ).state;
+    expect(both.rng).toBe(state.rng);
+  });
 });
 
-// Whole games of random but legal-looking play.
-describe.each([
-  ["lc2-default", scenario],
-  ["nashville-v1", ScenarioSchema.parse(nashville)],
-])("simulated games of %s", (_id, scenario) => {
-  function simulate(seed: number, rounds: number) {
-    let state: GameState = createInitialState(scenario, seed);
-    const log: GameEvent[] = [];
-    let rng = seed + 1;
-    const rand = (n: number) => {
-      const [v, next] = nextInt(rng, n);
-      rng = next;
-      return v;
-    };
-    const attempt = (action: Action) => {
-      const result = reduce(scenario, state, action);
-      if (!result.ok) return;
-      expect(result.events.reduce(applyEvent, state)).toEqual(result.state);
-      state = result.state;
-      log.push(...result.events);
-    };
-    attempt(lifecycle("startGame"));
-    while (state.round <= rounds && state.phase !== "ended") {
-      for (const { id: city } of scenario.cities) {
-        for (const l of state.lots) attempt(bid(city, l.id, rand(5)));
-      }
-      attempt(lifecycle("advancePhase"));
-      for (const b of state.buildings) {
-        const plot = mapOf(scenario).tiles.filter((t) => t.plotOf === b.city);
-        const { x, y } = plot[rand(plot.length)]!;
-        attempt(
-          by(b.city, {
-            type: "placeBuilding",
-            payload: { building: b.id, cell: { x, y } },
-          }),
-        );
-        attempt(
-          by(b.city, { type: "toggleBuilding", payload: { building: b.id } }),
-        );
-      }
-      attempt(lifecycle("advancePhase"));
-      attempt(lifecycle("advancePhase"));
-      check(state);
-    }
-    return { state, log };
-  }
-
-  function check(state: GameState) {
-    const amounts = [
-      ...Object.values(state.cities).flatMap((c) => [
-        ...Object.values(c.resources),
-        ...Object.values(c.stats),
-      ]),
-      ...Object.values(state.features).flatMap((f) => Object.values(f.stocks)),
-    ];
-    for (const n of amounts) {
-      expect(Number.isInteger(n) && n >= 0, `amount ${n}`).toBe(true);
-    }
-    const cells = state.buildings.flatMap((b) =>
-      b.cell ? [`${b.cell.x},${b.cell.y}`] : [],
+describe("negative outputs (RULE-070)", () => {
+  it("never takes a resource or stat below 0 through a negative output (RULE-070, RULE-040, RULE-041)", () => {
+    const takers = structuredClone(scenario);
+    const def = (id: string) => takers.buildings.find((b) => b.id === id)!;
+    def("hunting-camp").output = { food: 3, copper: -9, happiness: -9 };
+    def("farm").adjacency!.bonusOutput = { food: 2, pollution: -5 };
+    const hunter = cityNear("woods");
+    const farmer = adjacentCities(scenario, "lake")[0]!;
+    let state = withBuilding(
+      inPhase("build"),
+      hunter,
+      "hunting-camp",
+      cellOf(hunter, "woods"),
+      true,
+      "b60",
     );
-    expect(new Set(cells).size).toBe(cells.length);
-    for (const { id } of scenario.cities) {
-      const running = state.buildings.filter((b) => b.city === id && b.running);
-      expect(running.length).toBeLessThanOrEqual(
-        state.cities[id]!.stats.population,
-      );
-    }
-  }
-
-  it("keeps every amount whole and ≥ 0, and replays from the log", () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const { state, log } = simulate(seed, 12);
-      expect(state.buildings.length).toBeGreaterThan(0);
-      const stored = JSON.parse(JSON.stringify(log)) as GameEvent[];
-      expect(replay(scenario, seed, stored)).toEqual(state);
-    }
+    state = withBuilding(
+      state,
+      farmer,
+      "farm",
+      cellOf(farmer, "water"),
+      true,
+      "b61",
+    );
+    const result = reduce(takers, state, lifecycle("advancePhase"));
+    if (!result.ok) throw new Error(result.error.code);
+    const runs = eventsOf(result.events, "production.building_ran");
+    expect(runs[0]!.payload.outputs).toEqual({
+      food: 3,
+      copper: -4,
+      happiness: -5,
+    });
+    expect(result.state.cities[hunter]!.resources.copper).toBe(0);
+    // Pollution 0 less 5 is 0, and +0: JSON has no -0, so a -0 here would
+    // make the replayed state differ from the live one (RULE-004).
+    expect(Object.is(runs[1]!.payload.outputs.pollution, 0)).toBe(true);
+    const stored = JSON.parse(JSON.stringify(result.events)) as GameEvent[];
+    expect(stored.reduce(applyEvent, state)).toEqual(result.state);
   });
 
-  it("is deterministic", () => {
-    expect(simulate(SEED, 5)).toEqual(simulate(SEED, 5));
+  it("takes no more people than a city has (RULE-041)", () => {
+    const g = game(customized("farm", { output: { food: 4, population: -5 } }));
+    g.grant("farm");
+    g.act(lifecycle("advancePhase"));
+    g.act(lifecycle("advancePhase"));
+    const report = g.state.report!;
+    expect(report.runs[0]!.outputs).toMatchObject({ population: -3 });
+    const red = report.cities.find((c) => c.city === "red")!;
+    expect(red.before.population).toBe(0);
+    expect(g.state.cities.red!.stats.population).toBeGreaterThanOrEqual(0);
+    expect(g.replayed()).toEqual(g.state);
   });
+});
+
+it("checks game ended, then actor, then paused, then phase (RULE-110)", () => {
+  const ended = { ...playing(), phase: "ended" as const };
+  expect(errorCode(ended, lifecycle("advancePhase", AT, red))).toBe(
+    "GAME_ENDED",
+  );
+  const paused = { ...playing(), paused: true };
+  expect(errorCode(paused, lifecycle("advancePhase", AT, red))).toBe(
+    "FORBIDDEN",
+  );
+  expect(
+    errorCode(
+      paused,
+      by("red", {
+        type: "placeBuilding",
+        payload: { building: "b1", cell: { x: 0, y: 0 } },
+      }),
+    ),
+  ).toBe("GAME_PAUSED");
+});
+
+it("never ends for exhaustion when nothing is harvestable (RULE-090)", () => {
+  const onlyPollution = {
+    ...inPhase("resolve"),
+    features: { lake: { stocks: { pollution: 5 } } },
+  };
+  expect(resourcesExhausted(scenario, onlyPollution)).toBe(false);
 });

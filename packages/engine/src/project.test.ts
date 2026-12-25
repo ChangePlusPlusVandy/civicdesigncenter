@@ -147,11 +147,14 @@ describe("project (ARCH-023)", () => {
     }
   });
 
-  it("returns copies that share nothing with the state", () => {
+  it("returns a new object that may share the state's leaves", () => {
+    // Projections are read-only: they reuse the state's objects instead of
+    // copying them (project-sharing.test.ts shows the output is unchanged).
     const p = project(scenario, state, { kind: "team", cityId: "red" });
-    p.city!.resources.lumber = 0;
+    expect(p).not.toBe(state);
+    expect(p.city).toBe(state.cities.red);
     const t = project(scenario, state, { kind: "teacher" });
-    t.cities.red!.resources.lumber = 0;
-    expect(state.cities.red!.resources.lumber).toBe(9);
+    expect(t).not.toBe(state);
+    expect(t.cities).toBe(state.cities);
   });
 });
