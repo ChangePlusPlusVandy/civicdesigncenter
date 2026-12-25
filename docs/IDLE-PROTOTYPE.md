@@ -237,7 +237,11 @@ reports itself as a Mac.
   up-and-down swipe scrolls the page and sideways drags and pinches move the
   map.
 - **Spot picker.** A grey spot can be pressed too: it says why nothing can
-  be built there, as tapping that tile on the map does.
+  be built there, as tapping that tile on the map does. The Tab key goes
+  only to spots that can take the building.
+- **Messages and dialogs.** While the Town Meeting or season report is open,
+  a message that an action failed shows over it; other messages stay under
+  it.
 - **Reloads.** The tutorial remembers the step a student reached on that
   device, so a reload carries on from there. iPad Safari reloads a tab it
   put to sleep when the student comes back to it.
