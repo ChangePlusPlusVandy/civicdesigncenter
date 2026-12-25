@@ -10,7 +10,7 @@ import {
   beforeEach,
   afterAll,
 } from "vitest";
-import { eq, getTableName, is } from "drizzle-orm";
+import { asc, eq, getTableName, is } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { SCHEMA_VERSION } from "@cs/shared/catalog";
 import { SqlStore } from "../sandbox/store";
@@ -34,6 +34,14 @@ import {
   type TestDb,
 } from "./helpers";
 import { seed } from "./seed";
+import { hashToken } from "./tokens";
+import type { GameState } from "@cs/engine";
+import type { ActionReply } from "@cs/shared";
+import type { Db, SocketSession } from "../realtime/index";
+import { ActiveGames } from "../game/active-games";
+import type { Tx } from "../game/create-game";
+import { actionPipeline } from "../game/pipeline";
+import { createTestGame } from "../game/test-game";
 
 let db: TestDb;
 
@@ -671,10 +679,224 @@ describe("seed", () => {
   });
 });
 
-// Add these once the game logic exists
-test.todo(
-  "applying an action inserts an event and bumps snapshots.version in one transaction",
-);
-test.todo(
-  "two concurrent actions on the same version: one succeeds, the other is rejected",
-);
+// The action pipeline's writes (ARCHITECTURE §4), against the real pipeline.
+describe("action transactions", () => {
+  const NOW = 1_800_000_000_000;
+  const getDb = (): Db => db;
+
+  // A started game (lumber 4 in every city) and the session of one seat.
+  async function startedGame() {
+    const demo = await createTestGame(db, "secret");
+    const [row] = await db
+      .select({ id: games.game_id })
+      .from(games)
+      .where(eq(games.room_code, demo.roomCode));
+    const gameId = row!.id;
+    const sessionOf = async (cityId: string): Promise<SocketSession> => {
+      const seat = demo.seats.find((s) => s.cityId === cityId)!;
+      const tokenHash = hashToken(seat.token);
+      const [player] = await db
+        .select({
+          gameId: players.game_id,
+          participantId: players.participant_id,
+          teamId: players.team_id,
+          role: players.role,
+          cityId: teams.city_key,
+        })
+        .from(players)
+        .innerJoin(teams, eq(teams.team_id, players.team_id))
+        .where(eq(players.token_hash, tokenHash));
+      return { kind: "player", ...player!, tokenHash };
+    };
+    return { gameId, sessionOf };
+  }
+
+  // One pipeline with its own in-memory games, like one server process.
+  function pipeline(dbFor: () => Db = getDb) {
+    const active = new ActiveGames(dbFor);
+    const handler = actionPipeline({
+      getDb: dbFor,
+      games: active,
+      broadcast: () => {},
+      now: () => NOW,
+    });
+    const send = (session: SocketSession, raw: unknown) =>
+      new Promise<ActionReply>((resolve) =>
+        handler(session, raw, (reply) => resolve(reply as ActionReply)),
+      );
+    return { active, send };
+  }
+
+  const gift = (clientActionId: string, amount = 1) => ({
+    clientActionId,
+    type: "giftResource",
+    payload: { to: "green", resource: "lumber", amount },
+  });
+
+  async function written(gameId: number) {
+    const [snap] = await db
+      .select()
+      .from(snapshots)
+      .where(eq(snapshots.game_id, gameId));
+    const [game] = await db
+      .select({ phase: games.phase, paused: games.paused })
+      .from(games)
+      .where(eq(games.game_id, gameId));
+    const log = await db
+      .select()
+      .from(events)
+      .where(eq(events.game_id, gameId))
+      .orderBy(asc(events.seq));
+    return {
+      version: snap!.version,
+      state: snap!.state as GameState,
+      game: game!,
+      log,
+    };
+  }
+
+  // A database whose transactions throw on the statement `fails` picks, after
+  // the statements before it have run.
+  function failingDb(fails: (method: string, table: unknown) => boolean): Db {
+    const wrapTx = (tx: Tx): Tx =>
+      new Proxy(tx, {
+        get(target, prop) {
+          const value: unknown = Reflect.get(target, prop);
+          if (typeof value !== "function") return value;
+          return (...args: unknown[]) => {
+            if (fails(String(prop), args[0])) throw new Error("INJECTED");
+            return (value as (...a: unknown[]) => unknown).apply(target, args);
+          };
+        },
+      });
+    return new Proxy(db as unknown as Db, {
+      get(target, prop) {
+        if (prop === "transaction") {
+          return (run: (tx: Tx) => Promise<unknown>) =>
+            target.transaction((tx) => run(wrapTx(tx)));
+        }
+        const value: unknown = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  }
+
+  // ARCH-013, EVT-001: the snapshot update runs first, then the events, then
+  // the games row (ARCH-055). A failure at either later write rolls back all
+  // of them.
+  test.each([
+    [
+      "the event insert",
+      (m: string, t: unknown) => m === "insert" && t === events,
+    ],
+    [
+      "the games row update",
+      (m: string, t: unknown) => m === "update" && t === games,
+    ],
+  ])(
+    "applying an action inserts its events and bumps snapshots.version in one transaction (failing %s)",
+    async (_, fails) => {
+      const { gameId, sessionOf } = await startedGame();
+      const red = await sessionOf("red");
+      const before = await written(gameId);
+
+      const broken = pipeline(() => failingDb(fails));
+      expect(await broken.send(red, gift("t-1"))).toEqual({
+        ok: false,
+        code: "INTERNAL",
+      });
+      expect(await written(gameId)).toEqual(before);
+
+      // The same action through a working pipeline writes all of it.
+      const { send } = pipeline();
+      expect(await send(red, gift("t-1"))).toEqual({ ok: true, version: 1 });
+      const after = await written(gameId);
+      expect(after.version).toBe(1);
+      expect(after.state.cities.red?.resources.lumber).toBe(3);
+      expect(after.log.slice(before.log.length)).toMatchObject([
+        {
+          seq: before.log.length + 1,
+          version: 1,
+          type: "trade.gift_sent",
+          outcome: "applied",
+          client_action_id: "t-1",
+        },
+      ]);
+    },
+  );
+
+  // ARCH-013: two servers compute an action from the same version. The second
+  // transaction's conditional update misses, rolls back, and runs the action
+  // once more on the reloaded snapshot.
+  test("two concurrent actions on the same version: one wins, the other is replayed on the new state", async () => {
+    const { gameId, sessionOf } = await startedGame();
+    const red = await sessionOf("red");
+    const blue = await sessionOf("blue");
+    const a = pipeline();
+    const b = pipeline();
+    expect((await a.active.get(gameId))?.version).toBe(0);
+    expect((await b.active.get(gameId))?.version).toBe(0);
+    const started = (await written(gameId)).log.length;
+
+    const replies = await Promise.all([
+      a.send(red, gift("c-red")),
+      b.send(blue, gift("c-blue")),
+    ]);
+
+    expect(replies.map((r) => r.ok && r.version).sort()).toEqual([1, 2]);
+    const after = await written(gameId);
+    expect(after.version).toBe(2);
+    // No lost update: both gifts are in the state.
+    expect(after.state.cities.red?.resources.lumber).toBe(3);
+    expect(after.state.cities.blue?.resources.lumber).toBe(3);
+    expect(after.state.cities.green?.resources.lumber).toBe(6);
+    // One event per accepted action, gapless seq, versions 1 and 2.
+    const actions = after.log.slice(started);
+    expect(after.log.map((row) => row.seq)).toEqual(
+      after.log.map((_, i) => i + 1),
+    );
+    expect(actions.map((row) => row.version)).toEqual([1, 2]);
+    expect(actions.map((row) => row.outcome)).toEqual(["applied", "applied"]);
+    expect(actions.map((row) => row.client_action_id).sort()).toEqual([
+      "c-blue",
+      "c-red",
+    ]);
+  });
+
+  // The same race over one city's lumber: the replay sees the winner's state,
+  // so the loser is refused and logged rather than spending it twice.
+  test("two concurrent actions on the same version: the replay is refused when the new state no longer allows it", async () => {
+    const { gameId, sessionOf } = await startedGame();
+    const red = await sessionOf("red");
+    const a = pipeline();
+    const b = pipeline();
+    await a.active.get(gameId);
+    await b.active.get(gameId);
+    const started = (await written(gameId)).log.length;
+
+    const replies = await Promise.all([
+      a.send(red, gift("all-a", 4)),
+      b.send(red, gift("all-b", 4)),
+    ]);
+
+    expect(replies).toEqual(
+      expect.arrayContaining([
+        { ok: true, version: 1 },
+        { ok: false, code: "NOT_ENOUGH_RESOURCES" },
+      ]),
+    );
+    const after = await written(gameId);
+    expect(after.version).toBe(1);
+    expect(after.state.cities.red?.resources.lumber).toBe(0);
+    expect(after.state.cities.green?.resources.lumber).toBe(8);
+    expect(after.log.map((row) => row.seq)).toEqual(
+      after.log.map((_, i) => i + 1),
+    );
+    expect(
+      after.log.slice(started).map((row) => [row.version, row.outcome]),
+    ).toEqual([
+      [1, "applied"],
+      [1, "rejected"],
+    ]);
+  });
+});

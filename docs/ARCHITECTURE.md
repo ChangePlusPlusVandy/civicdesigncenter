@@ -1,11 +1,11 @@
 # Architecture
 
-| Field         | Value                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| Status        | Active                                                                                                |
-| Applies to    | `apps/web`, `apps/server`, `packages/*`, `deploy/*`                                                   |
-| Last reviewed | 2026-11-01                                                                                            |
-| Related       | #14–#19, #24–#26, #64, PR #75, PR #80, [`INTERACTIONS.md`](INTERACTIONS.md), [`EVENTS.md`](EVENTS.md) |
+| Field         | Value                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| Status        | Active                                                                                           |
+| Applies to    | `apps/web`, `apps/server`, `packages/*`, `deploy/*`                                              |
+| Last reviewed | 2026-12-25                                                                                       |
+| Related       | [`INTERACTIONS.md`](INTERACTIONS.md), [`EVENTS.md`](EVENTS.md), [`GAME-RULES.md`](GAME-RULES.md) |
 
 ## 1. Scope
 
@@ -20,27 +20,29 @@ One server instance hosts all games.
 
 ## 2. Technology stack
 
-| Layer   | Choice                                                                              | Status                                   |
-| ------- | ----------------------------------------------------------------------------------- | ---------------------------------------- |
-| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented                              |
-| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | Implemented                              |
-| Engine  | TypeScript package with no I/O                                                      | Implemented                              |
-| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                              |
-| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Implemented; Google untested             |
-| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright smoke test        | Implemented; Playwright runs in CI (#39) |
-| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                              |
+| Layer   | Choice                                                                              | Status                       |
+| ------- | ----------------------------------------------------------------------------------- | ---------------------------- |
+| Web     | React 19, Vite, React Router, Tailwind CSS + shadcn/ui, `socket.io-client`          | Implemented                  |
+| Server  | Node 22, Express 5, Socket.IO 4, zod, pino                                          | Implemented                  |
+| Engine  | TypeScript package with no I/O                                                      | Implemented                  |
+| DB      | Postgres via Drizzle ORM: PGlite locally and in CI, Neon in deployed environments   | Implemented                  |
+| Auth    | Teachers: Better Auth (email + password, Google). Players: game-scoped bearer token | Implemented; Google untested |
+| Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright with axe          | Implemented; both run in CI  |
+| Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                  |
 
 ## 3. Repository layout
 
-| Path               | Contents                                                                                                  | Status                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `apps/web/`        | React client                                                                                              | Implemented                                      |
-| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                          | Implemented                                      |
-| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(scenario, state, audience)` | Implemented                                      |
-| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                             | Implemented                                      |
-| `scenarios/`       | Scenario JSON: `lc2-default.json` (engine work), `nashville-v1.json` (MVP)                                | `lc2-default`, `nashville-v1` (#38): Implemented |
-| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                                    | Implemented                                      |
-| `docs/`            | Specifications                                                                                            | Implemented                                      |
+| Path               | Contents                                                                                                  | Status                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `apps/web/`        | React client                                                                                              | Implemented            |
+| `apps/server/`     | Express + Socket.IO server; serves `apps/web/dist` in production                                          | Implemented            |
+| `packages/engine/` | `reduce(scenario, state, action)`, `replay(scenario, seed, events)`, `project(scenario, state, audience)` | Implemented            |
+| `packages/shared/` | zod schemas and types: actions, socket events, projections, scenario, `can()`                             | Implemented            |
+| `packages/idle/`   | Rules of the idle-builder sandbox (§11)                                                                   | Implemented; prototype |
+| `scenarios/`       | Scenario JSON: `lc2-default.json` (LC2's game), `nashville-v1.json` (MVP)                                 | Implemented            |
+| `e2e/`             | Playwright tests against the production build                                                             | Implemented            |
+| `deploy/`          | Droplet runbook and configuration; retired Azure guide                                                    | Implemented            |
+| `docs/`            | Specifications                                                                                            | Implemented            |
 
 - ARCH-001: Internal packages export TypeScript source. Vite compiles them for
   the web client; tsup bundles them into the server build.
@@ -50,12 +52,8 @@ One server instance hosts all games.
 ## 4. Action pipeline
 
 The server is authoritative. Clients send intents; only the server
-changes state. Status: Implemented for the per-game mutex
-(ARCH-011), de-duplication (ARCH-012), the conditional snapshot update
-(ARCH-013), `can()` and the logging of its `FORBIDDEN` (ARCH-014,
-ARCH-015) and rehydration (ARCH-053), on top of the validation, `reduce`,
-event and snapshot transaction, broadcast and ack of #19
-(`apps/server/src/game/pipeline.ts`, `apps/server/src/game/active-games.ts`).
+changes state. Status: Implemented (`apps/server/src/game/pipeline.ts`,
+`apps/server/src/game/active-games.ts`).
 
 ```
 client  emit("action", { clientActionId, type, payload }, ack)
@@ -77,6 +75,12 @@ server  auth middleware        -> session { gameId, teamId?, role } + actor { ki
 - ARCH-012: `clientActionId` MUST be de-duplicated per participant; a retried
   action returns the original result and changes nothing, also when its
   payload differs.
+- ARCH-039: A client MUST keep the `clientActionId` of an action whose ack
+  did not arrive (`TIMEOUT`) and reuse it when it sends that action again:
+  once, in order, after a reconnect, for the actions a disconnect cut off,
+  and when the student retries the same action. Any answer, or 30 s, ends the
+  hold; the next try is then a new action. `resetSeat` is never held, because
+  only its first ack has the PIN. Status: Implemented.
 - ARCH-013: The snapshot update MUST be conditional on the expected
   `version`. A version conflict aborts the transaction. The server then
   reloads the snapshot and runs the action once more on it; a second
@@ -121,12 +125,11 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-023: `project(scenario, state, audience)` is the only producer of client-bound
   state.
 
-| Audience    | Receives                                                                                                                                                      | Room       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `team`      | Own resources, stats, plot, storage, own sealed bids, visible map window, public auction state, own gift history                                              | per team   |
-| `player`    | Same data as `team`; no screen uses it                                                                                                                        | per player |
-| `projector` | Whole map, every city's public stats and wealth, round, phase, ready count, lots and their results, who gave to whom; no open bids, resources or gift amounts | per game   |
-| `teacher`   | Full state, including all sealed bids                                                                                                                         | per game   |
+| Audience    | Receives                                                                                                                                                      | Room                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `team`      | Own resources, stats, plot, storage, buildings, own sealed bids, visible map window, public auction state, own gift history, a forecast of the round          | per team; per player without a team |
+| `projector` | Whole map, every city's public stats and wealth, round, phase, ready count, lots and their results, who gave to whom; no open bids, resources or gift amounts | per game                            |
+| `teacher`   | Full state, including all sealed bids                                                                                                                         | per game                            |
 
 - ARCH-024: Sealed bids MUST appear only in the owning team's and the
   teacher's projections until the lot resolves.
@@ -140,8 +143,8 @@ socket contract (`Audience`, event names, connect error codes) is
   `INTERNAL`.
 - ARCH-027: Every player role receives the `team` audience through its team
   room. A player without a team receives the `team` projection with
-  `cityId: null` and `city: null` through its player room. The `player`
-  audience is unused: the trade view (REQ-004) shows the `team` projection.
+  `cityId: null` and `city: null` through its player room. The city
+  view and the trade view (REQ-004) show the same projection.
 - ARCH-028: Only the teacher projection contains `seed` and `rng`. Every
   other projection is built from an allow-list of fields, so new state
   reaches an audience only when its projection names it.
@@ -197,6 +200,11 @@ socket contract (`Audience`, event names, connect error codes) is
   player is connected. The teacher receives every player, a team receives its
   own players, and the projector receives an empty list. A change of players
   or connections resends the current state with the same `version`.
+- ARCH-038: Before the server closes a player's sockets, it sends each one
+  `closed` with `{ reason }`: `KICKED` for a kick, `SEAT_RESET` for a seat
+  reset and `REPLACED` for a re-join (ARCH-035). The client shows the
+  matching message; a close without a reason reads as `REPLACED`. Status:
+  Implemented.
 
 ### 6.2 Teachers
 
@@ -238,11 +246,13 @@ socket contract (`Audience`, event names, connect error codes) is
   replay (the `round.snapshot` event, EVT-007).
 - ARCH-053: On boot the server rehydrates every game whose phase is not
   `ended` from its latest snapshot and keeps it in memory; a game created
-  after boot is loaded on first use. `replay(scenario, seed, events)`
-  (RULE-004) rebuilds the same state from the event log; the tests use it and
-  the server does not. In production without `DATABASE_URL` (a sandbox-only
-  server) boot skips this step. Status: Implemented; Planned (#21) for
-  unloading ended games.
+  after boot is loaded on first use. The action that ends a game unloads it
+  and its lock once it commits; reads of an ended game (exports, the teacher
+  console, the projector, a reconnect) load it from the database and do not
+  keep it. `replay(scenario, seed, events)` (RULE-004) rebuilds the same
+  state from the event log; the tests use it and the server does not. In
+  production without `DATABASE_URL` (a sandbox-only server) boot skips this
+  step. Status: Implemented.
 - ARCH-054: The event log schema and catalog are specified in
   [`EVENTS.md`](EVENTS.md).
 - ARCH-055: `games.phase` and `games.paused` hold the latest snapshot's

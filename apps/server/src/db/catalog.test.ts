@@ -339,7 +339,7 @@ describe("envelope: who", () => {
     ).toThrow();
   });
 
-  test("system events have no participant_id", () => {
+  test("system events have no participant_id and no teacher_id", () => {
     const roundEnded = {
       type: "round.ended",
       team_id: null,
@@ -351,6 +351,9 @@ describe("envelope: who", () => {
         event({ ...roundEnded, ...system, participant_id: participant }),
       ),
     ).toThrow();
+    expect(() =>
+      parseEvent(event({ ...roundEnded, ...system, teacher_id: "user_abc" })),
+    ).toThrow("system events have no teacher_id");
   });
 
   test("teacher events need teacher_id, not participant_id", () => {
