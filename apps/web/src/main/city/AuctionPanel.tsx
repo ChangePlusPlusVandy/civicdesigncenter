@@ -2,7 +2,7 @@ import type { Lot, TeamProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { buildingName, icon, resourceName } from "../look";
+import { buildingName, icon, num, resourceName } from "../look";
 import type { Live } from "../useRoom";
 import { overCommitted, stepBid, clampBid } from "./bids";
 import { BuildingFacts } from "./BuildingFacts";
@@ -43,8 +43,9 @@ export function AuctionPanel({
               const name = resourceName(scenario, r.resource).toLowerCase();
               return (
                 <Warning key={r.resource}>
-                  Your {name} bids add up to {r.total}, but you have {r.held}.
-                  Bids are settled in order, so the later ones may fail.
+                  Your {name} bids add up to {num(r.total)}, but you have{" "}
+                  {num(r.held)}. Bids are settled in order, so the later ones
+                  may fail.
                 </Warning>
               );
             })}
@@ -142,7 +143,7 @@ function LotCard({
           {bid === null ? null : (
             <span className="font-normal text-muted-foreground tabular-nums">
               {" "}
-              · you have {held}
+              · you have {num(held)}
             </span>
           )}
         </p>

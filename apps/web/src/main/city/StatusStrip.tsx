@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { CityState, TeamProjection } from "@cs/engine";
 import { cn } from "@/lib/utils";
-import { icon, resourceName } from "../look";
+import { icon, num, resourceName } from "../look";
 import { Change } from "../ui";
 import type { Live } from "../useRoom";
 import { shortBy } from "./rules";
@@ -41,10 +41,10 @@ export function StatusStrip({
         const amount = resources[id] ?? 0;
         const short = running ? shortBy(amount, state.forecast[id] ?? 0) : 0;
         return short > 0
-          ? cell(id, amount, `short by ${short} next round`, true)
+          ? cell(id, amount, `short by ${num(short)} next round`, true)
           : cell(id, amount, next(id));
       })}
-      {cell("population", stats.population, `${state.workers} working`)}
+      {cell("population", stats.population, `${num(state.workers)} working`)}
       {cell("happiness", stats.happiness, null)}
       {cell("pollution", stats.pollution, next("pollution", false))}
       {cell("wealth", state.wealth, "all but food")}
@@ -72,7 +72,7 @@ function Cell({
       </dt>
       <dd>
         <span className="text-xl leading-6 font-semibold tabular-nums">
-          {value}
+          {num(value)}
         </span>
         <span
           className={cn(

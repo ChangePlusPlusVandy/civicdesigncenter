@@ -6,7 +6,7 @@ import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { openDialog } from "./dialog";
-import { icon, resourceName, signed } from "./look";
+import { icon, num, resourceName, signed } from "./look";
 import type { Notice } from "./useNotices";
 
 export function Panel({
@@ -67,7 +67,7 @@ export function Amounts({
     <span className="inline-flex flex-wrap gap-x-2.5 gap-y-1 tabular-nums">
       {entries.map(([id, n]) => (
         <span key={id} className="whitespace-nowrap">
-          <span aria-hidden="true">{icon(id)}</span> {plus ? signed(n) : n}
+          <span aria-hidden="true">{icon(id)}</span> {plus ? signed(n) : num(n)}
           <span className="sr-only"> {resourceName(scenario, id)}</span>
         </span>
       ))}

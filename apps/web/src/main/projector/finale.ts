@@ -1,5 +1,6 @@
 import type { EndReason, ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
+import { num } from "../look";
 import { NATURE_GONE } from "../phaseCue";
 
 // What the projector's closing card says (REQ-038). Whole-class totals only:
@@ -38,11 +39,11 @@ export function finaleTotals(
   return [
     {
       label: "Buildings running",
-      value: `${running} of ${state.buildings.length}`,
+      value: `${num(running)} of ${num(state.buildings.length)}`,
     },
-    { label: "Gifts given", value: String(state.gifts.length) },
-    { label: "People in all cities", value: String(sum("population")) },
-    { label: "Pollution in all cities", value: String(sum("pollution")) },
+    { label: "Gifts given", value: num(state.gifts.length) },
+    { label: "People in all cities", value: num(sum("population")) },
+    { label: "Pollution in all cities", value: num(sum("pollution")) },
   ];
 }
 

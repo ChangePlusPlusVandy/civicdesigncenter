@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
 import { cn } from "@/lib/utils";
-import { icon } from "../look";
+import { icon, num } from "../look";
 import { PHASE_CARD_MS } from "../phaseCue";
 import { finaleReason, finaleTitle, finaleTotals, natureLeft } from "./finale";
 
@@ -74,8 +74,10 @@ export function FinaleCard({
             {nature.map((n) => (
               <li key={n.id} className="whitespace-nowrap">
                 <span aria-hidden="true">{icon(n.id)}</span> {n.name}{" "}
-                <span className="text-[1.2em] font-semibold">{n.left}</span>{" "}
-                <span className="text-muted-foreground">of {n.start}</span>
+                <span className="text-[1.2em] font-semibold">
+                  {num(n.left)}
+                </span>{" "}
+                <span className="text-muted-foreground">of {num(n.start)}</span>
               </li>
             ))}
           </ul>

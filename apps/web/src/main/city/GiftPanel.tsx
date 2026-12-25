@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Gift, TeamProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
-import { cityName, icon, resourceName } from "../look";
+import { cityName, icon, num, resourceName } from "../look";
 import { Panel, Select } from "../ui";
 import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
@@ -92,7 +92,7 @@ export function GiftPanel({
               {scenario.resources.map((r) => (
                 <option key={r.id} value={r.id}>
                   {icon(r.id)} {r.name} (you have{" "}
-                  {state.city?.resources[r.id] ?? 0})
+                  {num(state.city?.resources[r.id] ?? 0)})
                 </option>
               ))}
             </Select>

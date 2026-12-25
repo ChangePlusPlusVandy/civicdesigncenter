@@ -4,7 +4,14 @@ import type { ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
 import { unlockOnGesture } from "@/lib/sound";
 import { cn } from "@/lib/utils";
-import { buildingName, cityName, icon, PHASES, resourceName } from "../look";
+import {
+  buildingName,
+  cityName,
+  icon,
+  num,
+  PHASES,
+  resourceName,
+} from "../look";
 import { MapView } from "../MapView";
 import { CityDot } from "../ui";
 import type { Live } from "../useRoom";
@@ -218,9 +225,9 @@ export function Cities({
                 <CityDot color={c.color} /> {c.name}
               </th>
               {STATS.map((id) => (
-                <td key={id}>{city.stats[id]}</td>
+                <td key={id}>{num(city.stats[id])}</td>
               ))}
-              <td>{city.wealth}</td>
+              <td>{num(city.wealth)}</td>
               <td>{room.counts[c.id] ?? 0}</td>
               {canReady ? (
                 <td>
@@ -381,7 +388,7 @@ function Results({
 }
 
 const paid = (scenario: Scenario, r: { resource: string }, n: number) =>
-  `${n} ${resourceName(scenario, r.resource).toLowerCase()}`;
+  `${num(n)} ${resourceName(scenario, r.resource).toLowerCase()}`;
 
 function Nature({ live: { scenario, state } }: Props) {
   const features = scenario.features.filter(
@@ -404,10 +411,10 @@ function Nature({ live: { scenario, state } }: Props) {
                     {resourceName(scenario, id)}
                   </span>{" "}
                   <span className="text-[1.15em] font-semibold">
-                    {state.features[f.id]?.stocks[id] ?? 0}
+                    {num(state.features[f.id]?.stocks[id] ?? 0)}
                   </span>{" "}
                   <span className="text-[0.8em] text-muted-foreground">
-                    {start}
+                    {num(start)}
                   </span>
                 </span>
               ))}
