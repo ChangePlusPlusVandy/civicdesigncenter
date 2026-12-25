@@ -115,6 +115,63 @@ spec in `packages/idle/src/map.ts`.
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
 
+## City policies
+
+Besides the Town Meeting's class-wide rules, each city's team can pull its
+own levers in the City tab (`packages/idle/src/policies.ts`, numbers in
+`CITY_POLICY_NUMBERS`). Each is a toggle that any student on the city can
+flip while the game runs.
+
+| Policy            | Effect                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Renewable subsidy | Clay pits and copper mines make 40% less pollution. Costs 0.25 coins a day for each running clay pit or copper mine |
+| Quiet nights      | +5 happiness. Clay pits and copper mines make 40% less                                                              |
+| Fishing limits    | The city's fishing docks catch 50% less food and take 50% fewer fish from the river                                 |
+| Low taxes         | Taxes bring in 40% fewer coins. +6 happiness                                                                        |
+| High taxes        | Taxes bring in 40% more coins. −8 happiness                                                                         |
+
+- **Named effects.** Every effect is a named part, never a hidden formula:
+  happiness lists "Quiet nights +5", "Low taxes +6" or "High taxes −8"
+  beside its other reasons, and the coins-per-day line includes the tax
+  change and the subsidy's cost.
+- **Low and high taxes** can't both be on: turning one on turns the other
+  off.
+- **The subsidy has to be paid.** On a day the city has fewer coins than
+  the bill, it isn't charged and does nothing.
+- **Town Meeting rules come first.** Where a passed class rule changes the
+  same thing on the same buildings as a city policy, the class rule applies
+  and that part of the city policy does nothing. A city policy never stacks
+  with, weakens or undoes a class rule:
+  - River Protection covers Fishing limits completely.
+  - The Clean Air Act covers the Renewable subsidy completely, and the
+    subsidy costs nothing while it is covered.
+  - The Clean Air Act covers Quiet nights' output cut, but Quiet nights
+    still adds its happiness.
+  - Taxes overlap no class rule.
+
+  The City tab says when a policy is covered, and by which rule.
+
+- **Public.** Every city's policies are in its public face, so other cities
+  and the projector see them. The projector lists them under each city.
+- **Logged.** Each change is a `setCityPolicy` intent and a
+  `city.policy_changed` event (EVENTS §7.3). When turning on one tax policy
+  turns off the other, each change is its own event. Teammates see "turned
+  on Fishing limits" in the team feed.
+
+**Balance.** `simulate.test.ts` plays 450 ticks with every city using the
+same policy:
+
+- Fishing limits keep a greedy class's river going for 199 ticks instead
+  of 40 on The Valley, and 251 instead of 78 on Nashville.
+- A renewable subsidy brings a sharing class's average pollution from 2 to
+  0 and the river's pollution from 8.8 to 4.3 on The Valley, for about 10%
+  fewer coins.
+- High taxes end with 1.9 (The Valley) to 2.5 (Nashville) times the coins
+  of low taxes, and 14 to 16 less happiness.
+- Quiet nights make sharing cities 3 to 5 happier. The bots use few mines,
+  so the output cut barely costs them. A city that depends on copper would
+  pay more.
+
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.

@@ -20,6 +20,12 @@ import {
   type Factor,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
+import {
+  policiesOf,
+  policyUpkeep,
+  taxRate,
+  type CityPolicyId,
+} from "./policies.ts";
 import type {
   ActiveEvent,
   Building,
@@ -49,6 +55,9 @@ export interface PublicCity {
   buildings: Building[];
   tradesCompleted: number;
   goalCount: number;
+  // The city's own policies: public, so the whole class sees each town's
+  // choices.
+  policies: CityPolicyId[];
   // Students' names: only for the viewer's own city, or every city for the
   // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
@@ -174,6 +183,7 @@ function publicCity(
     buildings: city.buildings,
     tradesCompleted: city.tradesCompleted,
     goalCount: city.goals.length,
+    policies: [...policiesOf(city)],
     players,
   };
 }
@@ -196,7 +206,9 @@ function privateCity(
     }
   }
   income.food -= city.population * FOOD_PER_PERSON;
-  income.coins = city.population * (city.happiness / 100) * TAX_PER_PERSON;
+  income.coins =
+    city.population * (city.happiness / 100) * TAX_PER_PERSON * taxRate(city) +
+    policyUpkeep(state, city).reduce((sum, p) => sum + p.amount, 0);
   for (const key of Object.keys(income) as (Good | "coins")[]) {
     income[key] = Math.round(income[key] * 100) / 100;
   }
