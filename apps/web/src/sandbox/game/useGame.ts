@@ -11,6 +11,7 @@ import {
   type Projection,
   type SocketAuth,
 } from "@cs/idle";
+import { createRetry } from "@/lib/retry";
 import { ActionIds } from "./actionIds";
 import { API_URL } from "./api";
 
@@ -73,6 +74,7 @@ export function useGame(auth: SocketAuth | null): GameConnection {
       transports: ["websocket", "polling"],
     });
     socketRef.current = socket;
+    const retry = createRetry(() => socket.connect());
     const update = (change: (current: Live) => Partial<Live>) =>
       setLive((previous) => {
         const current: Live =
@@ -88,9 +90,10 @@ export function useGame(auth: SocketAuth | null): GameConnection {
         return { ...current, ...change(current) };
       });
 
-    socket.on("connect", () =>
-      update(() => ({ status: "connected", error: null })),
-    );
+    socket.on("connect", () => {
+      retry.connected();
+      update(() => ({ status: "connected", error: null }));
+    });
     socket.on("disconnect", (reason) => {
       // The server only hangs up on purpose when a teacher removes a player.
       update(() => ({
@@ -100,6 +103,8 @@ export function useGame(auth: SocketAuth | null): GameConnection {
     socket.on("connect_error", (err) => {
       const message = CONNECT_ERRORS[err.message];
       if (message) socket.disconnect();
+      // Any other refusal may pass, but socket.io won't retry it (REQ-105).
+      else if (!socket.active) retry.refused();
       update(() =>
         message
           ? { status: "error", error: message }
@@ -121,6 +126,7 @@ export function useGame(auth: SocketAuth | null): GameConnection {
     });
 
     return () => {
+      retry.stop();
       socket.disconnect();
       socketRef.current = null;
     };

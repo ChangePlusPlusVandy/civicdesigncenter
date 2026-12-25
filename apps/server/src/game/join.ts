@@ -11,8 +11,8 @@ import {
 import { games as gameRows, players, teams } from "../db/drizzle-schema.ts";
 import { hashPin, hashToken, newPin, newToken } from "../db/tokens.ts";
 import { HttpError } from "../http-error.ts";
-import { RateLimit } from "../rate-limit.ts";
-import type { Db } from "../realtime/index.ts";
+import { RateLimit, clientKey } from "../rate-limit.ts";
+import { errorKind, type Db } from "../realtime/index.ts";
 import type { ActiveGames } from "./active-games.ts";
 import type { LiveRoom } from "./moderation.ts";
 import { cleanName, isProfane } from "./player-names.ts";
@@ -40,7 +40,8 @@ export function joiner({ getDb, games, secret, live }: JoinOptions) {
     body: unknown,
     ip: string,
   ): Promise<JoinGameResponse> => {
-    if (!joins.take(ip)) throw tooMany();
+    const client = clientKey(ip);
+    if (!joins.take(client)) throw tooMany();
     const { name, pin } = parseJoin(body);
     const code = normalizeRoomCode(rawCode);
     const db = await getDb();
@@ -86,9 +87,12 @@ export function joiner({ getDb, games, secret, live }: JoinOptions) {
       }
 
       if (pin !== undefined) {
-        const key = `${game.game_id}:${name.toLowerCase()}`;
+        // Per player, not per spelling: the database matches names more
+        // loosely than toLowerCase (e.g. "İ"), so a spelling key would give
+        // each variant its own guesses.
+        const key = `${game.game_id}:${player?.participant_id ?? name.toLowerCase()}`;
         // Counted before the check, so guesses sent at once all count.
-        const mayTry = wrongPinsByIp.take(ip) && wrongPins.take(key);
+        const mayTry = wrongPinsByIp.take(client) && wrongPins.take(key);
         if (!mayTry) throw tooMany();
         const token = player && (await rejoin(db, player, pin));
         if (!token) {
@@ -99,7 +103,7 @@ export function joiner({ getDb, games, secret, live }: JoinOptions) {
           );
         }
         wrongPins.giveBack(key);
-        wrongPinsByIp.giveBack(ip);
+        wrongPinsByIp.giveBack(client);
         // ARCH-035
         live().disconnectPlayer(
           game.game_id,
@@ -127,7 +131,14 @@ export function joiner({ getDb, games, secret, live }: JoinOptions) {
         throw new HttpError(400, "BAD_NAME", "Please pick another name.");
       }
       const joined = await addPlayer(db, game.game_id, name);
-      await live().rosterChanged(game.game_id);
+      // The player is saved, so a failed roster update must not cost them
+      // their PIN: they could never re-join. Teachers catch up on the next
+      // change or reconnect.
+      try {
+        await live().rosterChanged(game.game_id);
+      } catch (error) {
+        console.error("roster update failed:", errorKind(error));
+      }
       return reply(game.room_code, joined, joined.token, joined.pin);
     });
   };

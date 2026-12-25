@@ -33,7 +33,7 @@ export function DebugPage() {
   return (
     <div className="min-h-dvh bg-background p-4 font-mono text-xs">
       <header className="flex flex-wrap items-center gap-3">
-        <Link to="/" className="font-sans font-semibold">
+        <Link to="/sandbox" className="font-sans font-semibold">
           City Settlers
         </Link>
         <span className="font-sans text-muted-foreground">

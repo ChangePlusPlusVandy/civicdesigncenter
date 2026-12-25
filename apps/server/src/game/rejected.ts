@@ -6,17 +6,15 @@ import type { CatalogEvent } from "./event-log.ts";
 // The event a rejected engine intent is logged as (EVT-003), with the values
 // in effect when it was attempted: nothing changes, so `before` equals
 // `after` (EVT-021, EVT-023). Where the attempt names something that does
-// not exist, "" stands for the missing id and 0 for the missing amount.
-//
-// Null when the catalog cannot express the attempt: a teacher trying one of
-// the actions a player takes for their own city has no city to name in
-// `team`. Those are refused unlogged.
+// not exist, "" stands for the missing id and 0 for the missing amount. A
+// teacher trying one of the actions a player takes for their own city has
+// no city, so its `team` is "" too: the refusal is still logged (ARCH-014).
 export function rejectedAttempt(
   intent: ActionIntent,
   actor: Actor,
   { scenario, state }: LoadedGame,
   at: number,
-): CatalogEvent | null {
+): CatalogEvent {
   switch (intent.type) {
     case "startGame":
       return {
@@ -115,9 +113,11 @@ export function rejectedAttempt(
       };
     }
     default:
-      return actor.kind === "player"
-        ? rejectedCityAction(intent, actor.cityId, state)
-        : null;
+      return rejectedCityAction(
+        intent,
+        actor.kind === "player" ? actor.cityId : "",
+        state,
+      );
   }
 }
 

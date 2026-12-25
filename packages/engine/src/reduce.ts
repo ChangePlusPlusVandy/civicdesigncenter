@@ -91,7 +91,7 @@ function decide(
       return withStops(
         scenario,
         state,
-        city,
+        [city],
         adjustCity(state, city, key, value),
       );
     }
@@ -100,7 +100,13 @@ function decide(
       return adjustFeature(state, feature, stock, value);
     }
     case "reset":
-      return reset(scenario, state, action.payload.what);
+      // Resetting cities can lower their populations too (RULE-134).
+      return withStops(
+        scenario,
+        state,
+        Object.keys(state.cities),
+        reset(scenario, state, action.payload.what),
+      );
     case "removeBuilding":
       return removeBuilding(state, action.actor, action.payload.building);
     case "toggleBuilding":
@@ -159,29 +165,30 @@ function cityAction(
 }
 
 // RULE-063 also holds after the teacher lowers a population: the newest
-// running buildings stop.
+// running buildings of each city stop.
 function withStops(
   scenario: Scenario,
   state: GameState,
-  city: string,
+  cities: string[],
   decision: Decision,
 ): Decision {
   if (!decision.ok) return decision;
   const next = decision.events.reduce(applyEvent, state);
-  const { population } = next.cities[city]!.stats;
-  return ok(
-    ...decision.events,
-    ...overstaffed(scenario, next, city, population).map((building) => ({
-      type: "building.toggled" as const,
-      payload: {
-        team: city,
-        building,
-        before: true,
-        after: false,
-        applied: true,
-      },
-    })),
+  const stops = cities.flatMap((city) =>
+    overstaffed(scenario, next, city, next.cities[city]!.stats.population).map(
+      (building) => ({
+        type: "building.toggled" as const,
+        payload: {
+          team: city,
+          building,
+          before: true,
+          after: false,
+          applied: true,
+        },
+      }),
+    ),
   );
+  return ok(...decision.events, ...stops);
 }
 
 // Reached only when an action type has no case above, and it stops compiling if

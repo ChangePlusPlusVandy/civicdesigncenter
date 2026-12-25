@@ -527,6 +527,22 @@ function acceptTrade(
   if (!canAfford(city, offer.get)) {
     return fail("CANT_AFFORD", `You need more ${missing(city, offer.get)}.`);
   }
+  // Storage would clamp the extra away, so a swap that overfills either
+  // city is refused instead of destroying goods.
+  const takerFull = overfilled(city, offer.get, offer.give);
+  if (takerFull) {
+    return fail(
+      "STORAGE_FULL",
+      `Your storage can't hold that much ${takerFull}. Use or sell some first.`,
+    );
+  }
+  const giverFull = overfilled(giver, offer.give, offer.get);
+  if (giverFull) {
+    return fail(
+      "STORAGE_FULL",
+      `${mapOf(state).cityInfo(giver.id).name} can't store that much ${giverFull} right now.`,
+    );
+  }
 
   const giverAfter = {
     ...applyBundle(applyBundle(giver, offer.give, -1), offer.get, 1),
@@ -560,6 +576,19 @@ function acceptTrade(
     events.push(...checked.events);
   }
   return ok(next, events);
+}
+
+// The first good that would end up over the storage cap after the city pays
+// `out` and receives `incoming`, or undefined if everything fits.
+function overfilled(
+  city: CityState,
+  out: Bundle,
+  incoming: Bundle,
+): Good | undefined {
+  return GOODS.find((good) => {
+    const after = city.goods[good] - (out[good] ?? 0) + (incoming[good] ?? 0);
+    return after > STORAGE_CAP && after > city.goods[good];
+  });
 }
 
 function closeTrade(

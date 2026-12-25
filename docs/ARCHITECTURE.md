@@ -170,7 +170,8 @@ socket contract (`Audience`, event names, connect error codes) is
   `SESSION_SECRET`. A new player is put on the smallest team (RULE-021).
   Joining is refused after the game ends, for a kicked player, and for a new
   player while the room is locked. The server limits joins per IP address,
-  and wrong PINs per name and per IP address. Status: Implemented.
+  and wrong PINs per player (per name when no player has it) and per IP
+  address. An IPv6 /64 counts as one address. Status: Implemented.
 - ARCH-031: The token is an opaque random value; it carries no data. The
   server hashes it and reads the session's `gameId`, `participantId`, `teamId`
   and `role` from the `players` row. `role` defaults to `seat`.
@@ -352,3 +353,11 @@ without sharing its engine, tables or routes. The design is in
   Rows are written at most 1,000 per statement.
 - ARCH-096: With `NODE_ENV=production`, the server MUST exit at startup with
   a message when neither `DATABASE_URL` nor `SANDBOX_PGLITE_DIR` is set.
+- ARCH-097: The server MUST refuse with HTTP 429 and `TOO_MANY_TRIES` more
+  than 10 game creations or more than 120 join requests per IP address per
+  minute. An IPv6 /64 counts as one address.
+- ARCH-098: The server MUST refuse a new game with HTTP 503 and
+  `SERVER_FULL` while it holds 200 games, ended games included, after
+  removing games idle for 12 hours.
+- ARCH-099: The server MUST refuse a join with HTTP 409 and `GAME_FULL` once
+  a game has 60 players.

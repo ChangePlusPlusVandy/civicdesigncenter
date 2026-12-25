@@ -1,3 +1,5 @@
+import { isIPv6 } from "node:net";
+
 // Allows `max` takes per key in each window. Kept in memory: a restart
 // forgives everyone, and there is one server process per game (ARCH-011).
 export class RateLimit {
@@ -41,4 +43,23 @@ export class RateLimit {
       if (oldest !== undefined) this.windows.delete(oldest);
     }
   }
+}
+
+// The rate-limit key for a client address. One home or school connection
+// usually holds a whole IPv6 /64, so those addresses share a key; an
+// IPv4-mapped address counts as its IPv4 address.
+export function clientKey(ip: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped?.[1]) return mapped[1];
+  if (!isIPv6(ip)) return ip;
+  const [head = "", tail = ""] = ip.toLowerCase().split("%")[0]!.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::")
+    ? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right]
+    : left;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
 }

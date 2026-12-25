@@ -37,6 +37,8 @@ export interface RoomOptions {
   // Milliseconds per tick at speed ×1. 0 turns the timer off (tests tick by hand).
   tickMs?: number;
   onChange?: (room: GameRoom, events: LoggedEvent[]) => void;
+  // Most students the game takes (ARCH-099). Unlimited when unset.
+  maxPlayers?: number;
   // Picks up a saved game instead of starting a new one.
   restore?: { game: SavedGame; log: LoggedEvent[] };
 }
@@ -96,6 +98,7 @@ export class GameRoom {
   private timerInterval = 0;
   private readonly tickMs: number;
   private readonly onChange: RoomOptions["onChange"];
+  private readonly maxPlayers: number;
   // Waiting to be saved.
   private dirty = true;
   private unsaved: LoggedEvent[] = [];
@@ -106,6 +109,7 @@ export class GameRoom {
   ) {
     this.tickMs = options.tickMs ?? TICK_MS;
     this.onChange = options.onChange;
+    this.maxPlayers = options.maxPlayers ?? Infinity;
     const saved = options.restore?.game;
     if (saved) {
       this.teacherToken = null;
@@ -124,7 +128,8 @@ export class GameRoom {
         this.seen.set(key, version);
       this.log.push(...(options.restore?.log ?? []));
       this.dirty = false;
-      this.resumeAfterRestart();
+      // An ended game comes back as it was: no new rows, no timer.
+      if (this.state.phase !== "ended") this.resumeAfterRestart();
     } else {
       this.teacherToken = newToken();
       this.teacherTokenHash = hashToken(this.teacherToken);
@@ -173,6 +178,12 @@ export class GameRoom {
     }
     if (this.state.phase === "ended") {
       return { error: "GAME_ENDED", message: "This game has ended." };
+    }
+    if (this.players.size >= this.maxPlayers) {
+      return {
+        error: "GAME_FULL",
+        message: "This game is full. Check with your teacher.",
+      };
     }
     const token = newToken();
     const player: Player = {
@@ -393,13 +404,6 @@ export class GameRoom {
     }));
   }
 
-  // Who did something, for teammates' activity feeds. Names never go into the
-  // research log; they're added only on the way out to the same team.
-  nameOf(participantId: string | undefined): string | undefined {
-    if (!participantId) return undefined;
-    return this.playerById(participantId)?.name;
-  }
-
   private count(participantId: string, type: string) {
     const key = CONTRIBUTION_KEYS[type];
     if (!key) return;
@@ -423,19 +427,32 @@ export class GameRoom {
     return project(this.state, audience, this.version, this.roster());
   }
 
-  // Events a given audience may see: their own city's and game-wide ones.
+  // Events a given audience may see: their own city's and game-wide ones,
+  // as eventFor() shapes them.
   visibleLog(identity: Identity, limit = 50): LoggedEvent[] {
-    const rows =
-      identity.kind === "teacher"
-        ? this.log
-        : this.log.filter(
-            (row) =>
-              row.outcome === "accepted" &&
-              (!row.city ||
-                (identity.kind === "player" &&
-                  row.city === identity.player.cityId)),
-          );
-    return rows.slice(-limit);
+    return this.log
+      .filter((row) => canSee(identity, row))
+      .slice(-limit)
+      .map((row) => this.eventFor(identity, row));
+  }
+
+  // A log row as one viewer receives it. The stored row keeps everything
+  // (EVT-004); other cities' holdings go only to the teacher (ARCH-024), and
+  // the actor's name only to the teacher or the actor's own team (EVT-043).
+  eventFor(identity: Identity, event: LoggedEvent): LoggedEvent {
+    let shaped = event;
+    if (identity.kind !== "teacher" && event.type === "trade.accepted") {
+      const { fromBefore: _from, toBefore: _to, ...payload } = event.payload;
+      shaped = { ...event, payload };
+    }
+    const actor = event.participantId
+      ? this.playerById(event.participantId)
+      : undefined;
+    const named =
+      actor &&
+      (identity.kind === "teacher" ||
+        (event.city !== undefined && actor.cityId === event.city));
+    return named ? { ...shaped, actorName: actor.name } : shaped;
   }
 
   // Everything needed to bring this game back after a restart.
@@ -508,6 +525,17 @@ export class GameRoom {
     this.dirty = true;
     this.onChange?.(this, events);
   }
+}
+
+// Whether a viewer may receive an event: the teacher gets every row; others
+// get accepted rows for their own city or the whole game.
+export function canSee(identity: Identity, event: LoggedEvent): boolean {
+  if (identity.kind === "teacher") return true;
+  if (event.outcome === "rejected") return false;
+  return (
+    !event.city ||
+    (identity.kind === "player" && event.city === identity.player.cityId)
+  );
 }
 
 function actorOf(identity: Identity & { kind: "teacher" | "player" }): Actor {

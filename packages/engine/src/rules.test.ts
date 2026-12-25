@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ScenarioSchema } from "@cs/shared";
+import { ScenarioSchema, type Scenario } from "@cs/shared";
 import nashville from "../../../scenarios/nashville-v1.json";
 import { applyEvent } from "./apply.ts";
 import { mapOf } from "./build.ts";
@@ -119,6 +119,55 @@ function set(
 const eventsOf = <T extends GameEvent["type"]>(events: GameEvent[], type: T) =>
   events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
 
+// LC2 with one building changed, as the teacher's customizer allows.
+function customized(id: string, change: object): Scenario {
+  return ScenarioSchema.parse({
+    ...scenario,
+    buildings: scenario.buildings.map((b) =>
+      b.id === id ? { ...b, ...change } : b,
+    ),
+  });
+}
+
+// A started game of a custom scenario that keeps its log.
+function game(custom: Scenario) {
+  let state = createInitialState(custom, SEED);
+  const log: GameEvent[] = [];
+  const act = (action: Action) => {
+    const result = reduce(custom, state, action);
+    if (!result.ok) throw new Error(`${action.type}: ${result.error.code}`);
+    state = result.state;
+    log.push(...result.events);
+    return result.events;
+  };
+  act(lifecycle("startGame"));
+  const plot = mapOf(custom).tiles.filter((t) => t.plotOf === "red");
+  // Grants red a running building on its next free plot tile.
+  const grant = (buildingType: string) => {
+    const { x, y } = plot[state.buildings.length]!;
+    act(
+      byTeacher({
+        type: "grantBuilding",
+        payload: { city: "red", buildingType, cell: { x, y } },
+      }),
+    );
+    const building = state.buildings.at(-1)!.id;
+    act(byTeacher({ type: "toggleBuilding", payload: { building } }));
+    return building;
+  };
+  // Replays the stored log, as the server does on restart.
+  const replayed = () =>
+    replay(custom, SEED, JSON.parse(JSON.stringify(log)) as GameEvent[]);
+  return {
+    act,
+    grant,
+    replayed,
+    get state() {
+      return state;
+    },
+  };
+}
+
 describe("opening an auction (RULE-050)", () => {
   const { min, max } = scenario.auction.lots;
 
@@ -224,6 +273,12 @@ describe("ready (RULE-052)", () => {
     expect(errorCode(build, ready)).toBeUndefined();
     expect(errorCode(inPhase("resolve"), ready)).toBe("WRONG_PHASE");
   });
+
+  it("clears when the game ends", () => {
+    const ready = by("red", { type: "setReady", payload: { ready: true } });
+    const ended = all(playing(), ready, lifecycle("endGame"));
+    expect(ended.cities.red!.ready).toBe(false);
+  });
 });
 
 describe("building (RULE-060 – RULE-063)", () => {
@@ -267,6 +322,29 @@ describe("building (RULE-060 – RULE-063)", () => {
     expect(errorCode(placed, toggle("b50"))).toBeUndefined();
     const empty = set(placed, woodsCity, {}, { population: 0 });
     expect(errorCode(empty, toggle("b50"))).toBe("NOT_ENOUGH_WORKERS");
+  });
+
+  it("stops the newest buildings first, whatever their workers (RULE-063)", () => {
+    const custom = customized("farm", { workers: 2 });
+    const stoppedAt = (population: number) => {
+      const g = game(custom);
+      const farm = g.grant("farm");
+      const mine = g.grant("clay-mine");
+      const events = g.act(
+        byTeacher({
+          type: "adjustCity",
+          payload: { city: "red", key: "population", value: population },
+        }),
+      );
+      const ids = { [farm]: "farm", [mine]: "mine" };
+      return eventsOf(events, "building.toggled").map(
+        (e) => ids[e.payload.building],
+      );
+    };
+    // 3 workers, 2 people: the newer mine stops and the older farm fits.
+    expect(stoppedAt(2)).toEqual(["mine"]);
+    // 1 person: the mine stops, and the 2-worker farm still does not fit.
+    expect(stoppedAt(1)).toEqual(["mine", "farm"]);
   });
 
   it("removes a building for good", () => {
@@ -402,6 +480,38 @@ describe("resolution (RULE-070 – RULE-089)", () => {
     expect(next.buildings.map((b) => b.running)).toEqual([true, false]);
   });
 
+  it("takes no more than a city has for a negative output (RULE-040, RULE-081)", () => {
+    const g = game(
+      customized("farm", { output: { food: 4, copper: -10, happiness: -20 } }),
+    );
+    g.grant("farm");
+    g.act(lifecycle("advancePhase"));
+    g.act(lifecycle("advancePhase"));
+    const report = g.state.report!;
+    expect(report.runs[0]!.outputs).toMatchObject({
+      copper: -4,
+      happiness: -5,
+    });
+    const red = report.cities.find((c) => c.city === "red")!;
+    expect(red.before).toMatchObject({ happiness: 0 });
+    expect(red.before.resources.copper).toBe(0);
+    expect(g.state.cities.red!.resources.copper).toBe(0);
+    expect(g.replayed()).toEqual(g.state);
+  });
+
+  it("takes no more people than a city has (RULE-041)", () => {
+    const g = game(customized("farm", { output: { food: 4, population: -5 } }));
+    g.grant("farm");
+    g.act(lifecycle("advancePhase"));
+    g.act(lifecycle("advancePhase"));
+    const report = g.state.report!;
+    expect(report.runs[0]!.outputs).toMatchObject({ population: -3 });
+    const red = report.cities.find((c) => c.city === "red")!;
+    expect(red.before.population).toBe(0);
+    expect(g.state.cities.red!.stats.population).toBeGreaterThanOrEqual(0);
+    expect(g.replayed()).toEqual(g.state);
+  });
+
   it("lowers regrowth for pollution and thin woods (RULE-089)", () => {
     const woods = scenario.features.find((f) => f.id === "west-woods")!;
     const at = (lumber: number, p: number) =>
@@ -505,6 +615,28 @@ describe("teacher adjustments (RULE-130 – RULE-136)", () => {
     expect(clean.cities.red!.resources.clay).toBe(4);
     expect(clean.features.lake!.stocks.fish).toBe(50);
     expect(clean.buildings).toEqual([]);
+  });
+
+  it("stops what no longer fits after resetting cities (RULE-063, RULE-134)", () => {
+    const g = game(scenario);
+    g.act(
+      byTeacher({
+        type: "adjustCity",
+        payload: { city: "red", key: "population", value: 10 },
+      }),
+    );
+    const farms = [1, 2, 3, 4, 5].map(() => g.grant("farm"));
+    const events = g.act(
+      byTeacher({ type: "reset", payload: { what: "cities" } }),
+    );
+    const start = scenario.start.stats.population;
+    expect(g.state.cities.red!.stats.population).toBe(start);
+    const running = g.state.buildings.filter((b) => b.running);
+    expect(running.map((b) => b.id)).toEqual(farms.slice(0, start));
+    expect(
+      eventsOf(events, "building.toggled").map((e) => e.payload.building),
+    ).toEqual(farms.slice(start).reverse());
+    expect(g.replayed()).toEqual(g.state);
   });
 
   it("rejects ids that do not exist", () => {

@@ -294,6 +294,68 @@ describe("trades", () => {
     expect(state.offers[0]?.status).toBe("accepted");
   });
 
+  it("refuses a swap that would overfill either city's storage", () => {
+    const withWood = (
+      state: IdleState,
+      id: "green" | "blue",
+      wood: number,
+    ) => ({
+      ...state,
+      cities: {
+        ...state.cities,
+        [id]: { ...city(state, id), goods: { ...city(state, id).goods, wood } },
+      },
+    });
+    // Green gives 50 wood to blue, which already holds 140.
+    let state = apply(withWood(running(), "green", 100), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { wood: 50 }, get: { coins: 1 } },
+    });
+    let offerId = state.offers[0]?.id ?? "";
+    const full = withWood(state, "blue", 140);
+    const refused = reduce(full, blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.error.code).toBe("STORAGE_FULL");
+      expect(refused.error.message).toContain("wood");
+    }
+    // Room for it: everything arrives.
+    const accepted = apply(withWood(state, "blue", 100), blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(city(accepted, "blue").goods.wood).toBe(150);
+    expect(city(accepted).goods.wood).toBe(50);
+
+    // The other way: blue pays 50 wood into green's nearly full storage.
+    state = apply(withWood(running(), "green", 140), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { coins: 1 }, get: { wood: 50 } },
+    });
+    offerId = state.offers[0]?.id ?? "";
+    expect(
+      errorOf(withWood(state, "blue", 100), blue, {
+        type: "acceptTrade",
+        payload: { offerId },
+      }),
+    ).toBe("STORAGE_FULL");
+    // Giving wood back in the same swap makes room.
+    state = apply(withWood(running(), "green", 140), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { wood: 40 }, get: { wood: 50 } },
+    });
+    offerId = state.offers[0]?.id ?? "";
+    const swapped = apply(withWood(state, "blue", 100), blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(city(swapped).goods.wood).toBe(150);
+    expect(city(swapped, "blue").goods.wood).toBe(90);
+  });
+
   it("can be declined or cancelled, and checks what you have", () => {
     const base = apply(running(), green, {
       type: "proposeTrade",
@@ -380,6 +442,36 @@ describe("projection", () => {
 
     const teacherView = project(state, { kind: "teacher" }, 7, []);
     expect(teacherView.allCities).toHaveLength(5);
+  });
+
+  it("shows students' names only to teammates and the teacher", () => {
+    const state = running();
+    const roster = [
+      { playerId: "p1", name: "Ana", cityId: "green" as const },
+      { playerId: "p2", name: "Ben", cityId: "blue" as const },
+    ];
+    const names = (view: ReturnType<typeof project>) =>
+      Object.fromEntries(view.cities.map((c) => [c.id, c.players]));
+
+    const ana = project(
+      state,
+      { kind: "player", cityId: "green", playerId: "p1", name: "Ana" },
+      1,
+      roster,
+    );
+    expect(names(ana)).toMatchObject({ green: ["Ana"], blue: [] });
+    expect(ana.myCity?.players).toEqual(["Ana"]);
+    expect(JSON.stringify(ana)).not.toContain("Ben");
+
+    const projector = project(state, { kind: "projector" }, 1, roster);
+    expect(projector.cities.every((c) => c.players.length === 0)).toBe(true);
+    expect(JSON.stringify(projector)).not.toMatch(/Ana|Ben/);
+
+    const teacherView = project(state, { kind: "teacher" }, 1, roster);
+    expect(names(teacherView)).toMatchObject({
+      green: ["Ana"],
+      blue: ["Ben"],
+    });
   });
 });
 

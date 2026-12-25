@@ -563,6 +563,39 @@ describe("joining (ARCH-030 – ARCH-035)", () => {
     expect((await tryJoin(game, "Nobody", "7302")).status).toBe(403);
   });
 
+  it("counts wrong PINs per player, whatever the spelling (ARCH-033)", async () => {
+    const game = await newGame();
+    const olivia = await join(game, "Olivia");
+    const wrong = olivia.pin === "7302" ? "7303" : "7302";
+    // The database matches "İ" to "i", but toLowerCase doesn't: each spelling
+    // must not get its own five guesses.
+    const spellings = [
+      "Olivia",
+      "Olİvia",
+      "Olivİa",
+      "OLİVİA",
+      "olivia",
+      "OLIVIA",
+    ];
+    const tries = [];
+    for (const name of spellings) tries.push(await tryJoin(game, name, wrong));
+    expect(tries.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 429]);
+    expect(await errorOf(await tryJoin(game, "OLİVİA", olivia.pin))).toEqual([
+      429,
+      "TOO_MANY_TRIES",
+    ]);
+  });
+
+  it("counts an IPv6 /64 as one address", async () => {
+    const game = await newGame();
+    const guesses = await Promise.all(
+      Array.from({ length: 31 }, (_, i) =>
+        tryJoin(game, `Guess ${i}`, "7302", `2001:db8:1:2::${i + 1}`),
+      ),
+    );
+    expect(guesses.filter((r) => r.status === 429)).toHaveLength(1);
+  });
+
   it("limits wrong PINs per address, but lets a whole class join from one", async () => {
     const game = await newGame();
     const ip = "198.51.100.7";
@@ -791,7 +824,8 @@ describe("teacher actions", () => {
     const started = await teacher.send("startGame", {}, "go");
     expect(started).toEqual({ ok: true, version: 1 });
     expect(await teacher.send("startGame", {}, "go")).toEqual(started);
-    // A player's action, which the catalog has no way to log for a teacher.
+    // A player's action from the teacher is refused and still logged, with
+    // no city to name (ARCH-014).
     expect(await teacher.send("setReady", { ready: true })).toEqual({
       ok: false,
       code: "FORBIDDEN",
@@ -803,6 +837,12 @@ describe("teacher actions", () => {
         error_code: "WRONG_PHASE",
         actor_type: "teacher",
         payload: expect.objectContaining({ from: "lobby", to: "lobby" }),
+      }),
+      expect.objectContaining({
+        type: "auction.ready_set",
+        error_code: "FORBIDDEN",
+        actor_type: "teacher",
+        payload: { team: "", ready: false, before: false },
       }),
     ]);
     expect(rows.filter((r) => r.type === "game.started")).toHaveLength(1);

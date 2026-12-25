@@ -244,5 +244,48 @@ describe("restarting the server", () => {
     );
     expect(new Set(log.map((row) => row.seq)).size).toBe(log.length);
     expect(types.filter((type) => type === "building.built")).toHaveLength(1);
+
+    // The class ends, and the server restarts right after.
+    expect(await teacherAgain.act({ type: "end" })).toMatchObject({ ok: true });
+    await back.waitFor((p) => p.phase === "ended");
+    await second.close();
+    const third = await Sandbox.open({ store: store(), tickMs: 0 });
+    cleanup.push(() => third.close());
+    base = await serve(third);
+
+    // The teacher can still read the log and download the data.
+    const auth = { authorization: `Bearer ${teacherToken}` };
+    const ended = await fetch(`${base}/api/sandbox/games/${code}/log`, {
+      headers: auth,
+    });
+    expect(ended.status).toBe(200);
+    const endedLog = (await ended.json()) as LoggedEvent[];
+    // Restoring an ended game writes nothing: the log ends where the game did.
+    expect(endedLog.at(-1)?.type).toBe("game.ended");
+    expect(endedLog.filter((row) => row.type === "game.restored")).toHaveLength(
+      1,
+    );
+    const csv = await fetch(
+      `${base}/api/sandbox/games/${code}/export/events.csv`,
+      { headers: auth },
+    );
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).toContain("game.ended");
+
+    // It stays ended: nobody joins, nothing ticks.
+    const room = third.get(code);
+    expect(room?.state.phase).toBe("ended");
+    room?.schedule();
+    room?.tick();
+    expect(room?.state.phase).toBe("ended");
+    const late = await fetch(`${base}/api/sandbox/games/${code}/join`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Ben" }),
+    });
+    expect(late.status).toBe(400);
+    expect(await late.json()).toMatchObject({ error: "GAME_ENDED" });
+    const watcher = await connect(base, code, teacherToken);
+    expect((await watcher.waitFor(() => true)).phase).toBe("ended");
   });
 });

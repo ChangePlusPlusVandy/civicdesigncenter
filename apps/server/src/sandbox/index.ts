@@ -20,7 +20,8 @@ import {
 } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import type { OriginCheck } from "../cors.ts";
-import { GameRoom, type Identity } from "./room.ts";
+import { RateLimit, clientKey } from "../rate-limit.ts";
+import { GameRoom, canSee, type Identity } from "./room.ts";
 import { EXPORT_KINDS, exportCsv, type ExportKind } from "./export.ts";
 import { MemoryStore, type GameStore } from "./store.ts";
 import { parseAction, parseAdmin } from "./validate.ts";
@@ -34,11 +35,38 @@ const SAVE_BATCH = 1000;
 // The largest real message is a reflection of a few hundred characters.
 const MAX_MESSAGE_BYTES = 16 * 1024;
 
+const MINUTE = 60_000;
+
+// What one client may use, so the sandbox can't crowd out the classroom game
+// that shares the process. A real class stays far below each one.
+export interface SandboxLimits {
+  // New games per IP address per minute (ARCH-097).
+  createsPerMinute: number;
+  // Join requests per IP address per minute; a school is often one address
+  // (ARCH-097).
+  joinsPerMinute: number;
+  // Games held at once on this server, ended ones included (ARCH-098).
+  maxRooms: number;
+  // Students in one game (ARCH-099).
+  maxPlayersPerRoom: number;
+}
+
+export const SANDBOX_LIMITS: SandboxLimits = {
+  createsPerMinute: 10,
+  joinsPerMinute: 120,
+  maxRooms: 200,
+  maxPlayersPerRoom: 60,
+};
+
 // Settings for a sandbox server. Tests set tickMs to 0 and tick by hand.
 export interface SandboxOptions {
   tickMs?: number;
   // Where games are saved. Defaults to memory (nothing survives a restart).
   store?: GameStore;
+  // Overrides for SANDBOX_LIMITS, for tests.
+  limits?: Partial<SandboxLimits>;
+  // The clock the rate limits use, for tests.
+  now?: () => number;
 }
 
 interface SocketData {
@@ -54,26 +82,37 @@ export class Sandbox {
   private readonly store: GameStore;
   private readonly saver: NodeJS.Timeout;
   private saving: Promise<void> = Promise.resolve();
+  readonly limits: SandboxLimits;
+  private readonly creates: RateLimit;
+  private readonly joins: RateLimit;
 
   constructor(private readonly options: SandboxOptions = {}) {
     this.store = options.store ?? new MemoryStore();
+    this.limits = { ...SANDBOX_LIMITS, ...options.limits };
+    this.creates = new RateLimit(
+      this.limits.createsPerMinute,
+      MINUTE,
+      options.now,
+    );
+    this.joins = new RateLimit(this.limits.joinsPerMinute, MINUTE, options.now);
     this.saver = setInterval(() => void this.save(), SAVE_EVERY_MS);
     this.saver.unref();
   }
 
-  // Opens the store and brings back every game played in the last 12 hours.
+  // Opens the store and brings back every game played in the last 12 hours,
+  // ended ones too, so the teacher can still read the log and download it.
   static async open(options: SandboxOptions = {}): Promise<Sandbox> {
     const sandbox = new Sandbox(options);
     await sandbox.store.init();
     for (const game of await sandbox.store.loadGames(
       Date.now() - IDLE_ROOM_MS,
     )) {
-      if (game.state.phase === "ended") continue;
       const log = await sandbox.store.loadEvents(game.code, RESTORED_LOG);
       sandbox.rooms.set(
         game.code,
         new GameRoom(game.code, {
           tickMs: options.tickMs,
+          maxPlayers: sandbox.limits.maxPlayersPerRoom,
           restore: { game, log },
           onChange: (changed, events) => sandbox.broadcast(changed, events),
         }),
@@ -122,6 +161,7 @@ export class Sandbox {
       cityCount,
       mapId,
       tickMs: this.options.tickMs,
+      maxPlayers: this.limits.maxPlayersPerRoom,
       onChange: (changed, events) => this.broadcast(changed, events),
     });
     this.rooms.set(code, room);
@@ -135,6 +175,13 @@ export class Sandbox {
       typeof code === "string" ? code : undefined,
     );
     return normalized ? this.rooms.get(normalized) : undefined;
+  }
+
+  // True when the server holds as many games as it may (ARCH-098), after
+  // sweeping out idle ones.
+  full(): boolean {
+    this.sweep();
+    return this.rooms.size >= this.limits.maxRooms;
   }
 
   // Ends rooms nobody has touched in 12 hours.
@@ -163,6 +210,10 @@ export class Sandbox {
     const router = express.Router();
 
     router.post("/games", (req, res) => {
+      if (!this.creates.take(clientKey(req.ip ?? ""))) {
+        res.status(429).json(TOO_MANY);
+        return;
+      }
       const cityCount = Number(req.body?.cityCount ?? 5);
       if (!Number.isInteger(cityCount) || cityCount < 2 || cityCount > 5) {
         res
@@ -173,6 +224,13 @@ export class Sandbox {
       const mapId = req.body?.mapId ?? "classic";
       if (!MAP_IDS.includes(mapId)) {
         res.status(400).json({ error: "BAD_REQUEST", message: "Pick a map." });
+        return;
+      }
+      if (this.full()) {
+        res.status(503).json({
+          error: "SERVER_FULL",
+          message: "The server has too many games right now. Try again later.",
+        });
         return;
       }
       const room = this.create(cityCount, mapId);
@@ -201,6 +259,10 @@ export class Sandbox {
     });
 
     router.post("/games/:code/join", (req, res) => {
+      if (!this.joins.take(clientKey(req.ip ?? ""))) {
+        res.status(429).json(TOO_MANY);
+        return;
+      }
       const room = this.get(req.params.code);
       if (!room) {
         res.status(404).json({
@@ -211,7 +273,8 @@ export class Sandbox {
       }
       const joined = room.join(String(req.body?.name ?? ""));
       if ("error" in joined) {
-        res.status(joined.error === "NAME_TAKEN" ? 409 : 400).json(joined);
+        const conflict = ["NAME_TAKEN", "GAME_FULL"].includes(joined.error);
+        res.status(conflict ? 409 : 400).json(joined);
         return;
       }
       const body: JoinResponse = {
@@ -331,10 +394,7 @@ export class Sandbox {
       const { room, identity } = socket.data as SocketData;
       void socket.join(room.code);
       socket.emit(SERVER_EVENTS.state, room.projectionFor(identity));
-      socket.emit(
-        SERVER_EVENTS.events,
-        room.visibleLog(identity).map((event) => withName(room, event)),
-      );
+      socket.emit(SERVER_EVENTS.events, room.visibleLog(identity));
 
       socket.on(CLIENT_EVENTS.action, (raw: unknown, ack?: unknown) => {
         const reply = guarded(room, () => {
@@ -390,11 +450,16 @@ export class Sandbox {
       socket.emit(SERVER_EVENTS.state, room.projectionFor(identity));
       const visible = events
         .filter((event) => canSee(identity, event))
-        .map((event) => withName(room, event));
+        .map((event) => room.eventFor(identity, event));
       if (visible.length) socket.emit(SERVER_EVENTS.events, visible);
     }
   }
 }
+
+const TOO_MANY = {
+  error: "TOO_MANY_TRIES",
+  message: "Too many tries. Wait a minute, then try again.",
+};
 
 // Re-reads the player so roster changes (moved to another city, removed)
 // apply immediately. Null once the player has been removed.
@@ -402,22 +467,6 @@ function currentIdentity(room: GameRoom, identity: Identity): Identity | null {
   if (identity.kind !== "player") return identity;
   const player = room.playerById(identity.player.id);
   return player ? { kind: "player", player } : null;
-}
-
-// Every event a viewer may see is either their own city's (teammates know
-// each other's names) or game-wide (which has no actor), so naming is safe.
-function withName(room: GameRoom, event: LoggedEvent): LoggedEvent {
-  const actorName = room.nameOf(event.participantId);
-  return actorName ? { ...event, actorName } : event;
-}
-
-function canSee(identity: Identity, event: LoggedEvent): boolean {
-  if (identity.kind === "teacher") return true;
-  if (event.outcome === "rejected") return false;
-  return (
-    !event.city ||
-    (identity.kind === "player" && event.city === identity.player.cityId)
-  );
 }
 
 // Socket.IO doesn't catch errors thrown in handlers, so one would end the

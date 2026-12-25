@@ -9,6 +9,7 @@ import type { GameState } from "@cs/engine";
 import type { ActionReply } from "@cs/shared";
 import {
   events,
+  game_roles,
   games,
   players,
   snapshots,
@@ -392,6 +393,51 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
       .from(games)
       .where(eq(games.game_id, gameId));
     expect(game?.locked).toBe(false);
+  });
+
+  it("refuses and logs every player intent from the game's teacher", async () => {
+    const { gameId, send } = await setup();
+    await db
+      .insert(game_roles)
+      .values({ game_id: gameId, user_id: "owner-1", role: "owner" });
+    const teacher: SocketSession = {
+      kind: "teacher",
+      gameId,
+      teacherId: "owner-1",
+    };
+    const attempts: [type: string, payload: object, logged: string][] = [
+      [
+        "giftResource",
+        { to: "green", resource: "food", amount: 1 },
+        "trade.gift_sent",
+      ],
+      ["placeBid", { lot: "b1", amount: 2 }, "auction.bid_changed"],
+      ["clearBid", { lot: "b1" }, "auction.bid_changed"],
+      ["setReady", { ready: true }, "auction.ready_set"],
+      [
+        "placeBuilding",
+        { building: "b1", cell: { x: 0, y: 0 } },
+        "building.placed",
+      ],
+    ];
+    for (const [i, [type, payload]] of attempts.entries()) {
+      expect(
+        await send(teacher, { clientActionId: `p-${i}`, type, payload }),
+        type,
+      ).toEqual({ ok: false, code: "FORBIDDEN" });
+    }
+    const rows = await eventsOf(gameId);
+    expect(rows.map((r) => r.type)).toEqual(attempts.map(([, , t]) => t));
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        outcome: "rejected",
+        error_code: "FORBIDDEN",
+        actor_type: "teacher",
+        participant_id: null,
+        teacher_id: "owner-1",
+      });
+    }
+    expect((await snapshotOf(gameId)).version).toBe(0);
   });
 
   it("logs rejected player intents that name nothing real", async () => {
