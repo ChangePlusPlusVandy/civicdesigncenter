@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Check, Pause, WifiOff } from "lucide-react";
 import type { ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
@@ -245,8 +245,13 @@ function Results({ live: { scenario, state } }: Props) {
         <p className="text-muted-foreground">No results.</p>
       ) : null}
       <ul aria-live="polite" className="divide-y">
-        {state.lotResults.slice(0, MOST_ROWS).map((r) => (
-          <li key={r.id} className="py-[0.3em] leading-[1.3]">
+        {state.lotResults.slice(0, MOST_ROWS).map((r, i) => (
+          <li
+            key={r.id}
+            // REQ-038: one by one, like an announcement.
+            className="animate-row-reveal py-[0.3em] leading-[1.3]"
+            style={{ "--row": i } as CSSProperties}
+          >
             <span className="block font-semibold">
               <span aria-hidden="true">{icon(r.buildingType)}</span>{" "}
               {buildingName(scenario, r.buildingType)}

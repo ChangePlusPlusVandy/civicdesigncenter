@@ -99,7 +99,8 @@ LC2's player screen: only the trading, for a student's own device.
   SHOULD show the round and the new phase as a title card for about 2.6 s,
   with what to do now. The card MUST NOT block input, screen readers hear it
   once, and with reduced motion it shows without movement. Opening a page
-  mid-phase shows no card.
+  mid-phase shows no card. When the auction results first appear, the
+  projector SHOULD reveal them one lot at a time.
 
 ### 3.3.1 Walking skeleton (REQ-007)
 
