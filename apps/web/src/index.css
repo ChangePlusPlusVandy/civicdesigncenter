@@ -102,6 +102,37 @@ html {
   animation: float-up 1.4s ease-out forwards;
 }
 
+/* TitleCard.tsx: rises and settles in. It never fades, so its text keeps full
+   contrast the whole time it shows; the card simply goes when its time is
+   up. */
+@keyframes title-card {
+  from {
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+@utility animate-title-card {
+  animation: title-card 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The projector's auction results, revealed one row at a time (REQ-038): a
+   wipe, not a fade, so the text is never shown at partial contrast. */
+@keyframes row-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-0.5em);
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+
+@utility animate-row-reveal {
+  animation: row-reveal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--after, 0ms) + var(--row, 0) * 0.35s);
+}
+
 @keyframes confetti-fall {
   from {
     opacity: 1;
@@ -119,23 +150,6 @@ html {
 
 @utility animate-toast-in {
   animation: toast-in 0.25s ease-out;
-}
-
-/* A chapter heading: rises and settles in. It never fades, so its text keeps
-   full contrast the whole time it shows; the card goes when its time is up. */
-@keyframes season-card {
-  from {
-    transform: translateY(18px) scale(0.94);
-    letter-spacing: 0.06em;
-  }
-  20% {
-    transform: none;
-    letter-spacing: normal;
-  }
-}
-
-@utility animate-season-card {
-  animation: season-card 3.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* The closing card rises in after the camera starts to pull back. It never
@@ -157,7 +171,8 @@ html {
   .animate-float-up,
   .animate-confetti,
   .animate-toast-in,
-  .animate-season-card,
+  .animate-title-card,
+  .animate-row-reveal,
   .animate-finale-in {
     animation: none;
   }

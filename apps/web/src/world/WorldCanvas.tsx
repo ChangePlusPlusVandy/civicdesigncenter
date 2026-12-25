@@ -1,4 +1,11 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { MapControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
@@ -133,9 +140,25 @@ function InteractiveCamera({
   // Leave room for the panels above and below the map.
   const fit = Math.min(size.width / 26, size.height / 22);
 
+  // Sets the opening zoom once. When the window is resized, the view and any
+  // running shot scale with it, so the camera keeps showing the same place.
+  const lastFit = useRef<number | null>(null);
   useLayoutEffect(() => {
     const { camera } = get();
-    camera.zoom = focus ? fit * (animate ? 0.9 : 1.9) : fit;
+    if (lastFit.current === null) {
+      camera.zoom = focus ? fit * (animate ? 0.9 : 1.9) : fit;
+    } else {
+      const scale = fit / lastFit.current;
+      camera.zoom *= scale;
+      for (const pose of [
+        arrival.current?.from,
+        arrival.current?.to,
+        beatShot.current?.base,
+      ]) {
+        if (pose) pose.zoom *= scale;
+      }
+    }
+    lastFit.current = fit;
     camera.updateProjectionMatrix();
   }, [get, fit, focus, animate]);
 
@@ -403,7 +426,9 @@ function Lights({ season = 1 }: { season?: number }) {
   const fade = useRef<{ from: LightLook; to: LightLook; t: number } | null>(
     null,
   );
-  const start = seasonLight(season);
+  // The opening light only. Following `season` here would set the new light
+  // at once, before the fade reads the old one.
+  const [start] = useState(() => seasonLight(season));
 
   useEffect(() => {
     const h = hemi.current;

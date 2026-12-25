@@ -19,12 +19,7 @@ export function seasonLine(
   const last = results.find((r) => r.season === season - 1);
   if (!last) return "A new season begins.";
   if (!last.passed.length) return "No new rules this season.";
-  const names = last.passed.map((id) => POLICIES[id].name);
-  const list =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `New rules: ${list}.`;
+  return `New rules: ${policyList(last.passed)}.`;
 }
 
 // A Town Meeting is announced on the projector when one opens while the page
@@ -35,11 +30,12 @@ export function meetingOpened(wasOpen: boolean | null, isOpen: boolean) {
 
 // The line under "Time to vote": the rules on the ballot.
 export function ballotLine(policyIds: readonly PolicyId[]): string {
-  const names = policyIds.map((id) => POLICIES[id].name);
-  if (!names.length) return "";
-  const list =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `On the ballot: ${list}.`;
+  return policyIds.length ? `On the ballot: ${policyList(policyIds)}.` : "";
+}
+
+// "Clean Air Act, Free Trade and Forest Reserve".
+function policyList(ids: readonly PolicyId[]): string {
+  const names = ids.map((id) => POLICIES[id].name);
+  const last = names.pop();
+  return names.length ? `${names.join(", ")} and ${last}` : `${last}`;
 }

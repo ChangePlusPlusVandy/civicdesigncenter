@@ -92,6 +92,8 @@ export function soundLength(sound: Sound): number {
 
 const MUTE_KEY = "citysettlers:muted";
 const VOLUME = 0.08;
+// The longest a sound may wait for the browser to allow audio.
+const LATEST_MS = 500;
 
 let context: AudioContext | null = null;
 let mutedNow = readMuted();
@@ -121,22 +123,38 @@ export function play(sound: Sound): void {
   if (mutedNow || typeof AudioContext === "undefined") return;
   try {
     context ??= new AudioContext();
-    // Browsers start audio suspended until the page has been tapped.
-    if (context.state === "suspended") void context.resume();
-    const now = context.currentTime;
-    for (const [frequency, start, length, type = "sine"] of SOUNDS[sound]) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, now + start);
-      gain.gain.exponentialRampToValueAtTime(VOLUME, now + start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + length);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(now + start);
-      oscillator.stop(now + start + length + 0.05);
+    if (context.state !== "suspended") {
+      ring(context, sound);
+      return;
     }
+    // Browsers keep audio suspended until the page has been clicked. A sound
+    // whose moment has passed by then is dropped; otherwise a projector that
+    // nobody clicked would play every sound it missed at once.
+    const audio = context;
+    const asked = Date.now();
+    audio.resume().then(
+      () => {
+        if (Date.now() - asked <= LATEST_MS && !mutedNow) ring(audio, sound);
+      },
+      () => {},
+    );
   } catch {
     // No audio on this device; the game works without it.
+  }
+}
+
+function ring(audio: AudioContext, sound: Sound): void {
+  const now = audio.currentTime;
+  for (const [frequency, start, length, type = "sine"] of SOUNDS[sound]) {
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, now + start);
+    gain.gain.exponentialRampToValueAtTime(VOLUME, now + start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + start + length);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(now + start);
+    oscillator.stop(now + start + length + 0.05);
   }
 }

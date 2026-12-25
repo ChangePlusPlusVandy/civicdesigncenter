@@ -17,7 +17,7 @@ function readPackage(dir: string): PackageJson | undefined {
 }
 
 // Nearest directory at or above `from` whose package.json matches, or undefined at the filesystem root
-export function findUp(
+function findUp(
   from: string,
   matches: (pkg: PackageJson) => boolean,
 ): string | undefined {
