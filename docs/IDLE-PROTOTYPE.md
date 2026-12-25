@@ -71,6 +71,26 @@ a river shared by 3+ cities, someone without woods, reachable deposits), and
 the balance simulation runs on each map. Adding a city means adding a map
 spec in `packages/idle/src/map.ts`.
 
+**Terrain.** The 3D ground is shaped by seeded simplex noise
+(`apps/web/src/world/noise.ts`, `terrainField.ts`), seeded from the map id,
+so every device draws the same landscape. The terrain never changes a
+cell:
+
+| Rule           | Value                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Flat ground    | Every plot and the skyline sit at the tile tops (y = 0), so buildings, fences and markers stand where they did.                      |
+| Water and land | Every water cell's centre lies under the water's surface and every land cell's centre above it; shorelines wander under half a cell. |
+| Relief         | Hills rise at most 0.11 world units, highest in the woods, and dip at most 0.09 (0.15 at the island's rim).                          |
+| Decoration     | Grass tufts, shrubs and stones (`terrainScatter.ts`) grow only on grass and woods; woods get no extra trees and plots only tufts.    |
+| Built cells    | Tufts grow on a plot cell only while the scene knows it holds no building, and clear when something is built there.                  |
+| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 on a device with 4 or fewer CPU cores or a short screen side under 720 px.           |
+| Water          | Ripples move on the GPU at a frame-rate-independent pace and hold still with reduced motion.                                         |
+| Picking        | A tap selects the cell drawn under it, picked on the flat tile-top plane (the water's surface for water cells).                      |
+
+`terrainField.test.ts` checks the flat ground, water and land, decoration and built-cell rules on every map. Each kind of
+decoration is one instanced draw call, and the ground is one mesh built
+once per map.
+
 ## Each student's experience
 
 - **An arrival shot.** The map opens on the whole region, turned a little,
