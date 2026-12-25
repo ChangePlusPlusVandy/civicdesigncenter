@@ -394,7 +394,10 @@ Status: Implemented.
   and stats 0–999, feature stocks 0–9999, building amounts −99 to 99 (upkeep,
   draws and workers 0–99). Ids are at most 64 characters and never name an
   `Object.prototype` property. Names are 1–60 characters with no control or
-  format characters. A scenario has 1 to 30 cities (one per player at most).
+  format characters; a description is at most 500 characters. A scenario
+  has 1 to 30 cities (one per player at most). These limits apply where a
+  scenario comes in (creating a game, the customizer). A game's stored copy
+  (RULE-121) is loaded without them, so a game created earlier still opens.
 
 | Parameter                                          | Used by             | LC2 baseline        |
 | -------------------------------------------------- | ------------------- | ------------------- |

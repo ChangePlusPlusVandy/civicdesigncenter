@@ -444,6 +444,16 @@ describe("creating and listing games", () => {
     expect((await post("/api/games", big, { cookie })).status).toBe(413);
   });
 
+  // RULE-122 applies to a scenario coming in; scenarios.test.ts shows the
+  // same scenario still loads from a stored game.
+  it("refuses a scenario past the RULE-122 limits", async () => {
+    const scenario = structuredClone(getScenario("lc2-default")!);
+    scenario.description = "x".repeat(600);
+    scenario.start.resources.lumber = 5000;
+    const res = await post("/api/games", { scenario }, { cookie });
+    expect(await errorOf(res)).toEqual([400, "INVALID_SCENARIO"]);
+  });
+
   it("shows a game to its owner only (ARCH-041)", async () => {
     const older = await newGame();
     const game = await newGame();
