@@ -3,7 +3,7 @@
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { PGlite } from "@electric-sql/pglite";
+import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -27,19 +27,26 @@ afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
 
+// A database of its own, made in a test (kept for tests written that way).
+function freshDb() {
+  const lite = new PGlite();
+  cleanup.push(() => lite.close());
+  // Closing a sandbox must not close the shared test database.
+  return { lite, store: () => new SqlStore(lite) };
+}
+
 // A database of its own for each test, made in beforeEach since opening
 // PGlite is setup, not what the test checks. It's a copy of the migrated test
 // template; the sandbox's own tables don't clash with the main game's.
 let db: { lite: PGlite; store: () => SqlStore };
-async function freshDb() {
+async function openDb() {
   const lite = await createTestPglite();
   cleanup.push(() => lite.close());
-  // Closing a sandbox must not close the shared test database.
   db = { lite, store: () => new SqlStore(lite) };
 }
 
 describe("SqlStore", () => {
-  beforeEach(freshDb);
+  beforeEach(openDb);
 
   it("saves and loads games and the event log", async () => {
     const store = db.store();
@@ -172,7 +179,7 @@ async function connect(base: string, code: string, token: string) {
 let actions = 0;
 
 describe("restarting the server", () => {
-  beforeEach(freshDb);
+  beforeEach(openDb);
 
   it("brings games back, paused, with tokens and the log intact", async () => {
     const { lite, store } = db;

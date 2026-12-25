@@ -139,6 +139,10 @@ const stateAt = (socket: Socket, version: number) =>
 const drained = (socket: Socket) =>
   socket.emitWithAck(GAME_SOCKET_EVENTS.action, { type: "ping" });
 
+// A fixed wait, for tests that check something did NOT happen and have no
+// message to wait for. Prefer the round trip above where one exists.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
 describe("auth middleware (ARCH-080)", () => {
   it.each([
     ["no token", {}],
