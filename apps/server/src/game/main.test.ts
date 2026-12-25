@@ -328,6 +328,33 @@ describe("teacher sign-up and sign-in (ARCH-040)", () => {
     const cookies = res.headers.getSetCookie().join();
     expect(cookies).toMatch(/; Secure/i);
     expect(cookies).toMatch(/; SameSite=None/i);
+    expect(cookies).toMatch(/; HttpOnly/i);
+  });
+
+  it("limits sign-in to 30 a minute per address, whatever the client claims", async () => {
+    const ip = "198.51.100.40";
+    const signIn = (headers: Record<string, string>) =>
+      post(
+        "/api/auth/sign-in/email",
+        { email: "owner@example.org", password: "not the password" },
+        { origin: WEB, ...headers },
+      );
+    const tries = await Promise.all(
+      Array.from({ length: 30 }, () => signIn({ "x-forwarded-for": ip })),
+    );
+    expect(tries.every((r) => r.status === 401)).toBe(true);
+    // ARCH-066: the proxy appends the real address; what the client put
+    // before it, or in the header Better Auth reads, does not count.
+    for (const headers of [
+      { "x-forwarded-for": ip } as Record<string, string>,
+      { "x-forwarded-for": `203.0.113.250, ${ip}` },
+      { "x-forwarded-for": ip, "x-citysettlers-client-ip": "203.0.113.251" },
+    ]) {
+      expect((await signIn(headers)).status).toBe(429);
+    }
+    expect((await signIn({ "x-forwarded-for": "198.51.100.41" })).status).toBe(
+      401,
+    );
   });
 
   it("asks for the invite code before a new Google account too", async () => {

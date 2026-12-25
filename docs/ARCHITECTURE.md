@@ -204,7 +204,8 @@ socket contract (`Audience`, event names, connect error codes) is
   password or Google, via Better Auth. Google sign-in is enabled only on the
   staging origin; previews use email + password. Sign-up needs
   `TEACHER_INVITE_CODE`; without it, production accepts no new account. Sign-in and
-  sign-up are each limited to 30 requests a minute per IP address.
+  sign-up are each limited to 30 requests a minute per IP address (ARCH-066)
+  in every environment.
   Status: Implemented; the Google flow is untested against Google.
 - ARCH-041: Every teacher action MUST check `game_roles` for the target game.
   A game that is not the teacher's answers `404`.
@@ -278,6 +279,22 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-063: Withdrawn (#91).
 - ARCH-064: Bodies are JSON types in `packages/shared/src/api.ts`. An error is
   `{ error, message }`, plus `issues` for `INVALID_SCENARIO`.
+- ARCH-065: Every HTTP response carries the headers below. Status:
+  Implemented (`apps/server/src/security-headers.ts`).
+
+| Header                      | Value                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `Content-Security-Policy`   | Scripts, connections and frames from the server's own origin only; no plugins; no `<base>` |
+| `X-Content-Type-Options`    | `nosniff`                                                                                  |
+| `X-Frame-Options`           | `SAMEORIGIN`                                                                               |
+| `Referrer-Policy`           | `same-origin`                                                                              |
+| `Strict-Transport-Security` | `max-age=15552000`, with `NODE_ENV=production` and only on requests that arrived by HTTPS  |
+
+- ARCH-066: The client IP address used by the limits of ARCH-030 and ARCH-040
+  is the last address in `X-Forwarded-For` that is not a loopback,
+  link-local or private address. The header counts only on a connection from
+  such an address (the deployment's own proxy), so a client cannot choose the
+  address it is counted under. Status: Implemented.
 
 ## 9. Environments
 

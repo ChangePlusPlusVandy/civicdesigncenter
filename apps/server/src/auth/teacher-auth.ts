@@ -129,8 +129,10 @@ function build(options: TeacherAuthOptions, db: Db) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
     // The default is 3 per 10 seconds per IP, but a school is often one IP
-    // address. This still stops guessing a password.
+    // address. This still stops guessing a password. Better Auth turns its
+    // limit off unless NODE_ENV=production; ARCH-040 applies everywhere.
     rateLimit: {
+      enabled: true,
       customRules: {
         "/sign-in/*": { window: 60, max: 30 },
         "/sign-up/*": { window: 60, max: 30 },
