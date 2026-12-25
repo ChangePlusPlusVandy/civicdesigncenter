@@ -76,6 +76,11 @@ test("a teacher runs a game from start to end (REQ-040 – REQ-061, REQ-109)", a
   await student.getByLabel("Your name").fill("Cassidy");
   await student.getByRole("button", { name: "Join", exact: true }).click();
   await expect(student.getByTestId("pin")).toHaveText(/^\d{4}$/);
+  // REQ-012: the PIN first, then the city view, still open after a reload.
+  await student.getByRole("link", { name: "Go to my city" }).click();
+  await expect(student).toHaveURL(new RegExp(`/city/${code}$`));
+  await student.reload();
+  await expect(student.locator("header h1")).not.toHaveText("");
 
   // REQ-005: the projector view.
   const projector = await (await browser.newContext()).newPage();

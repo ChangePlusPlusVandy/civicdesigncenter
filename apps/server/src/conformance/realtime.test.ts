@@ -7,7 +7,7 @@ import { project, type GameState } from "@cs/engine";
 import { GAME_SOCKET_EVENTS, type Audience } from "@cs/shared";
 import { players, snapshots, teams } from "../db/drizzle-schema.ts";
 import { getScenario } from "../game/scenarios.ts";
-import { plainScenario, startServer, type Harness } from "./harness.ts";
+import { Client, plainScenario, startServer, type Harness } from "./harness.ts";
 
 let h: Harness;
 beforeAll(async () => {
@@ -331,10 +331,21 @@ describe("phases on the server (ARCH-084)", () => {
 });
 
 describe("player tokens (ARCH-032)", () => {
-  // The socket `auth` part is covered by every seat above. No player HTTP
-  // route reads an Authorization header and the web client sends none, so the
-  // header half of the requirement has nothing to test against.
-  it.todo(
-    "ARCH-032: the token is sent in the Authorization header — spec and code disagree: no player HTTP route uses it",
-  );
+  it("ARCH-032: the token counts only in the Socket.IO auth payload, not in an Authorization header", async () => {
+    const game = await h.newGame();
+    const { token } = await h.join(game, "Ana");
+    const headers = { authorization: `Bearer ${token}` };
+
+    const res = await fetch(`${h.url}/api/games`, { headers });
+    expect(res.status).toBe(401);
+
+    const byHeader = new Client(h.url, {}, headers);
+    await expect(byHeader.ready()).rejects.toThrow();
+    byHeader.socket.disconnect();
+
+    const byAuth = new Client(h.url, { token }, {});
+    await byAuth.ready();
+    expect(byAuth.latest!.state).toMatchObject({ audience: "team" });
+    byAuth.socket.disconnect();
+  });
 });

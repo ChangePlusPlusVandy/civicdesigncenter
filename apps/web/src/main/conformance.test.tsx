@@ -92,7 +92,8 @@ describe("Home (REQ-001)", () => {
   });
 });
 
-describe("Join (REQ-002, REQ-011, REQ-012)", () => {
+// REQ-012 (the PIN, then the city view) needs a browser: e2e/requirements.spec.ts.
+describe("Join (REQ-002, REQ-011)", () => {
   it("asks for the game code and a name of at most 24 characters", () => {
     const html = text(inRouter(<JoinPage />));
     expect(html).toContain("Game code");
@@ -107,10 +108,6 @@ describe("Join (REQ-002, REQ-011, REQ-012)", () => {
     expect(PlayerNameSchema.safeParse("x".repeat(24)).success).toBe(true);
     expect(PlayerNameSchema.safeParse("x".repeat(25)).success).toBe(false);
   });
-
-  // REQ-012 says a join opens the city view; the app first shows the PIN
-  // with a "Go to my city" link (ARCH-030). Spec and code disagree.
-  it.todo("opens the city view on success (REQ-012): a PIN screen comes first");
 });
 
 describe("City view (REQ-003)", () => {

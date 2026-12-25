@@ -13,6 +13,7 @@ import {
   type Ack,
   MAP_HEIGHT,
   MAP_WIDTH,
+  getMap,
   mapOf,
   placementProblem,
   type CityState,
@@ -424,9 +425,23 @@ describe("IDLE-PROTOTYPE §Limits (ARCH-097 – ARCH-099)", () => {
 });
 
 describe("IDLE-PROTOTYPE §Maps", () => {
-  // The web form preselects Nashville, but POST /api/sandbox/games and
-  // createGame() fall back to the classic map when none is given.
-  it.todo(
-    'Nashville is "the default": unclear whether that means the teacher form or the API default (classic)',
-  );
+  it("the API uses The Valley when no map is given", async () => {
+    const sandbox = new Sandbox({ tickMs: 0 });
+    const server = createServer(createApp({ sandbox }));
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const res = await fetch(`http://localhost:${port}/api/sandbox/games`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cityCount: 2 }),
+      });
+      const { code } = (await res.json()) as CreateGameResponse;
+      const { mapId } = sandbox.rooms.get(code)!.state;
+      expect(getMap(mapId).name).toBe("The Valley");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await sandbox.close();
+    }
+  });
 });
