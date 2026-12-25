@@ -223,6 +223,9 @@ describe("building (RULE-060 – RULE-063)", () => {
     expect(errorCode(stored, place("b50", { x, y }))).toBe("INVALID_CELL");
     const taken = withBuilding(stored, woodsCity, "farm", near, false, "b51");
     expect(errorCode(taken, place("b50", near))).toBe("CELL_OCCUPIED");
+    const above = { x: near.x, y: near.y - 1 };
+    const column = withBuilding(stored, woodsCity, "farm", above, false, "b51");
+    expect(errorCode(column, place("b50", near))).toBeUndefined();
     expect(errorCode(stored, place("b50", cellOf(woodsCity, null)))).toBe(
       "NEEDS_FEATURE",
     );

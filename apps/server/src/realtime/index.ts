@@ -92,9 +92,8 @@ export function snapshotLoader(getDb: () => Promise<Db> | Db): SnapshotLoader {
 }
 
 // The audience a session sees, and the room it receives it through. Every
-// player role sees the team view; the per-student `player` audience is
-// reserved for the trade-only view (ARCHITECTURE §5). A seat without a team
-// receives its (city-less) team view through its own player room.
+// player role sees the team view. A seat without a team receives its
+// (city-less) team view through its own player room.
 function audienceOf(session: SocketSession): {
   audience: Audience;
   stateRoom: string;

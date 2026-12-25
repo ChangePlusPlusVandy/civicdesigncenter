@@ -63,7 +63,13 @@ describe("project (ARCH-023)", () => {
     expect(p.city?.resources.lumber).toBe(9);
     expect(p.bids).toEqual({ b1: 3 });
     expect(p.buildings.map((b) => b.id)).toEqual(["b2"]);
-    expect(p.gifts).toHaveLength(1);
+    // Gifts it got or gave, no others.
+    expect(p.gifts).toEqual([withSecret.gifts[1]]);
+    const giver = project(scenario, withSecret, {
+      kind: "team",
+      cityId: "pink",
+    });
+    expect(giver.gifts).toEqual([withSecret.gifts[1]]);
     expect(JSON.stringify(p)).not.toContain("green");
     expect(p).not.toHaveProperty("rng");
     expect(p).not.toHaveProperty("seed");

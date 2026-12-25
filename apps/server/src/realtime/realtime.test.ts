@@ -53,8 +53,10 @@ let http: HttpServer;
 let realtime: Realtime;
 let url: string;
 const sockets: Socket[] = [];
-const ids = { game: 0, redPlayer: "" };
+const ids = { game: 0, green: 0, redPlayer: "" };
 let state: GameState;
+// Runs once, between a player's sign-in and the moment their socket joins.
+let afterSignIn: (() => Promise<unknown>) | null = null;
 
 beforeAll(async () => {
   db = await createTestDb();
@@ -70,6 +72,9 @@ beforeAll(async () => {
   await p(game.game_id, red.team_id, "red-2");
   await p(game.game_id, green.team_id, "green-1");
   await p(game.game_id, null, "lobby-1");
+  ids.green = green.team_id;
+  await p(game.game_id, red.team_id, "late-move");
+  await p(game.game_id, red.team_id, "late-kick");
   await p(other.game_id, otherRed.team_id, "other-red");
   await makePlayer(db, game.game_id, {
     token_hash: hashToken("kicked"),
@@ -83,8 +88,15 @@ beforeAll(async () => {
 
   http = createServer();
   const getDb = (): Db => db;
+  const signIn = anyOf(playerTokenAuth(getDb), testStaff);
   realtime = new Realtime(new Server(http), {
-    authenticate: anyOf(playerTokenAuth(getDb), testStaff),
+    authenticate: async (handshake) => {
+      const session = await signIn(handshake);
+      const change = afterSignIn;
+      afterSignIn = null;
+      await change?.();
+      return session;
+    },
     loadSnapshot: snapshotLoader(getDb),
     loadRoster: rosterLoader(getDb),
     // Echoes the session, standing in for the action pipeline.
@@ -236,6 +248,29 @@ describe("action hook", () => {
       cityId: "red",
       role: "seat",
     });
+  });
+});
+
+describe("a change while a player signs in", () => {
+  const update = (token: string, set: Partial<typeof players.$inferInsert>) =>
+    db
+      .update(players)
+      .set(set)
+      .where(eq(players.token_hash, hashToken(token)));
+
+  it("shows a moved player only the new team", async () => {
+    afterSignIn = () => update("late-move", { team_id: ids.green });
+    const { received, first } = join({ token: "late-move" });
+    await first;
+    await settle();
+    expect(received.map((m) => m.state.cityId)).not.toContain("red");
+  });
+
+  it("shows a kicked player nothing", async () => {
+    afterSignIn = () => update("late-kick", { kicked_at: new Date() });
+    const { socket, received } = join({ token: "late-kick" });
+    await new Promise((resolve) => socket.once("disconnect", resolve));
+    expect(received).toEqual([]);
   });
 });
 

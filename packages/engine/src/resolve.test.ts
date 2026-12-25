@@ -90,10 +90,16 @@ describe("production (RULE-070)", () => {
       natureBefore: { fish: 50, pollution: 0 },
       natureAfter: { fish: 50, pollution: 2 },
     });
-    expect(ran(beside(build, "green", "farm", null))[0]).toMatchObject({
-      outputs: { food: 4 },
-      feature: null,
-    });
+    // Open land and woods give a farm nothing.
+    for (const farm of [
+      beside(build, "green", "farm", null),
+      beside(build, "red", "farm", "woods"),
+    ]) {
+      expect(ran(farm)[0]).toMatchObject({
+        outputs: { food: 4 },
+        feature: null,
+      });
+    }
   });
 
   it("never lowers a city's pollution below 0", () => {
@@ -304,6 +310,12 @@ describe("nature (RULE-034, RULE-085 – RULE-089)", () => {
       spill: { green: 1, blue: 1, yellow: 1 },
     });
   });
+});
+
+it("records the buildings in the round's snapshot", () => {
+  const farm = beside(build, "red", "farm", null);
+  const [snapshot] = eventsOf(resolveRound(scenario, farm), "round.snapshot");
+  expect(snapshot!.payload.ownedFactories).toEqual(farm.buildings);
 });
 
 describe("what a team sees of a round", () => {
