@@ -121,29 +121,21 @@ html {
   animation: toast-in 0.25s ease-out;
 }
 
-/* A chapter heading: settles in from wide letter spacing, holds, fades. */
+/* A chapter heading: rises and settles in. It never fades, so its text keeps
+   full contrast the whole time it shows; the card goes when its time is up. */
 @keyframes season-card {
   from {
-    opacity: 0;
-    letter-spacing: 0.08em;
-    transform: scale(1.04);
+    transform: translateY(18px) scale(0.94);
+    letter-spacing: 0.06em;
   }
-  18% {
-    opacity: 1;
-    letter-spacing: normal;
+  20% {
     transform: none;
-  }
-  82% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-10px);
+    letter-spacing: normal;
   }
 }
 
 @utility animate-season-card {
-  animation: season-card 3.4s ease-out forwards;
+  animation: season-card 3.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
