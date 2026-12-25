@@ -142,9 +142,10 @@ The running phases are `auction`, `build` and `resolve`.
   the full stocks of every feature that is at least partly in view and the
   city's own buildings. As in LC2, a city does not see other cities'
   buildings. The projector and the teacher see the whole map.
-- RULE-033: Features have a `kind` (`woods`, `water`, `clay-deposit`,
-  `copper-deposit`), finite `stocks` shared by all cities, and a per-stock
-  regrowth factor applied once per round (§9.3).
+- RULE-033: Features have a `kind` (LC2: `woods`, `water`, `clay-deposit`,
+  `copper-deposit`; a scenario may name others, RULE-008), finite `stocks`
+  shared by all cities, and a per-stock regrowth factor applied once per round
+  (§9.3).
 - RULE-034: After regrowth, each stock is `floor(stock × factor)`. There is
   no upper cap, and a stock never goes below 0.
 
