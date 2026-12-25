@@ -24,7 +24,8 @@ Out of scope:
 - Native mobile apps; the product runs in a browser only.
 - 3D graphics in the main game, which is a dashboard and map UI. The idle
   sandbox (REQ-008) draws a 3D map ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
-- A win state.
+- A win state in the main game. The sandbox has leaderboards and a finale
+  ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
 - Hex grids.
 - Research operations: IRB, consent and study design.
 
