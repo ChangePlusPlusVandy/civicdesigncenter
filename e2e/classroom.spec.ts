@@ -115,8 +115,8 @@ test("a teacher and two students play one game together", async ({
     // Headless Chromium renders WebGL in software, so the first load is slow.
   ).toContainText("✅", { timeout: 20_000 });
 
-  // On an upright screen the news sits under the title instead of over it.
-  await projector.setViewportSize({ width: 768, height: 1024 });
+  // Where the map is narrow the news sits under the title, not over it.
+  await projector.setViewportSize({ width: 1024, height: 768 });
   const crier = projector.getByRole("region", { name: "Town Crier news" });
   await expect(crier.getByRole("listitem")).toHaveCount(1);
   const news = await crier.boundingBox();

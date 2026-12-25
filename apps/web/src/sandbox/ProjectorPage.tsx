@@ -154,7 +154,7 @@ export function ProjectorPage() {
               variant="projector"
               news={state.news}
               cities={state.cities}
-              className="pointer-events-auto absolute inset-x-4 top-28 @2xl:left-auto @2xl:top-4 @2xl:w-[min(40rem,55%)]"
+              className="pointer-events-auto absolute inset-x-4 top-30 @2xl:left-auto @2xl:top-4 @2xl:w-[min(40rem,55%)]"
             />
           </div>
         ) : null}

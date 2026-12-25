@@ -159,8 +159,10 @@ export function LabelLayer({
   elements: RefObject<Map<string, HTMLElement>>;
 }) {
   return (
+    // Its own stacking layer, so a label in front of the others still stays
+    // under the cards over the map.
     <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 isolate overflow-hidden"
       aria-hidden="true"
     >
       {labels.map((label) => (

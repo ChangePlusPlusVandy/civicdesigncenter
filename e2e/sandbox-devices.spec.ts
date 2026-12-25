@@ -551,6 +551,17 @@ test.describe("sandbox on classroom devices", () => {
       await press(ana.getByRole("button", { name: "Close" }), device);
       const advisor = ana.getByRole("region", { name: "Advisor" });
       await expect(advisor).toBeVisible();
+      // The news strip sits beside the map's turn buttons, not over them.
+      const turn = await ana
+        .getByRole("button", { name: "Turn map right (E)" })
+        .boundingBox();
+      const strip = await ana
+        .getByRole("button", { name: /Town Crier/i })
+        .boundingBox();
+      if (!turn || !strip) throw new Error("no turn button or news strip");
+      expect
+        .soft(strip.x, `${name}: news strip beside the turn buttons`)
+        .toBeGreaterThanOrEqual(turn.x + turn.width);
       await expectNoSideways(ana, `${name} advisor`);
       await expectTouchTargets(ana, device, `${name} advisor`);
       await shot(ana, info, `${name}-play-advisor`);
