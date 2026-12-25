@@ -12,9 +12,11 @@ export const LAND_FIELDS = [
   { people: 14, cost: 120 },
 ] as const;
 
-// Which part of the city's land a cell is: 0 for the home land (the hall
-// and the cells around it), 1 or 2 for the outer fields. Field 1 is the row
-// of cells two or more rows from the hall; field 2 is the rest.
+// Which part of the city's land a cell is: 0 for the home land (the hall, the
+// cells around it, and every cell beside the river or the woods, so all
+// cities share nature from the first day), 1 or 2 for the outer fields.
+// Field 1 is the cells two or more rows from the hall; field 2 is the rest.
+// Where the river or woods take up all of field 2, the city has one field.
 export function fieldOf(
   map: GameMap,
   cityId: CityId,
@@ -25,6 +27,7 @@ export function fieldOf(
   const dx = Math.abs(x - hall.x);
   const dy = Math.abs(y - hall.y);
   if (dx <= 1 && dy <= 1) return 0;
+  if (map.neighbors(x, y).some((tile) => tile.commons)) return 0;
   return dy >= 2 ? 1 : 2;
 }
 
@@ -69,28 +72,38 @@ export function landProblem(
   };
 }
 
+// How many outer fields the city has: a field with no cells doesn't count.
+export function fieldCount(map: GameMap, cityId: CityId): number {
+  return fieldTiles(map, cityId, 2).length ? 2 : 1;
+}
+
 // The next field the city can open, with its index (1 or 2), or null when
 // all are open.
 export function nextField(
+  map: GameMap,
   city: LandCity,
 ): { field: number; people: number; cost: number } | null {
   const open = fieldsOpen(city);
   const next = LAND_FIELDS[open];
-  return next ? { field: open + 1, ...next } : null;
+  if (!next || open >= fieldCount(map, city.id)) return null;
+  return { field: open + 1, ...next };
 }
 
 // Opens every field the city has grown into. Returns the city and an event
 // per field opened.
-export function growLand(city: CityState): {
+export function growLand(
+  map: GameMap,
+  city: CityState,
+): {
   city: CityState;
   events: GameEvent[];
 } {
   let land = fieldsOpen(city);
   const events: GameEvent[] = [];
-  while (land < LAND_FIELDS.length) {
-    const next = LAND_FIELDS[land];
+  for (;;) {
+    const next = nextField(map, { id: city.id, land });
     if (!next || city.population < next.people) break;
-    land += 1;
+    land = next.field;
     events.push({
       type: "land.unlocked",
       city: city.id,

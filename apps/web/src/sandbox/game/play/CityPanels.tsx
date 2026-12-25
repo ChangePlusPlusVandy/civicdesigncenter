@@ -35,6 +35,7 @@ const CONTRIBUTION_LABELS: [keyof Contribution, string, string][] = [
   ["votes", "🗳️", "voted"],
   ["reflections", "💭", "reflected"],
   ["policies", "📜", "changed policies"],
+  ["civic", "🏛️", "helped with civic work"],
 ];
 
 export function ContributionChips({

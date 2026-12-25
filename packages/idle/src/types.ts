@@ -216,7 +216,7 @@ export type PlayerIntent =
   | { type: "reflect"; payload: { season: number; text: string } }
   | { type: "contribute"; payload: { projectId: ProjectId; give: Bundle } }
   | { type: "research"; payload: { researchId: ResearchId } }
-  | { type: "buyLand"; payload: Record<string, never> }
+  | { type: "buyLand"; payload: { field: number } }
   | { type: "tapMoment"; payload: { startTick: number } };
 
 // What the teacher can ask to do for the whole game.

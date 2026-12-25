@@ -1,12 +1,26 @@
-import { LAND_FIELDS, nextField, type PrivateCity } from "@cs/idle";
+import {
+  fieldCount,
+  nextField,
+  type GameMap,
+  type PrivateCity,
+} from "@cs/idle";
 import { Button } from "@/components/ui/button";
 import { COIN } from "../format";
 import type { Run } from "./BuildPanel";
 
 // At the top of the Build tab while some of the city's land is locked: what
 // opens the next field, and a button to open it now for coins.
-export function LandPanel({ city, run }: { city: PrivateCity; run: Run }) {
-  const next = nextField(city);
+export function LandPanel({
+  map,
+  city,
+  run,
+}: {
+  map: GameMap;
+  city: PrivateCity;
+  run: Run;
+}) {
+  const next = nextField(map, city);
+  const fields = fieldCount(map, city.id);
   if (!next) return null;
   return (
     <section className="mb-3 rounded-xl border border-dashed p-3">
@@ -14,7 +28,7 @@ export function LandPanel({ city, run }: { city: PrivateCity; run: Run }) {
         <span aria-hidden="true" className="mr-1">
           🔒
         </span>
-        More land: field {next.field} of {LAND_FIELDS.length}
+        More land{fields > 1 ? `: field ${next.field} of ${fields}` : ""}
       </h3>
       <p className="mt-0.5 text-xs text-muted-foreground">
         Opens for free when your city has {next.people} people (you have{" "}
@@ -24,12 +38,8 @@ export function LandPanel({ city, run }: { city: PrivateCity; run: Run }) {
         variant="outline"
         className="mt-2"
         disabled={city.coins < next.cost}
-        onClick={() =>
-          run(
-            { type: "buyLand", payload: {} },
-            `Field ${next.field} is open. More room to build!`,
-          )
-        }
+        // The `land.unlocked` toast tells the whole team, buyer included.
+        onClick={() => run({ type: "buyLand", payload: { field: next.field } })}
       >
         Open it now for <span aria-hidden="true">{COIN}</span> {next.cost}
         <span className="sr-only">coins</span>

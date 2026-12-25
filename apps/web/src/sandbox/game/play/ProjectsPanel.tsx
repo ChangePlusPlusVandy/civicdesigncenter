@@ -8,7 +8,7 @@ import {
 } from "@cs/idle";
 import { Button } from "@/components/ui/button";
 import { bundleIcon, bundleName } from "../format";
-import { giftAmount, projectsFor, stillNeeded } from "../projects";
+import { giftAmount, giftThanks, projectsFor, stillNeeded } from "../projects";
 import { ProjectProgress } from "../ProjectProgress";
 import { CostChips, Section } from "../ui";
 import type { Run } from "./BuildPanel";
@@ -126,7 +126,7 @@ function ProjectItem({
                               give: { [key]: amount },
                             },
                           },
-                          `You gave ${amount} ${bundleName(key).toLowerCase()} to the ${def.name}.`,
+                          giftThanks(project.id),
                         )
                       }
                     >

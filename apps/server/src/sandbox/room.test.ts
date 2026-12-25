@@ -2,7 +2,13 @@
 // can't be completed.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CITY_IDS, type CityState, type ClientIntent } from "@cs/idle";
+import {
+  CITY_IDS,
+  momentFor,
+  type CityId,
+  type CityState,
+  type ClientIntent,
+} from "@cs/idle";
 import { GameRoom, type Identity } from "./room.ts";
 
 const teacher: Identity = { kind: "teacher" };
@@ -417,6 +423,102 @@ describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
     expect(restored.state.projects).toEqual([]);
     restored.stop();
   });
+
+  it("brings back a save from before research, and counts a study", () => {
+    const { room, ana, cityId } = startedRoom();
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      population: 10,
+      coins: 100,
+    }));
+    const saved = room.snapshot();
+    const { research: _none, ...oldState } = saved.state;
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: { ...saved, state: oldState as typeof saved.state },
+        log: [],
+      },
+    });
+    expect(restored.state.research).toEqual({});
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    expect(
+      restored.act(ana, "r1", {
+        type: "research",
+        payload: { researchId: "clean-kilns" },
+      }).ok,
+    ).toBe(true);
+    expect(restored.roster()[0]?.contribution?.civic).toBe(1);
+    expect(restored.state.cities[cityId as "red"]?.coins).toBe(40);
+    restored.stop();
+  });
+
+  it("counts a payment for a student whose save has no civic count", () => {
+    const { room, ana, cityId } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    breakCity(room, cityId, (city) => ({ ...city, population: 10 }));
+    const saved = room.snapshot();
+    const old = { builds: 2, upgrades: 0, trades: 0, market: 0, votes: 0 };
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: {
+          ...saved,
+          contributions: {
+            [ana.player.id]: {
+              ...old,
+              reflections: 1,
+            } as (typeof saved.contributions)[string],
+          },
+        },
+        log: [],
+      },
+    });
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    expect(
+      restored.act(ana, "c1", {
+        type: "contribute",
+        payload: { projectId: "library", give: { coins: 1 } },
+      }).ok,
+    ).toBe(true);
+    expect(restored.roster()[0]?.contribution).toEqual({
+      ...old,
+      reflections: 1,
+      civic: 1,
+    });
+    restored.stop();
+  });
+
+  it("tells other cities and the projector a shared project is done, not who paid (EVT-033)", () => {
+    const { room, ana, cityId } = startedRoom();
+    const joined = room.join("Ben");
+    if ("error" in joined || ana.kind !== "player") throw new Error("no join");
+    const ben: Identity = { kind: "player", player: joined.player };
+    expect(joined.player.cityId).not.toBe(cityId);
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      population: 10,
+      coins: 900,
+      goods: { food: 150, wood: 150, clay: 150, copper: 150 },
+    }));
+    room.act(ana, "c1", {
+      type: "contribute",
+      payload: {
+        projectId: "water-treatment",
+        give: { coins: 900, wood: 100, clay: 100 },
+      },
+    });
+    const seen = (viewer: Identity) =>
+      room.visibleLog(viewer).find((row) => row.type === "project.completed");
+    for (const viewer of [ben, { kind: "projector" }] as Identity[]) {
+      expect(seen(viewer)?.payload).toEqual({
+        projectId: "water-treatment",
+        owner: null,
+      });
+      expect(seen(viewer)).not.toHaveProperty("participantId");
+    }
+    expect(seen(teacher)?.participantId).toBe(ana.player.id);
+  });
 });
 
 describe("GameRoom research (IDLE-PROTOTYPE §Research)", () => {
@@ -447,7 +549,9 @@ describe("GameRoom research (IDLE-PROTOTYPE §Research)", () => {
 describe("GameRoom land and moments (IDLE-PROTOTYPE §Land, §Moments)", () => {
   it("logs a bought field and a late tap", () => {
     const { room, ana, cityId } = startedRoom();
-    expect(room.act(ana, "l1", { type: "buyLand", payload: {} }).ok).toBe(true);
+    expect(
+      room.act(ana, "l1", { type: "buyLand", payload: { field: 1 } }).ok,
+    ).toBe(true);
     expect(room.log.at(-1)).toMatchObject({
       type: "land.unlocked",
       city: cityId,
@@ -461,5 +565,47 @@ describe("GameRoom land and moments (IDLE-PROTOTYPE §Land, §Moments)", () => {
       outcome: "rejected",
       errorCode: "NOT_FOUND",
     });
+  });
+
+  it("brings back a save from before land and moments with all land open", () => {
+    const { room, ana, cityId } = startedRoom();
+    const saved = room.snapshot();
+    const { moments: _none, ...old } = saved.state;
+    const cities = Object.fromEntries(
+      Object.entries(old.cities).map(([id, city]) => {
+        const { land: _gone, ...before } = city;
+        return [id, before];
+      }),
+    );
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: { ...saved, state: { ...old, cities } as typeof saved.state },
+        log: [],
+      },
+    });
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    expect(
+      restored.act(ana, "l1", { type: "buyLand", payload: { field: 1 } }),
+    ).toMatchObject({ ok: false, message: "All your land is open." });
+    // The first moment for this city, and a tap on it.
+    const city = () => {
+      const found = restored.state.cities[cityId as CityId];
+      if (!found) throw new Error("no city");
+      return found;
+    };
+    let moment = momentFor(restored.state, city());
+    for (let tick = 0; !moment && tick < 200; tick++) {
+      restored.state = { ...restored.state, tick };
+      moment = momentFor(restored.state, city());
+    }
+    expect(
+      restored.act(ana, "m1", {
+        type: "tapMoment",
+        payload: { startTick: moment?.startTick ?? -1 },
+      }).ok,
+    ).toBe(true);
+    expect(restored.roster()[0]?.contribution?.civic).toBe(1);
+    restored.stop();
   });
 });

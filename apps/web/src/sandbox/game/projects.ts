@@ -3,6 +3,7 @@ import {
   type Bundle,
   type CityId,
   type Good,
+  type ProjectId,
   type ProjectView,
 } from "@cs/idle";
 
@@ -19,6 +20,12 @@ export function giftAmount(
   const owned = key === "coins" ? have.coins : have.goods[key as Good];
   const step = key === "coins" ? GIFT_STEP.coins : GIFT_STEP.goods;
   return Math.max(Math.min(step, needed, Math.floor(owned)), 0);
+}
+
+// The message after a payment. It names no amount: the server takes less than
+// was offered when a classmate paid first. The team feed shows what was given.
+export function giftThanks(id: ProjectId): string {
+  return `Your payment went to the ${PROJECTS[id].name}. Thank you!`;
 }
 
 // What is still to pay, key by key, leaving out what's already in.

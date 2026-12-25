@@ -174,7 +174,7 @@ function stepCities(state: IdleState): {
     const checked = checkGoals(lived.city);
     // Fields of land open as the city grows. Land holds no coins or goods,
     // so it has no line in the ledger.
-    const grown = growLand(checked.city);
+    const grown = growLand(mapOf(state), checked.city);
     cities[id] = grown.city;
     events.push(...checked.events, ...grown.events);
     const net = { coins: round3(grown.city.coins - city.coins) } as Record<

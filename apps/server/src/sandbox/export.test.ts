@@ -71,6 +71,7 @@ const roster: RosterEntry[] = [
       votes: 1,
       reflections: 1,
       policies: 3,
+      civic: 2,
     },
   },
 ];
@@ -79,9 +80,9 @@ describe("exportCsv", () => {
   it("lists each student's activity by name and city", async () => {
     const csv = await text(exportCsv("activity", playedGame(), roster, []));
     expect(csv.split("\r\n")[0]).toBe(
-      "student,city,builds,upgrades,trades,market_deals,votes,reflections,policy_changes",
+      "student,city,builds,upgrades,trades,market_deals,votes,reflections,policy_changes,civic_actions",
     );
-    expect(csv).toContain("Ana,Germantown,2,0,1,0,1,1,3");
+    expect(csv).toContain("Ana,Germantown,2,0,1,0,1,1,3,2");
   });
 
   it("escapes quotes and commas and defuses spreadsheet formulas", async () => {

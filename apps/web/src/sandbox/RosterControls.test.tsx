@@ -27,6 +27,7 @@ const ana: RosterEntry = {
     votes: 0,
     reflections: 0,
     policies: 0,
+    civic: 0,
   },
 };
 const run = async () => true;

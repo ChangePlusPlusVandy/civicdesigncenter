@@ -145,19 +145,25 @@ export function projectOwner(id: ProjectId, cityId: CityId): CityId | null {
 
 // The project's record, or undefined while nobody has paid into it. Older
 // saves have no projects at all.
-export function findProject(
-  state: Pick<IdleState, "projects">,
+export function findProject<P extends Pick<ProjectState, "id" | "owner">>(
+  state: { projects: readonly P[] },
   id: ProjectId,
   owner: CityId | null,
-): ProjectState | undefined {
+): P | undefined {
   return (state.projects ?? []).find(
     (project) => project.id === id && project.owner === owner,
   );
 }
 
+// What the effects need to know about projects. Projections have it too, so
+// the browser can explain a number with the same code.
+export interface ProjectsDone {
+  projects: readonly Pick<ProjectState, "id" | "owner" | "completedTick">[];
+}
+
 // True once the project is finished. For a town project, pass its city.
 export function projectDone(
-  state: Pick<IdleState, "projects">,
+  state: ProjectsDone,
   id: ProjectId,
   owner: CityId | null = null,
 ): boolean {
@@ -258,7 +264,7 @@ function townSites(map: GameMap): Map<string, { x: number; y: number }> {
 
 // Output boosts from finished projects for a workplace in this city.
 export function projectOutputModifiers(
-  state: Pick<IdleState, "projects">,
+  state: ProjectsDone,
   cityId: CityId | undefined,
   kind: BuildingKind,
 ): Modifier[] {

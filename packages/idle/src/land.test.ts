@@ -2,9 +2,16 @@
 
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
+import { STORAGE_CAP } from "./content.ts";
 import { placementProblem } from "./economy.ts";
-import { LAND_FIELDS, fieldOf, fieldTiles, landProblem } from "./land.ts";
-import { MAP_IDS, MAPS, type CityId } from "./map.ts";
+import {
+  LAND_FIELDS,
+  fieldCount,
+  fieldOf,
+  fieldTiles,
+  landProblem,
+} from "./land.ts";
+import { MAPS, type CityId } from "./map.ts";
 import {
   MOMENT_EVERY,
   MOMENT_FIRST,
@@ -14,11 +21,12 @@ import {
 } from "./moments.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
-import type { Actor, CityState, IdleState, Intent } from "./types.ts";
+import type { Actor, Building, CityState, IdleState, Intent } from "./types.ts";
 
 const teacher: Actor = { kind: "teacher" };
 const system: Actor = { kind: "system" };
 const green: Actor = { kind: "player", cityId: "green" };
+const red: Actor = { kind: "player", cityId: "red" };
 
 function step(state: IdleState, actor: Actor, intent: Intent) {
   const result = reduce(state, actor, intent);
@@ -37,10 +45,14 @@ function city(state: IdleState, id: CityId = "green"): CityState {
   return state.cities[id] as CityState;
 }
 
-function withCity(state: IdleState, change: Partial<CityState>): IdleState {
+function withCity(
+  state: IdleState,
+  change: Partial<CityState>,
+  id: CityId = "green",
+): IdleState {
   return {
     ...state,
-    cities: { ...state.cities, green: { ...city(state), ...change } },
+    cities: { ...state.cities, [id]: { ...city(state, id), ...change } },
   };
 }
 
@@ -48,18 +60,30 @@ function running(): IdleState {
   return step(createGame(5), teacher, { type: "start" }).state;
 }
 
+const buy = (field: number): Intent => ({
+  type: "buyLand",
+  payload: { field },
+});
+
 describe("land", () => {
-  it.each(MAP_IDS)(
-    "on %s, every city has 8 home tiles and two outer fields",
-    (mapId) => {
+  it.each([
+    ["classic", { red: 2, green: 1, pink: 2, blue: 1, yellow: 2 }],
+    ["nashville", { red: 2, green: 1, pink: 2, blue: 2, yellow: 2 }],
+  ] as const)(
+    "on %s, home land has every cell beside the river and woods, and each city its outer fields",
+    (mapId, fields) => {
       const map = MAPS[mapId];
       for (const info of map.cities) {
         const home = fieldTiles(map, info.id, 0);
-        // The hall plus the 8 cells around it.
-        expect(home).toHaveLength(9);
+        expect(home).toContainEqual(expect.objectContaining(info.hall));
+        for (const { x, y } of map.plotTiles(info)) {
+          const near =
+            Math.abs(x - info.hall.x) <= 1 && Math.abs(y - info.hall.y) <= 1;
+          const nature = map.neighbors(x, y).some((t) => t.commons);
+          expect(home.some((t) => t.x === x && t.y === y)).toBe(near || nature);
+        }
         expect(fieldTiles(map, info.id, 1).length).toBeGreaterThan(0);
-        expect(fieldTiles(map, info.id, 2).length).toBeGreaterThan(0);
-        expect(fieldOf(map, info.id, info.hall.x, info.hall.y)).toBe(0);
+        expect(fieldCount(map, info.id), info.id).toBe(fields[info.id]);
       }
     },
   );
@@ -82,58 +106,87 @@ describe("land", () => {
       "This land opens when your city has 8 people, or buy it now for 40 coins.",
     );
     expect(placementProblem(map, city(rich), "farm", 9, 2)).toBeNull();
-    // Field 2 (beside the hall's column) waits for field 1.
-    expect(landProblem(map, city(rich), 12, 1)?.message).toBe(
+    // Two columns from the hall, but beside the woods: home land.
+    expect(placementProblem(map, city(rich), "lumber-camp", 12, 1)).toBeNull();
+    // Red's (4, 2), two columns from its hall, waits for field 1.
+    expect(landProblem(map, city(rich, "red"), 4, 2)?.message).toBe(
       "This land opens when your city has 14 people. Open the nearer field first.",
     );
   });
 
   it("opens each field for free when the city grows into it", () => {
-    let state = withCity(running(), { population: LAND_FIELDS[0].people });
+    let state = withCity(
+      running(),
+      { population: LAND_FIELDS[0].people },
+      "red",
+    );
     const ticked = step(state, system, { type: "tick" });
     state = ticked.state;
-    expect(city(state).land).toBe(1);
+    expect(city(state, "red").land).toBe(1);
     expect(ticked.events).toContainEqual({
       type: "land.unlocked",
-      city: "green",
+      city: "red",
       payload: { field: 1, reason: "people", cost: 0 },
     });
-    state = withCity(state, { population: LAND_FIELDS[1].people });
-    expect(city(step(state, system, { type: "tick" }).state).land).toBe(2);
+    state = withCity(state, { population: LAND_FIELDS[1].people }, "red");
+    expect(city(step(state, system, { type: "tick" }).state, "red").land).toBe(
+      2,
+    );
   });
 
   it("can be bought early, one field at a time", () => {
-    let state = withCity(running(), { coins: 200 });
-    const bought = step(state, green, { type: "buyLand", payload: {} });
+    let state = withCity(running(), { coins: 200 }, "red");
+    const bought = step(state, red, buy(1));
     state = bought.state;
-    expect(city(state).land).toBe(1);
-    expect(city(state).coins).toBe(160);
+    expect(city(state, "red").land).toBe(1);
+    expect(city(state, "red").coins).toBe(160);
     expect(bought.events).toEqual([
       {
         type: "land.unlocked",
-        city: "green",
+        city: "red",
         payload: { field: 1, reason: "bought", cost: 40 },
       },
     ]);
-    state = step(state, green, { type: "buyLand", payload: {} }).state;
-    expect(city(state).land).toBe(2);
-    expect(city(state).coins).toBe(40);
-    expect(errorOf(state, green, { type: "buyLand", payload: {} })?.code).toBe(
-      "NOT_ALLOWED",
+    state = step(state, red, buy(2)).state;
+    expect(city(state, "red").land).toBe(2);
+    expect(city(state, "red").coins).toBe(40);
+    expect(errorOf(state, red, buy(2))?.message).toBe("All your land is open.");
+  });
+
+  it("never sells a different field from the one the student saw", () => {
+    const state = withCity(running(), { coins: 200 }, "red");
+    expect(errorOf(state, red, buy(2))?.message).toBe(
+      "Open the nearer field first.",
     );
+    // Two teammates tap at once: the second is refused, not sold field 2.
+    const once = step(state, red, buy(1)).state;
+    expect(errorOf(once, red, buy(1))).toEqual({
+      code: "NOT_ALLOWED",
+      message: "That land is already open.",
+    });
+  });
+
+  it("neither sells nor announces a field with no cells", () => {
+    // Green's second field would be all beside the woods, so it's home land.
+    const state = withCity(running(), { coins: 500, land: 1, population: 20 });
+    expect(errorOf(state, green, buy(2))?.message).toBe(
+      "All your land is open.",
+    );
+    const { state: next, events } = step(state, system, { type: "tick" });
+    expect(city(next).land).toBe(1);
+    expect(events.filter((e) => e.type === "land.unlocked")).toEqual([]);
   });
 
   it("needs the coins to buy", () => {
     const state = withCity(running(), { coins: 39 });
-    expect(errorOf(state, green, { type: "buyLand", payload: {} })?.code).toBe(
-      "CANT_AFFORD",
-    );
+    expect(errorOf(state, green, buy(1))?.code).toBe("CANT_AFFORD");
   });
 
   it("is all open in games saved before land unlocking", () => {
     const state = running();
     const { land: _gone, ...old } = city(state);
-    expect(landProblem(MAPS.classic, old, 12, 1)).toBeNull();
+    expect(landProblem(MAPS.classic, old, 9, 3)).toBeNull();
+    expect(landProblem(MAPS.classic, city(state), 9, 3)).not.toBeNull();
   });
 
   it("is on every city's public face, for the map", () => {
@@ -141,6 +194,17 @@ describe("land", () => {
     expect(view.cities.every((c) => c.land === 0)).toBe(true);
   });
 });
+
+const house: Building = {
+  id: "b9",
+  kind: "house",
+  x: 0,
+  y: 0,
+  level: 1,
+  running: true,
+  status: "ok",
+  lastOutput: {},
+};
 
 describe("moments", () => {
   // Ticks a running game to `tick` without anyone acting.
@@ -176,12 +240,50 @@ describe("moments", () => {
     expect(green0(start)?.kind).not.toBe(green0(start + MOMENT_EVERY)?.kind);
   });
 
-  it("show on the city's open land", () => {
-    for (let t = 0; t < 600; t++) {
-      const state = at(t);
-      const m = momentFor(state, city(state));
-      if (m) expect(fieldOf(MAPS.classic, "green", m.x, m.y)).toBe(0);
-    }
+  it.each(["classic", "nashville"] as const)(
+    "on %s, show on a home cell without a building, and stay put while one shows",
+    (mapId) => {
+      const map = MAPS[mapId];
+      const base = step(createGame(5, mapId), teacher, { type: "start" }).state;
+      for (const id of base.cityIds) {
+        const { hall } = map.cityInfo(id);
+        for (let tick = 0; tick < 1200; tick++) {
+          const m = momentFor({ ...base, tick }, city(base, id));
+          if (!m) continue;
+          expect(fieldOf(map, id, m.x, m.y)).toBe(0);
+          expect([m.x, m.y]).not.toEqual([hall.x, hall.y]);
+          // Opening a field doesn't move it.
+          const opened: CityState = { ...city(base, id), land: 2 };
+          expect(momentFor({ ...base, tick }, opened)).toEqual(m);
+          // A house on its cell does.
+          const built = {
+            ...city(base, id),
+            buildings: [
+              ...city(base, id).buildings,
+              { ...house, x: m.x, y: m.y },
+            ],
+          };
+          const moved = momentFor({ ...base, tick }, built);
+          expect([moved?.x, moved?.y]).not.toEqual([m.x, m.y]);
+        }
+      }
+    },
+  );
+
+  it("log what the city gained when its storage is nearly full", () => {
+    let tick = 0;
+    const kindAt = (t: number) => momentFor(at(t), city(at(t)))?.kind;
+    while (kindAt(tick) !== "harvest-help") tick++;
+    const state = withCity(at(tick), {
+      goods: { ...city(at(tick)).goods, food: STORAGE_CAP - 1.5 },
+    });
+    const moment = momentFor(state, city(state));
+    const result = step(state, green, {
+      type: "tapMoment",
+      payload: { startTick: moment?.startTick ?? 0 },
+    });
+    expect(result.events[0]?.payload.reward).toEqual({ food: 1.5 });
+    expect(city(result.state).goods.food).toBe(STORAGE_CAP);
   });
 
   it("give their bonus once, to the team that taps in time", () => {

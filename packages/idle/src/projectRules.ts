@@ -78,10 +78,9 @@ export function contribute(
     },
     completedTick: done ? state.tick : null,
   };
-  const projects = [
-    ...(state.projects ?? []).filter((p) => p !== existing),
-    project,
-  ];
+  const projects = existing
+    ? state.projects.map((p) => (p === existing ? project : p))
+    : [...(state.projects ?? []), project];
   const events: GameEvent[] = [
     {
       type: "project.contributed",

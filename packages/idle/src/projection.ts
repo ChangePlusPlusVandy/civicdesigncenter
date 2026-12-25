@@ -117,6 +117,8 @@ export interface Contribution {
   reflections: number;
   // Changes to the city's own policies.
   policies: number;
+  // Payments into civic projects, and studies started.
+  civic: number;
 }
 
 // A student in the game, for the teacher's roster.

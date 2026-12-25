@@ -4,7 +4,7 @@
 // on every device and replays exactly. See docs/IDLE-PROTOTYPE.md §Moments.
 
 import type { Bundle } from "./content.ts";
-import { fieldOf, fieldsOpen } from "./land.ts";
+import { fieldTiles } from "./land.ts";
 import { CITY_IDS, getMap, type CityId } from "./map.ts";
 import type { CityState, IdleState } from "./types.ts";
 
@@ -51,7 +51,7 @@ export interface Moment {
   startTick: number;
   // The last tick it can be tapped on.
   lastTick: number;
-  // Where it shows, on the city's open land.
+  // Where it shows, on the city's home land.
   x: number;
   y: number;
 }
@@ -60,7 +60,7 @@ export interface Moment {
 // moments are spread apart, so they don't all come at once.
 export function momentFor(
   state: Pick<IdleState, "mapId" | "tick" | "moments">,
-  city: Pick<CityState, "id"> & { land?: number },
+  city: Pick<CityState, "id" | "buildings">,
 ): Moment | null {
   const slot = Math.max(CITY_IDS.indexOf(city.id), 0);
   const offset = MOMENT_FIRST + ((slot * 37) % MOMENT_EVERY);
@@ -70,10 +70,14 @@ export function momentFor(
   if (state.tick - startTick >= MOMENT_TICKS) return null;
   if (state.moments?.[city.id] === startTick) return null;
   const map = getMap(state.mapId);
-  const tiles = map
-    .plotTiles(map.cityInfo(city.id))
-    .filter((t) => fieldOf(map, city.id, t.x, t.y) <= fieldsOpen(city));
-  const tile = tiles[(round * 7 + slot * 3) % tiles.length] ?? tiles[0];
+  // The home land, which is always open, so buying a field can't move a moment
+  // while it shows. Cells with a building on are skipped, the hall included.
+  const tiles = fieldTiles(map, city.id, 0);
+  const first = (round * 7 + slot * 3) % tiles.length;
+  const tile =
+    [...tiles.slice(first), ...tiles.slice(0, first)].find(
+      (t) => !city.buildings.some((b) => b.x === t.x && b.y === t.y),
+    ) ?? tiles[first];
   return {
     kind: round % 2 === 0 ? "trade-cart" : "harvest-help",
     startTick,

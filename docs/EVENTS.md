@@ -274,7 +274,8 @@ added `building.upgraded_all` and the `reward` on `goal.achieved`).
   sent is stored.
 - EVT-033: Display names never appear in a row. The server adds the actor's
   name to an event it sends only when the receiver is the teacher or the
-  actor's current city is the event's `city`.
+  actor's current city is the event's `city`. Every other receiver gets the
+  event without `participantId`.
 - EVT-034: Production, consumption and population changes on each tick are
   not logged per tick. City trends are kept in the game state
   (`history`) and exported with the season reports.
@@ -298,6 +299,8 @@ added `building.upgraded_all` and the `reward` on `goal.achieved`).
 
 Payload ids (`playerId`, `buildingId`, `offerId`) are strings from the game
 state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
+The `reward` of `moment.claimed` is what the city gained: a decimal when its
+storage was nearly full.
 
 | `type`                   | Actor           | Emitted when                                    | Payload                                                                                          |
 | ------------------------ | --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -333,7 +336,7 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)                              |
 | `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                                                |
 | `land.unlocked`          | player, system  | A city's next field of land opens               | `field` (1 or 2), `reason` (`people` or `bought`), `cost` (coins; 0 if grown)                    |
-| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (bundle)                            |
+| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (gained)                            |
 | `research.started`       | player          | A city starts studying an idea                  | `researchId`, `cost` (coins), `doneTick`                                                         |
 | `research.completed`     | system          | A study's time is up and the idea is learned    | `researchId`                                                                                     |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                                         |

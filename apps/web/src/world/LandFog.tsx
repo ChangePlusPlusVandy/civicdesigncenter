@@ -2,7 +2,14 @@
 // padlock, until they open. The viewer's own city also gets a tag saying
 // what opens each field.
 
-import { useContext } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import { Object3D, type InstancedMesh } from "three";
 import {
   LAND_FIELDS,
   fieldTiles,
@@ -11,10 +18,11 @@ import {
   type PublicCity,
 } from "@cs/idle";
 import { MapTag, type Label } from "./Labels";
-import { Box, Cylinder } from "./parts";
 import { MapContext, toWorld } from "./scene";
 
 const FIELDS = [1, 2] as const;
+const LOCK = "#7c847e";
+const SHACKLE_Y = 0.24;
 
 // The middle of a field, in world units, for its lock and tag.
 function centre(tiles: { x: number; y: number }[]): [number, number] {
@@ -23,52 +31,96 @@ function centre(tiles: { x: number; y: number }[]): [number, number] {
   return toWorld(x, y);
 }
 
-function Padlock({ position }: { position: [number, number, number] }) {
+type Spot = [x: number, y: number, z: number];
+
+const dummy = new Object3D();
+
+// One shape at many spots, drawn in a single call. A new city greys out a lot
+// of cells, and a mesh for each would slow small laptops down.
+function Copies({
+  spots,
+  tilt = 0,
+  children,
+}: {
+  spots: Spot[];
+  tilt?: number;
+  children: ReactNode;
+}) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    spots.forEach((spot, i) => {
+      dummy.position.set(...spot);
+      dummy.rotation.set(tilt, 0, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [spots, tilt]);
+  if (!spots.length) return null;
   return (
-    <group position={position}>
-      <Box size={[0.2, 0.16, 0.08]} color="#7c847e" />
-      <Cylinder
-        radius={0.06}
-        height={0.1}
-        position={[0, 0.16, 0]}
-        rotation={[Math.PI / 2, 0, 0]}
-        color="#7c847e"
-        sides={8}
-        shadow={false}
-      />
-    </group>
+    <instancedMesh
+      key={spots.length}
+      ref={ref}
+      args={[undefined, undefined, spots.length]}
+      receiveShadow
+    >
+      {children}
+    </instancedMesh>
   );
 }
 
 export function LandFog({ cities }: { cities: PublicCity[] }) {
   const map = useContext(MapContext);
+  // Projections arrive every tick; land opens a few times a game.
+  const locked = cities
+    .flatMap((city) =>
+      FIELDS.filter((field) => field > city.land).map(
+        (field) => `${city.id}-${field}`,
+      ),
+    )
+    .join(" ");
+  const { cells, bodies, shackles } = useMemo(() => {
+    const fields = locked
+      .split(" ")
+      .filter(Boolean)
+      .map((key) => {
+        const [id, field] = key.split("-");
+        return fieldTiles(map, id as CityId, Number(field) as 1 | 2);
+      })
+      .filter((tiles) => tiles.length);
+    const locks = fields.map(centre);
+    return {
+      cells: fields.flat().map(({ x, y }): Spot => {
+        const [wx, wz] = toWorld(x, y);
+        return [wx, 0.02, wz];
+      }),
+      bodies: locks.map(([x, z]): Spot => [x, 0.11, z]),
+      shackles: locks.map(([x, z]): Spot => [x, SHACKLE_Y, z]),
+    };
+  }, [locked, map]);
   return (
     <group>
-      {cities.flatMap((city) =>
-        FIELDS.filter((field) => field > city.land).map((field) => {
-          const tiles = fieldTiles(map, city.id, field);
-          if (!tiles.length) return null;
-          const [cx, cz] = centre(tiles);
-          return (
-            <group key={`${city.id}-${field}`}>
-              {tiles.map(({ x, y }) => {
-                const [wx, wz] = toWorld(x, y);
-                return (
-                  <Box
-                    key={`${x},${y}`}
-                    size={[0.98, 0.03, 0.98]}
-                    position={[wx, 0.005, wz]}
-                    color="#b9bfba"
-                    opacity={0.6}
-                    shadow={false}
-                  />
-                );
-              })}
-              <Padlock position={[cx, 0.03, cz]} />
-            </group>
-          );
-        }),
-      )}
+      <Copies spots={cells}>
+        <boxGeometry args={[0.98, 0.03, 0.98]} />
+        <meshStandardMaterial
+          color="#b9bfba"
+          roughness={0.85}
+          transparent
+          opacity={0.6}
+          depthWrite={false}
+        />
+      </Copies>
+      <Copies spots={bodies}>
+        <boxGeometry args={[0.2, 0.16, 0.08]} />
+        <meshStandardMaterial color={LOCK} roughness={0.85} flatShading />
+      </Copies>
+      <Copies spots={shackles} tilt={Math.PI / 2}>
+        <cylinderGeometry args={[0.06, 0.06, 0.1, 8]} />
+        <meshStandardMaterial color={LOCK} roughness={0.85} flatShading />
+      </Copies>
     </group>
   );
 }
