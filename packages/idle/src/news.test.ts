@@ -6,6 +6,9 @@ import { describe, expect, it } from "vitest";
 import { COMMONS, type BuildableKind } from "./content.ts";
 import { buildingRates, mapOf, placementProblem, regrowth } from "./economy.ts";
 import { LAND_FIELDS } from "./land.ts";
+import { CITY_POLICY_IDS } from "./policies.ts";
+import { PROJECTS } from "./projects.ts";
+import { RESEARCH_IDS } from "./research.ts";
 import type { CityId } from "./map.ts";
 import { NEWS, writeNews, type NewsItem } from "./news.ts";
 import { project, type RosterEntry } from "./projection.ts";
@@ -472,6 +475,125 @@ describe("the Town Crier over a whole game", () => {
     // Public facts only: never coins or goods.
     for (const item of [opened, story])
       expect(text(item as NewsItem)).not.toMatch(/coin|wood|clay/i);
+  });
+
+  it("keeps a policy's story true when it is switched back and forth", () => {
+    let state = running("classic");
+    const set = (on: boolean) => {
+      state = step(state, player("green"), {
+        type: "setCityPolicy",
+        payload: { policyId: "fishing-limits", on },
+      }).state;
+      return state.news?.filter((n) => n.topic === "policy") ?? [];
+    };
+    const [first] = set(true);
+    state = { ...state, tick: state.tick + 5 };
+    expect(set(false)).toEqual([
+      {
+        ...first,
+        tick: state.tick,
+        headline: "Green City drops Fishing limits",
+        why: "Fishing limits no longer applies there.",
+      },
+    ]);
+    for (let i = 0; i < 9; i++) set(i % 2 === 0);
+    expect(set(false).map((n) => n.headline)).toEqual([
+      "Green City drops Fishing limits",
+    ]);
+    // Once it is old, switching again is news again.
+    state = { ...state, tick: state.tick + NEWS.cooldown };
+    expect(set(true).map((n) => n.headline)).toEqual([
+      "Green City drops Fishing limits",
+      "Green City turns on Fishing limits",
+    ]);
+  });
+
+  it("speaks of a city, never to it, about projects, research and policies", () => {
+    const base = running("classic");
+    const say = (event: GameEvent, state = base) =>
+      writeNews(state, state, [event])[0]?.why ?? "";
+    const events: GameEvent[] = [
+      ...Object.entries(PROJECTS).map(([projectId, def]) => ({
+        type: "project.completed" as const,
+        payload: { projectId, owner: def.scope === "city" ? "green" : null },
+      })),
+      ...RESEARCH_IDS.map((researchId) => ({
+        type: "research.started" as const,
+        city: "green" as const,
+        payload: { researchId },
+      })),
+      ...CITY_POLICY_IDS.map((policyId) => ({
+        type: "city.policy_changed" as const,
+        city: "green" as const,
+        payload: { policyId, before: false, after: true },
+      })),
+    ];
+    for (const event of events) {
+      expect(say(event)).not.toBe("");
+      expect(say(event)).not.toMatch(/\byours?\b|\byou\b/i);
+    }
+    // A class rule that already does the same thing leaves it nothing to do.
+    expect(
+      say(
+        {
+          type: "city.policy_changed",
+          city: "green",
+          payload: { policyId: "fishing-limits", before: false, after: true },
+        },
+        { ...base, policies: ["river-protection"] },
+      ),
+    ).toBe(
+      "River Protection already limits docks in every town, so this changes nothing for now.",
+    );
+  });
+
+  it("doesn't blame farm runoff the Water Treatment Plant stops", () => {
+    let state = running("classic");
+    const bank = mapOf(state).citiesBordering("river")[0] as CityId;
+    state = rich(state, bank);
+    const map = mapOf(state);
+    const spot = map.plotTiles(map.cityInfo(bank)).find(
+      ({ x, y }) =>
+        !placementProblem(map, city(state, bank), "farm", x, y) &&
+        buildingRates(state, {
+          id: "f",
+          kind: "farm",
+          level: 1,
+          x,
+          y,
+          running: true,
+          status: "ok",
+          lastOutput: {},
+        }).riverPollution > 0,
+    );
+    if (!spot) throw new Error("no riverside spot");
+    state = step(state, player(bank), {
+      type: "build",
+      payload: { kind: "farm", x: spot.x, y: spot.y },
+    }).state;
+    const why = (projects: IdleState["projects"]) => {
+      const at = (pollution: number): IdleState => ({
+        ...state,
+        projects,
+        commons: {
+          ...state.commons,
+          river: { ...state.commons.river, pollution },
+        },
+      });
+      return writeNews(at(9), at(11), [])[0]?.why;
+    };
+    expect(why([])).toContain("Runoff from 1 farm");
+    expect(
+      why([
+        {
+          id: "water-treatment",
+          owner: null,
+          paid: {},
+          shares: {},
+          completedTick: 1,
+        },
+      ]),
+    ).toContain("Smoke from riverside towns");
   });
 
   it("replays to exactly the same feed", () => {

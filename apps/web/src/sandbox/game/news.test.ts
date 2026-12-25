@@ -37,10 +37,14 @@ describe("the Town Crier feed", () => {
       story("collapsed:river"),
       story("goal:red:first-farm", { city: "red" }),
       story("goal:blue:first-farm", { city: "blue" }),
+      story("project:transit-line:all", { topic: "project" }),
+      story("project:library:red", { topic: "project", city: "red" }),
+      story("project:library:blue", { topic: "project", city: "blue" }),
       story("low:river:fish:0.5", { topic: "nature" }),
     ];
     expect(withoutToasts(news, "red").map((n) => n.id)).toEqual([
       "goal:blue:first-farm",
+      "project:library:blue",
       "low:river:fish:0.5",
     ]);
   });

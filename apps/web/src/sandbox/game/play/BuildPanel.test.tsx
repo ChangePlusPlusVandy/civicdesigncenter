@@ -29,11 +29,13 @@ describe("SpotPicker", () => {
     const open = spots.filter((spot) => spot.includes('aria-label="Build'));
     const closed = spots.filter((spot) => !open.includes(spot));
     expect(open.length).toBeGreaterThan(0);
-    // The town hall stands on one spot.
-    expect(closed).toHaveLength(1);
+    expect(open.length + closed.length).toBe(16);
+    expect(closed.length).toBeGreaterThan(0);
     for (const spot of open) expect(spot).not.toContain("tabindex");
-    expect(closed[0]).toContain('tabindex="-1"');
-    expect(closed[0]).toContain('aria-disabled="true"');
-    expect(closed[0]).not.toContain(" disabled");
+    for (const spot of closed) {
+      expect(spot).toContain('tabindex="-1"');
+      expect(spot).toContain('aria-disabled="true"');
+      expect(spot).not.toContain(" disabled");
+    }
   });
 });

@@ -47,7 +47,7 @@ const TOASTED = [
 ];
 
 // The stories the live region may read out on this student's screen: those
-// without a toast. A goal has one only in the city that reached it.
+// without a toast. A goal or a city's own project has one only in that city.
 export function withoutToasts(
   news: readonly NewsItem[],
   myCity: CityId,
@@ -55,7 +55,8 @@ export function withoutToasts(
   return news.filter(
     (item) =>
       !TOASTED.some((start) => item.key.startsWith(start)) &&
-      !(item.topic === "goal" && item.city === myCity),
+      !(item.topic === "goal" && item.city === myCity) &&
+      !(item.topic === "project" && (!item.city || item.city === myCity)),
   );
 }
 

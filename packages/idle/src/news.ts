@@ -34,8 +34,8 @@ import {
   round3,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap } from "./map.ts";
-import { CITY_POLICIES, type CityPolicyId } from "./policies.ts";
-import { PROJECTS, type ProjectId } from "./projects.ts";
+import { CITY_POLICIES, coveredBy, type CityPolicyId } from "./policies.ts";
+import { PROJECTS, riverCare, type ProjectId } from "./projects.ts";
 import { RESEARCH, RESEARCH_BRANCHES, type ResearchId } from "./research.ts";
 import type {
   Building,
@@ -160,18 +160,36 @@ export function writeNews(
   return chosen;
 }
 
-// The state with this change's stories added to its feed.
+// The state with this change's stories added to its feed. A city policy
+// switched again while its story is recent changes that story in place: the
+// feed keeps saying what is true now, and switching back and forth can't push
+// other news out.
 export function addNews(
   before: IdleState,
   after: IdleState,
   events: GameEvent[],
 ): IdleState {
   const fresh = writeNews(before, after, events);
-  if (!fresh.length) return after;
-  return {
-    ...after,
-    news: [...(after.news ?? []), ...fresh].slice(-NEWS.keep),
-  };
+  const ctx = context(before, after);
+  const switched = new Map(
+    events
+      .filter((event) => event.type === "city.policy_changed")
+      .flatMap((event) => fromEvent(ctx, event))
+      .map((draft) => [draft.key, draft]),
+  );
+  if (!fresh.length && !switched.size) return after;
+  const news = (after.news ?? []).map((item) => {
+    const draft = switched.get(item.key);
+    if (!draft || after.tick - item.tick >= NEWS.cooldown) return item;
+    return {
+      ...item,
+      tick: after.tick,
+      season: after.season,
+      headline: draft.headline,
+      why: draft.why,
+    };
+  });
+  return { ...after, news: [...news, ...fresh].slice(-NEWS.keep) };
 }
 
 // ---------------------------------------------------------------------------
@@ -472,6 +490,11 @@ function fromEvent(ctx: Context, event: GameEvent): Draft[] {
   }
 }
 
+// An effect written for the city's own students, said about that city.
+function inCity(ctx: Context, cityId: CityId, effect: string): string {
+  return effect.replace("your city", ctx.city(cityId));
+}
+
 function projectStory(
   ctx: Context,
   id: ProjectId,
@@ -495,7 +518,7 @@ function projectStory(
           `The shared ${def.name} is open`,
         ]),
     why: owner
-      ? `The town paid the last of its price. ${def.effect.replace("your city", ctx.city(owner))}`
+      ? `The town paid the last of its price. ${inCity(ctx, owner, def.effect)}`
       : `The towns paid the last of its price together. ${def.effect}`,
   };
 }
@@ -513,9 +536,34 @@ function researchStory(ctx: Context, cityId: CityId, id: ResearchId): Draft {
       `${ctx.city(cityId)} starts studying ${def.name}`,
       `${ctx.city(cityId)} bets on ${def.name}`,
     ]),
-    why: `It's on the ${RESEARCH_BRANCHES[def.branch].name} path. ${def.effect}`,
+    why: `It's on the ${RESEARCH_BRANCHES[def.branch].name} path. What it brings once learned: ${inCity(ctx, cityId, def.effect)}`,
   };
 }
+
+// What each city policy does, said about another town, and what is left of it
+// while a Town Meeting rule already does the same (coveredBy).
+const POLICY_NEWS: Record<
+  CityPolicyId,
+  { why: string; covered?: (rule: string) => string }
+> = {
+  "renewable-subsidy": {
+    why: "While the town pays for cleaner machines, its clay pits and copper mines pollute less.",
+    covered: (rule) =>
+      `${rule} already cleans up mines and pits in every town, so this changes nothing for now.`,
+  },
+  "quiet-nights": {
+    why: "Machines stop at night: people are happier, but its clay pits and copper mines make less.",
+    covered: (rule) =>
+      `Machines stop at night, so people are happier. ${rule} already slows mines and pits in every town.`,
+  },
+  "fishing-limits": {
+    why: "Its docks catch less, so the river the towns share recovers faster.",
+    covered: (rule) =>
+      `${rule} already limits docks in every town, so this changes nothing for now.`,
+  },
+  "low-taxes": { why: "The town collects less, and people are happier." },
+  "high-taxes": { why: "The town collects more, and people are grumpier." },
+};
 
 function policyStory(
   ctx: Context,
@@ -524,6 +572,8 @@ function policyStory(
   on: boolean,
 ): Draft {
   const def = CITY_POLICIES[id];
+  const { why, covered } = POLICY_NEWS[id];
+  const rule = coveredBy(ctx.after, id);
   const key = `policy:${cityId}:${id}`;
   return {
     priority: 35,
@@ -534,7 +584,11 @@ function policyStory(
     headline: on
       ? `${ctx.city(cityId)} turns on ${def.name}`
       : `${ctx.city(cityId)} drops ${def.name}`,
-    why: on ? def.summary : `${def.name} no longer applies there.`,
+    why: !on
+      ? `${def.name} no longer applies there.`
+      : rule && covered
+        ? covered(POLICIES[rule].name)
+        : why,
   };
 }
 
@@ -926,6 +980,7 @@ function riverStories(ctx: Context, events: GameEvent[]): Draft[] {
     // Where the dirt comes from: smoke drifting in from each riverside
     // town, or runoff from farms on the bank.
     const drift = new Map<CityId, number>();
+    const care = riverCare(after);
     let runoff = 0;
     let farms = 0;
     for (const id of banks) {
@@ -935,7 +990,7 @@ function riverStories(ctx: Context, events: GameEvent[]): Draft[] {
         const rates = working(building)
           ? buildingRates(after, building)
           : undefined;
-        if (rates?.riverPollution) {
+        if (rates?.riverPollution && care.runoff) {
           runoff += rates.riverPollution;
           farms += 1;
         }
