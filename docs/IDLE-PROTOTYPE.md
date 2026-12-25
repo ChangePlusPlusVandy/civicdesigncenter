@@ -480,7 +480,8 @@ and its thresholds, and `storyCues.test.ts` checks them.
 - **Looks, not rules.** Each building gets one of 4 small colour variants from
   its ID, so every device draws the same city. Materials have a roughness and
   metalness per surface (plaster, brick, tile, wood, glass, metal), and the
-  style stays low-poly.
+  style stays low-poly. A home is drawn in two draw calls at most (its
+  walls and roofs, and its lit windows), so a map full of homes stays fast.
 - **Reduced motion and weak devices.** With reduced motion the smoke and smog
   hold still. Each city draws its smoke in one instanced mesh of at most 56
   puffs (24 on devices with 4 or fewer CPU cores) plus at most 8 smog clouds
