@@ -139,8 +139,10 @@ spec in `packages/idle/src/map.ts`.
   With reduced motion the camera and card stay still.
 - **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
-  (pseudonymous, for research), or everything as JSON. CSVs defuse text a
-  spreadsheet would run as a formula.
+  (pseudonymous, for research), or everything as JSON. The event log keeps
+  each reflection's text (EVT-008), and the JSON download holds the roster,
+  with names, beside the log. CSVs defuse text a spreadsheet would run as a
+  formula.
 
 ## The commons, and proof the lesson works
 

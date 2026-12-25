@@ -145,8 +145,11 @@ Status: Implemented in the facilitator console.
 - REQ-060: The teacher MUST be able to download, per game, the event log
   (`events.csv`) and the per-round snapshots (`snapshots.csv`) as CSV files
   (EVENTS §5.3).
-- REQ-061: Exports MUST identify players only by pseudonymous
-  `participant_id`.
+- REQ-061: Research exports MUST identify players only by pseudonymous
+  `participant_id`: the main game's `events.csv` and `snapshots.csv`, and the
+  sandbox's event log. The sandbox's activity, reflection and JSON downloads
+  name students, for the teacher's own records
+  ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) §For the teacher).
 
 ## 4. Non-functional requirements
 
@@ -159,7 +162,7 @@ Status: Implemented in the facilitator console.
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                                               |
 | REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                                      |
 | REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA. The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles. A tab list or radio group is one Tab stop; arrow keys move the choice. |
-| REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username. Logs use pseudonymous IDs (EVENTS §2).                                                                           |
+| REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username and, in the sandbox, reflection answers. Logs use pseudonymous IDs (EVENTS §2).                                   |
 | REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                                            |
 | REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                                   |
 | REQ-110 | Cost          | All hosting and services MUST run on free tiers or stakeholder-provided infrastructure.                                                                                                            |
