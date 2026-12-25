@@ -384,7 +384,7 @@ ticks):
   80% of the plain score).
 - High taxes end with 2.2 (The Valley) to 3.4 (Nashville) times the coins
   of low taxes, and 6 to 11 less happiness (the test asks for more than 5).
-- Quiet nights make sharing cities 6 to 7 happier. The bots use few mines,
+- Quiet nights make sharing cities 5 to 8 happier. The bots use few mines,
   so the output cut barely costs them. A city that depends on copper would
   pay more.
 
