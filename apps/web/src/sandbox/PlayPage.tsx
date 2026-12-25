@@ -387,6 +387,7 @@ function PlayView({
               selected={selected}
               placementCells={placementCells}
               quarterTurns={quarterTurns}
+              ambience={!muted}
               onTileHover={setHovered}
               onTileClick={handleTileClick}
             />
