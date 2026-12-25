@@ -174,7 +174,8 @@ export function JoinPage() {
             seat on another device.
           </li>
           <li>
-            Your teacher puts you on a team, one of the cities on the map.
+            You are put on a team, one of the cities on the map. Your teacher
+            can move you.
           </li>
           <li>The first round starts when your teacher starts the game.</li>
         </ul>

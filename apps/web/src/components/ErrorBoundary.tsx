@@ -43,8 +43,7 @@ export function ErrorScreen() {
           Something went wrong on this screen
         </h1>
         <p className="mt-3 text-lg leading-7">
-          Games are kept on the server, so nothing is lost. Reload to pick up
-          where you left off.
+          Your game is kept on the server. Reload to pick up where you left off.
         </p>
         <Button
           size="lg"
