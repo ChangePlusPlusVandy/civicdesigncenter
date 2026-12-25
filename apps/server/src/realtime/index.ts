@@ -184,29 +184,46 @@ export class Realtime {
   private async onConnection(socket: Socket) {
     const data = socket.data as SocketData;
     const { gameId } = data.session;
+    // Join before loading, so a change during the load still arrives.
+    const joined = Promise.resolve(socket.join(roomsOf(data.session)));
+    // A kick or move that landed between sign-in and the join is found by a
+    // second look. Actions wait for it, so none runs with credentials the
+    // server has withdrawn (ARCH-026, ARCH-035). If the look fails, the
+    // socket is closed and the client reconnects.
+    const rechecked = joined
+      .then(() => this.recheck(socket))
+      .catch((error: unknown) => {
+        console.error("socket recheck failed:", errorKind(error));
+        if (data.session.kind === "player") data.session.revoked = true;
+        socket.disconnect(true);
+      });
     if (this.options.onAction) {
       const handle = this.options.onAction;
       socket.on(GAME_SOCKET_EVENTS.action, (raw: unknown, ack?: unknown) => {
-        handle(
-          data.session,
-          raw,
-          typeof ack === "function" ? (ack as ActionAck) : () => {},
+        void rechecked.then(() =>
+          handle(
+            data.session,
+            raw,
+            typeof ack === "function" ? (ack as ActionAck) : () => {},
+          ),
         );
       });
     }
     socket.on("disconnect", () => {
       if (this.socketsIn(rooms.game(gameId)).length === 0) {
+        // Nothing of the game is kept once its last socket leaves.
         this.views.delete(gameId);
+        clearTimeout(this.presence.get(gameId));
+        this.presence.delete(gameId);
       } else {
         this.refreshPresence(gameId);
       }
     });
-    // Join before loading, so a change during the load still arrives.
-    await socket.join(roomsOf(data.session));
+    await joined;
     const [snapshot, roster] = await Promise.all([
       this.options.loadSnapshot(gameId),
       this.options.loadRoster(gameId),
-      this.recheck(socket),
+      rechecked,
     ]);
     if (!snapshot || !roster || !socket.connected) return;
 
@@ -313,7 +330,7 @@ export class Realtime {
 
   // Projects once per audience, not per socket.
   private send(gameId: number, sockets: Socket[], onlyNewRoom = false) {
-    const { scenario, roster, snapshot } = this.viewOf(gameId);
+    const { scenario, roster, snapshot } = this.views.get(gameId) ?? {};
     if (!scenario || !roster || !snapshot) return;
     const isConnected = (participantId: string) =>
       this.nsp.adapter.rooms.has(rooms.player(gameId, participantId));

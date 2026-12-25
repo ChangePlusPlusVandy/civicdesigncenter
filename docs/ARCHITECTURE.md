@@ -170,7 +170,8 @@ socket contract (`Audience`, event names, connect error codes) is
   `SESSION_SECRET`. A new player is put on the smallest team (RULE-021).
   Joining is refused after the game ends, for a kicked player, and for a new
   player while the room is locked. The server limits joins per IP address,
-  and wrong PINs per name and per IP address. Status: Implemented.
+  and wrong PINs per player (per name when no player has it) and per IP
+  address. An IPv6 /64 counts as one address. Status: Implemented.
 - ARCH-031: The token is an opaque random value; it carries no data. The
   server hashes it and reads the session's `gameId`, `participantId`, `teamId`
   and `role` from the `players` row. `role` defaults to `seat`.
