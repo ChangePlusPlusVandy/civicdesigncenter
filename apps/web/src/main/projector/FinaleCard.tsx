@@ -43,9 +43,7 @@ export function FinaleCard({
         shown && rise && "animate-finale-in",
       )}
     >
-      <p className="text-[0.9em] font-semibold tracking-[0.3em] text-muted-foreground uppercase">
-        The end
-      </p>
+      <p className="text-[0.9em] font-medium text-muted-foreground">The end</p>
       <h2
         id="finale-title"
         className="text-[2em] leading-[1.15] font-semibold tracking-tight"
