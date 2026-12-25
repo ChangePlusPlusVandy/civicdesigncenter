@@ -92,7 +92,8 @@ describe("Home (REQ-001)", () => {
   });
 });
 
-describe("Join (REQ-002, REQ-011, REQ-012)", () => {
+// REQ-012 (the PIN, then the city view) needs a browser: e2e/requirements.spec.ts.
+describe("Join (REQ-002, REQ-011)", () => {
   it("asks for the game code and a name of at most 24 characters", () => {
     const html = text(inRouter(<JoinPage />));
     expect(html).toContain("Game code");
