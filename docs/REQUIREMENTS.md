@@ -102,6 +102,12 @@ LC2's player screen: only the trading, for a student's own device.
   once, and with reduced motion it shows without movement. Opening a page
   mid-phase shows no card. When the auction results first appear, the
   projector SHOULD reveal them one lot at a time, after the card has gone.
+- REQ-039: When a building is placed while a map is open, the projector, the
+  city view and the teacher's map SHOULD show it landing: it pops up from its
+  cell and a puff of dust spreads out and fades, in under 1 s. The building
+  never fades, the dust is hidden from screen readers and takes no focus, and
+  with reduced motion the building shows at once with no dust. Buildings
+  already on the map when the page opens show without it.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
