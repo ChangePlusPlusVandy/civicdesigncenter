@@ -57,6 +57,9 @@ spec in `packages/idle/src/map.ts`.
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
   skipped.
+- **Buildings land with a puff of dust.** A new building pops up with a
+  ring of dust that spreads out and fades in under a second (not with
+  reduced motion).
 - **An advisor** suggests the single most useful next step ("Start with food:
   a Farm feeds your people"), with a button that does it. Problems come first
   (hunger, full homes, no workers, pollution, a used-up river); ideas can be
