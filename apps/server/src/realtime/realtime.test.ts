@@ -54,8 +54,10 @@ let http: HttpServer;
 let realtime: Realtime;
 let url: string;
 const sockets: Socket[] = [];
-const ids = { game: 0, redPlayer: "" };
+const ids = { game: 0, green: 0, redPlayer: "" };
 let state: GameState;
+// Runs once, between a player's sign-in and the moment their socket joins.
+let afterSignIn: (() => Promise<unknown>) | null = null;
 
 beforeAll(async () => {
   db = await createTestDb();
@@ -71,6 +73,9 @@ beforeAll(async () => {
   await p(game.game_id, red.team_id, "red-2");
   await p(game.game_id, green.team_id, "green-1");
   await p(game.game_id, null, "lobby-1");
+  ids.green = green.team_id;
+  await p(game.game_id, red.team_id, "late-move");
+  await p(game.game_id, red.team_id, "late-kick");
   await p(other.game_id, otherRed.team_id, "other-red");
   await makePlayer(db, game.game_id, {
     token_hash: hashToken("kicked"),
@@ -84,11 +89,18 @@ beforeAll(async () => {
 
   http = createServer();
   const getDb = (): Db => db;
+  const signIn = anyOf(playerTokenAuth(getDb), testStaff);
   realtime = new Realtime(new Server(http), {
-    authenticate: anyOf(playerTokenAuth(getDb), testStaff),
+    authenticate: async (handshake) => {
+      const session = await signIn(handshake);
+      const change = afterSignIn;
+      afterSignIn = null;
+      await change?.();
+      return session;
+    },
     loadSnapshot: snapshotLoader(getDb),
     loadRoster: rosterLoader(getDb),
-    // Echoes the session, standing in for the action pipeline (#19, #25).
+    // Echoes the session, standing in for the action pipeline.
     onAction: (session, raw, ack) => ack({ session, raw }),
   });
   await new Promise<void>((resolve) => http.listen(0, resolve));
@@ -133,6 +145,15 @@ const stateAt = (socket: Socket, version: number) =>
     socket.on(GAME_SOCKET_EVENTS.state, check);
   });
 
+// Resolves once everything the server sent this socket before now has
+// arrived: one connection delivers in order, so the ack comes after any
+// earlier state message. Used to show that a message was not sent, without
+// guessing how long to wait for it.
+const drained = (socket: Socket) =>
+  socket.emitWithAck(GAME_SOCKET_EVENTS.action, { type: "ping" });
+
+// A fixed wait, for tests that check something did NOT happen and have no
+// message to wait for. Prefer the round trip above where one exists.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 describe("auth middleware (ARCH-080)", () => {
@@ -217,7 +238,7 @@ describe("broadcast (ARCH-020, ARCH-021)", () => {
     expect(JSON.stringify(g!.state)).not.toContain("99");
     expect(t!.state).toMatchObject({ audience: "teacher" });
 
-    await settle();
+    await drained(otherGame.socket);
     expect(otherGame.received).toHaveLength(1); // only its connect message
   });
 
@@ -244,6 +265,65 @@ describe("action hook", () => {
   });
 });
 
+describe("closing a player's sockets (ARCH-038)", () => {
+  it("tells each socket why before it closes it", async () => {
+    const old = join({ token: "red-1" });
+    await old.first;
+    const events: unknown[] = [];
+    old.socket.once(GAME_SOCKET_EVENTS.closed, (message: unknown) =>
+      events.push(message),
+    );
+    const closed = new Promise<void>((resolve) =>
+      old.socket.once("disconnect", (reason) => {
+        events.push(reason);
+        resolve();
+      }),
+    );
+
+    expect(realtime.disconnectPlayer(ids.game, ids.redPlayer)).toBeGreaterThan(
+      0,
+    );
+
+    await closed;
+    // A re-join is the default reason (ARCH-035).
+    expect(events).toEqual([{ reason: "REPLACED" }, "io server disconnect"]);
+  });
+});
+
+describe("a change while a player signs in", () => {
+  const update = (token: string, set: Partial<typeof players.$inferInsert>) =>
+    db
+      .update(players)
+      .set(set)
+      .where(eq(players.token_hash, hashToken(token)));
+
+  it("shows a moved player only the new team", async () => {
+    afterSignIn = () => update("late-move", { team_id: ids.green });
+    const { received, first } = join({ token: "late-move" });
+    await first;
+    await settle();
+    expect(new Set(received.map((m) => m.state.cityId))).toEqual(
+      new Set(["green"]),
+    );
+  });
+
+  it("shows a kicked player nothing", async () => {
+    afterSignIn = () => update("late-kick", { kicked_at: new Date() });
+    const { socket, received } = join({ token: "late-kick" });
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("the kicked player was not disconnected")),
+        2000,
+      );
+      socket.once("disconnect", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    expect(received).toEqual([]);
+  });
+});
+
 describe("re-join (ARCH-035)", () => {
   it("disconnects sockets opened with the previous token", async () => {
     const old = join({ token: "red-1" });
@@ -252,7 +332,7 @@ describe("re-join (ARCH-035)", () => {
       old.socket.once("disconnect", resolve),
     );
 
-    // What the re-join endpoint (#24) does: overwrite the hash (ARCH-033),
+    // What the re-join endpoint does: overwrite the hash (ARCH-033),
     // then close the old sockets.
     await db
       .update(players)

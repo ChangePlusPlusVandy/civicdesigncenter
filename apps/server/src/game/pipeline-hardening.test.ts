@@ -1,4 +1,4 @@
-// Pipeline hardening (#25): the per-game lock, the conditional snapshot
+// The pipeline's guarantees: the per-game lock, the conditional snapshot
 // update, de-duplication, can(), rejected-attempt logging and rehydration
 // (ARCHITECTURE §4, §7). Calls the action handler directly on an in-memory
 // database; pipeline.test.ts covers the same pipeline over real sockets.
@@ -311,6 +311,33 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
       client_action_id: "f-1",
       payload: { fromTeam: "red", toTeam: "green", fromBefore: 4 },
     });
+    expect((await snapshotOf(gameId)).version).toBe(0);
+  });
+
+  it("refuses an action that waited while its player was kicked", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    const first = send(await sessionOf(demo, "blue"), gift("k-1"));
+    const waiting = send(red, gift("k-2"));
+    red.revoked = true; // what disconnectPlayer does to a live socket
+    expect(await first).toEqual({ ok: true, version: 1 });
+    expect(await waiting).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect((await snapshotOf(gameId)).version).toBe(1);
+  });
+
+  it("refuses a teacher who does not own the game (ARCH-041)", async () => {
+    const { gameId, send } = await setup();
+    const stranger = { kind: "teacher", gameId, teacherId: "other" } as const;
+    for (const [type, payload] of [
+      ["endGame", {}],
+      ["lockRoom", { locked: true }],
+    ] as const) {
+      const action = { clientActionId: `s-${type}`, type, payload };
+      expect(await send(stranger, action)).toEqual({
+        ok: false,
+        code: "FORBIDDEN",
+      });
+    }
     expect((await snapshotOf(gameId)).version).toBe(0);
   });
 

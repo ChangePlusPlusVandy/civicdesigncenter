@@ -6,7 +6,7 @@ import { useEventLog } from "./useEventLog";
 
 type Props = { live: TeacherLive; gameId: number };
 
-// #26: what the server sent and logged, as it is. It holds every sealed bid,
+// REQ-048: what the server sent and logged, as it is. It holds every sealed bid,
 // so it stays shut while bids are hidden (REQ-046).
 export function DebugTab({
   hideBids,
