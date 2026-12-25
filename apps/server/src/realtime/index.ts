@@ -4,7 +4,7 @@
 
 import { eq } from "drizzle-orm";
 import type { Namespace, Server, Socket } from "socket.io";
-import { project, type GameState, type Projection } from "@cs/engine";
+import type { GameState, Projection } from "@cs/engine";
 import {
   GAME_SOCKET_EVENTS,
   type Audience,
@@ -15,6 +15,7 @@ import {
 import { games, snapshots } from "../db/drizzle-schema.ts";
 import type { Authenticator, Db, Handshake, SocketSession } from "./auth.ts";
 import { scenarioOf } from "../game/scenarios.ts";
+import { projectionOf } from "./projections.ts";
 import { roomInfo, type Roster, type RosterLoader } from "./roster.ts";
 import { rooms } from "./rooms.ts";
 
@@ -327,7 +328,7 @@ export class Realtime {
       if (receivers.length === 0) continue;
       const message: StateMessage<Projection> = {
         version: snapshot.version,
-        state: project(scenario, snapshot.state, audience),
+        state: projectionOf(scenario, snapshot.state, audience),
         room,
       };
       for (const socket of receivers) {

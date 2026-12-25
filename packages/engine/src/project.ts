@@ -22,7 +22,10 @@ import type {
 // state (ARCH-023). Every projection except the teacher's is built field by
 // field from an allow-list, so sealed bids (ARCH-024) and anything added later
 // stay out of the other audiences' projections until a projection names them.
-// Each projection is a fresh copy and never shares objects with `state`.
+// A projection is a new top-level object whose leaves may be `state`'s own
+// objects: the engine never mutates a state (reduce.ts) and nothing mutates a
+// projection, so copying them would only cost time on every broadcast. What a
+// client receives is the projection serialized as JSON, unchanged by this.
 
 export type TeacherProjection = { audience: "teacher" } & GameState;
 
@@ -97,9 +100,6 @@ type ProjectionFor<A extends Audience> = Extract<
   { audience: A["kind"] }
 >;
 
-// GameState is plain JSON (types.ts), so a JSON round trip copies it.
-const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-
 export function project<A extends Audience>(
   scenario: Scenario,
   state: GameState,
@@ -113,9 +113,9 @@ export function project(
   switch (audience.kind) {
     case "teacher":
       // Full state, including every sealed bid (ARCH-024).
-      return { audience: "teacher", ...copy(state) };
+      return { audience: "teacher", ...state };
     case "projector":
-      return copy({
+      return {
         audience: "projector",
         ...progress(state),
         cities: Object.fromEntries(
@@ -127,14 +127,14 @@ export function project(
         features: state.features,
         buildings: state.buildings.filter((b) => b.cell),
         gifts: state.gifts.map(({ round, from, to }) => ({ round, from, to })),
-      });
+      };
     case "team":
     case "player":
-      return copy({
+      return {
         audience: audience.kind,
         ...progress(state),
         ...cityView(scenario, state, audience.cityId),
-      });
+      };
   }
 }
 
