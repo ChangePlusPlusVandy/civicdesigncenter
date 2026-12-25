@@ -38,7 +38,7 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
   return (
     <select
       className={cn(
-        "h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+        "h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
         className,
       )}
       {...props}
@@ -148,7 +148,7 @@ export function Modal({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-m-2 rounded-lg p-2 text-muted-foreground hover:bg-secondary"
+          className="-m-2 rounded-lg p-2 text-muted-foreground hover:bg-secondary pointer-coarse:p-3"
         >
           <X className="size-5" aria-hidden="true" />
         </button>
@@ -211,7 +211,7 @@ export function Notices({
           type="button"
           onClick={() => onDismiss(n.id)}
           className={cn(
-            "animate-toast-in pointer-events-auto max-w-lg rounded-xl border bg-card px-4 py-2.5 text-left text-sm font-medium shadow-lg",
+            "animate-toast-in pointer-events-auto max-w-lg rounded-xl border pointer-coarse:min-h-11 bg-card px-4 py-2.5 text-left text-sm font-medium shadow-lg",
             n.tone === "good" && "border-positive/40 text-positive",
             n.tone === "bad" && "border-destructive/40 text-destructive",
           )}

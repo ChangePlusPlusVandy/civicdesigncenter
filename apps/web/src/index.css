@@ -71,6 +71,20 @@
   input {
     font: inherit;
   }
+
+  /* No double-tap zoom on controls, so a tap on an iPad or phone acts at
+     once and a quick second tap does not zoom the page (REQ-101). */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
 }
 
 html {
@@ -181,6 +195,9 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
+  /* The visible height on iPad and phone browsers, whose toolbars cover
+     part of 100vh. */
+  min-height: 100dvh;
   margin: 0;
   background: var(--background);
   color: var(--foreground);

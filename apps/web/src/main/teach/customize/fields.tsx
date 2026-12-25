@@ -54,7 +54,7 @@ export function Num({ k, className }: { k: string; className?: string }) {
         aria-describedby={problem ? `${fieldId(k)}-error` : undefined}
         title={changed ? `Changed from ${String(original)}` : undefined}
         className={cn(
-          "h-10 w-18 px-2 text-center text-sm tabular-nums",
+          "h-10 w-18 px-2 text-center text-sm tabular-nums pointer-coarse:h-11 pointer-coarse:text-base",
           NO_SPINNER,
           changed && "border-warn bg-warn-soft font-semibold",
           problem && "border-destructive bg-card",
@@ -141,7 +141,10 @@ export function NameField({
         onChange={(e) => set(k, e.target.value)}
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${fieldId(k)}-error` : undefined}
-        className={cn("h-10 text-sm", problem && "border-destructive")}
+        className={cn(
+          "h-10 text-sm pointer-coarse:h-11 pointer-coarse:text-base",
+          problem && "border-destructive",
+        )}
       />
       <FieldError id={`${fieldId(k)}-error`}>{problem}</FieldError>
     </div>
