@@ -108,9 +108,8 @@ describe("Join (REQ-002, REQ-011, REQ-012)", () => {
     expect(PlayerNameSchema.safeParse("x".repeat(25)).success).toBe(false);
   });
 
-  // REQ-012 says a join opens the city view; the app first shows the PIN
-  // with a "Go to my city" link (ARCH-030). Spec and code disagree.
-  it.todo("opens the city view on success (REQ-012): a PIN screen comes first");
+  // REQ-012 (store the token, show the PIN, then the city view) needs the
+  // form driven through a join, so it is tested in JoinPage.test.tsx.
 });
 
 describe("City view (REQ-003)", () => {
