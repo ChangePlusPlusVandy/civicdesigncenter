@@ -273,7 +273,7 @@ The map picks a render tier when it opens, from what the browser reports
   ratio 1.25; an iPad mini (744 px), or one that reports 4 cores, gets low.
 - The join page's background map always draws in the low tier. Its clouds
   cast no shadow, so its shadows are drawn once.
-- If the map can't draw 24 frames a second after the first 5 s, it drops
+- If the map can't draw 22 frames a second after the first 5 s, it drops
   one tier at a time (high to medium to low). Time with the page hidden or
   the map off screen doesn't count. With reduced motion, where the map draws
   only on changes, it draws non-stop for about 3 s after settling and after

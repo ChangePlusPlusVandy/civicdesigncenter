@@ -88,7 +88,7 @@ describe("TierJudge", () => {
   });
 
   it("is content with the ambient clock on any screen", () => {
-    for (const hz of [50, 59.94, 60, 75, 90, 120, 144])
+    for (const hz of [48, 50, 59.94, 60, 75, 90, 120, 144])
       expect(draw(new TierJudge(true), ambientMs(hz), 30), `${hz} Hz`).toBe(0);
   });
 

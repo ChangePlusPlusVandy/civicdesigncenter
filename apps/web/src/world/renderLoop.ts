@@ -26,10 +26,10 @@ export function ambientDue(now: number, last: number, fps: number): boolean {
   return now - last >= 1000 / fps - 4;
 }
 
-// Slower than this and the map drops a render tier (quality.ts): most of the
-// ambient rate, but no more than the 25 a second that 50 and 75 Hz screens
-// make of it.
-export const SLOW_FPS = AMBIENT_FPS * 0.8;
+// Slower than this and the map drops a render tier (quality.ts). The ambient
+// clock can only draw on a display frame, so a 48 or 50 Hz screen makes 24 or
+// 25 a second of it: this sits below both.
+export const SLOW_FPS = 22;
 // How long the map is timed for each verdict. One frame counts for at most
 // LONGEST_MS of it, so a pause (the page hidden, the map off screen) can't
 // stand in for the frames a verdict needs.
