@@ -269,7 +269,10 @@ socket contract (`Audience`, event names, connect error codes) is
 
 - ARCH-060: Unknown `/api/*` paths return `404 { error: "not_found" }`.
 - ARCH-061: In production the server serves `apps/web/dist` and leaves `/api`
-  and `/socket.io` to their handlers.
+  and `/socket.io` to their handlers. Files under `/assets/` have content
+  hashes in their names and MUST be sent with
+  `Cache-Control: public, max-age=31536000, immutable`; `index.html` MUST NOT
+  be marked immutable, so a deploy reaches browsers on the next load.
 - ARCH-062: CORS, for HTTP and Socket.IO, allows only the server's own
   origin and the origins in `CORS_ORIGINS`. An entry may hold one `*` between
   two fixed parts of a host label, to match this project's Vercel previews.

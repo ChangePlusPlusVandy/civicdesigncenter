@@ -52,6 +52,16 @@ export function createApp({
 
   if (webDist && existsSync(webDist)) {
     const indexHtml = path.join(webDist, "index.html");
+    // Vite puts a content hash in every file name under assets/, so a browser
+    // can keep them for a year without asking again (ARCH-061). index.html
+    // keeps the default revalidation so a deploy is picked up at once.
+    app.use(
+      "/assets",
+      express.static(path.join(webDist, "assets"), {
+        immutable: true,
+        maxAge: "1y",
+      }),
+    );
     app.use(express.static(webDist));
     // SPA fallback: client-side routes get index.html; /api and /socket.io are left alone.
     app.get(/^(?!\/(?:api|socket\.io)(?:\/|$)).*/, (_req, res) => {

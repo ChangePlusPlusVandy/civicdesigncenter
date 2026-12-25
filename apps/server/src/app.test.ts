@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,6 +18,8 @@ beforeAll(async () => {
     path.join(webDist, "index.html"),
     "<!doctype html><title>spa</title>",
   );
+  mkdirSync(path.join(webDist, "assets"));
+  writeFileSync(path.join(webDist, "assets", "index-abc123.js"), "export {};");
   server = createApp({
     webDist,
     isAllowedOrigin: parseCorsOrigins(
@@ -52,6 +54,19 @@ describe("server app", () => {
     const res = await fetch(`${baseUrl}/play/ABC123`);
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("<title>spa</title>");
+  });
+
+  it("lets browsers keep hashed assets but revalidate index.html (ARCH-061)", async () => {
+    const asset = await fetch(`${baseUrl}/assets/index-abc123.js`);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("cache-control")).toBe(
+      "public, max-age=31536000, immutable",
+    );
+
+    for (const route of ["/", "/city/ABC123"]) {
+      const page = await fetch(baseUrl + route);
+      expect(page.headers.get("cache-control")).not.toContain("immutable");
+    }
   });
 
   it("does not serve the SPA for socket.io paths", async () => {
