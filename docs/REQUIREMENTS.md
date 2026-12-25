@@ -150,7 +150,7 @@ Status: Implemented in the facilitator console.
 | ------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and phones. |
 | REQ-101 | Layout        | Every view MUST be usable at 1366×768 (Chromebook) and at tablet size. Player views SHOULD be usable at 360 px wide.                                                             |
-| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped. The map MUST render with DOM or SVG, not WebGL.                                                                             |
+| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The map MUST render with DOM or SVG, not WebGL.                              |
 | REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (load test #30).                                                                                              |
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                             |
 | REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                    |
