@@ -102,6 +102,13 @@ LC2's player screen: only the trading, for a student's own device.
   once, and with reduced motion it shows without movement. Opening a page
   mid-phase shows no card. When the auction results first appear, the
   projector SHOULD reveal them one lot at a time, after the card has gone.
+  Once the game has ended, the projector SHOULD show a closing card with
+  whole-class totals from its projection: the round reached, buildings
+  running, gifts given, people and pollution in all cities, what nature has
+  left of each resource against the start, and why the game ended if nature
+  ran out. It MUST NOT rank or name cities (§1: no win state). The card
+  rises in after the title card only when the game ended while the page was
+  open; a page opened after the end shows it at once, without movement.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The

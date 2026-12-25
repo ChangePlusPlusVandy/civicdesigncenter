@@ -5,6 +5,10 @@ import { PHASES } from "./look";
 // How long a phase's title card stays up (REQ-038).
 export const PHASE_CARD_MS = 2600;
 
+// Why the game ended when nature ran out (RULE-090).
+export const NATURE_GONE =
+  "Nature has nothing left to take. Talk about what happened.";
+
 // A card shows when the phase changes while the page is open: not on the
 // first state (opening the page mid-phase), and not for the lobby.
 export function phaseChanged(previous: Phase | null, phase: Phase): boolean {
@@ -21,7 +25,7 @@ export function phaseCardText(
     title: PHASES[phase].name,
     line:
       phase === "ended" && state.endReason === "resources_exhausted"
-        ? "Nature has nothing left to take. Talk about what happened."
+        ? NATURE_GONE
         : PHASES[phase].student,
   };
 }
