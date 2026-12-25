@@ -222,7 +222,9 @@ describe("breakdownFor", () => {
     expect(notes("clay").join(" ")).toContain("Steam Engines: +25%");
     expect(notes("pollution").join(" ")).toContain("Renewable subsidy: −40%");
     const coins = breakdownFor("coins", city, "running");
-    expect(coins.adds[0]?.notes.join(" ")).toContain("High taxes: taxes bring in +40%");
+    expect(coins.adds[0]?.notes.join(" ")).toContain(
+      "High taxes: taxes bring in +40%",
+    );
     expect(coins.takes.map((line) => line.text)).toEqual(["Renewable subsidy"]);
     const food = breakdownFor("food", city, "running");
     expect(food.adds.map((line) => line.text)).toContain(
