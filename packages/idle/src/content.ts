@@ -300,7 +300,8 @@ export type PolicyId =
   | "clean-air"
   | "forest-reserve"
   | "park-fund"
-  | "free-trade";
+  | "free-trade"
+  | "industry-limits";
 
 // Each policy's name and what it changes, shown when voting.
 export const POLICIES: Record<PolicyId, { name: string; summary: string }> = {
@@ -326,6 +327,11 @@ export const POLICIES: Record<PolicyId, { name: string; summary: string }> = {
   "free-trade": {
     name: "Free Trade",
     summary: "The market stops charging a fee on buying and selling.",
+  },
+  "industry-limits": {
+    name: "Industry Limits",
+    summary:
+      "No city may start Heavy industry research past tier 1. What's already learned stays.",
   },
 };
 

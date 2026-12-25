@@ -21,6 +21,7 @@ import {
 } from "./content.ts";
 import { CITY_IDS, type CommonsId } from "./map.ts";
 import { PROJECT_IDS } from "./projects.ts";
+import { RESEARCH_IDS } from "./research.ts";
 import { isPlainText } from "./text.ts";
 
 // Bumped whenever a payload's shape changes (EVT-010).
@@ -49,6 +50,7 @@ const phase = z.enum(["lobby", "running", "paused", "meeting", "ended"]);
 const speed = z.union(SPEEDS.map((s) => z.literal(s)));
 const level = z.int().min(1).max(MAX_LEVEL);
 const projectId = z.enum(PROJECT_IDS);
+const researchId = z.enum(RESEARCH_IDS);
 
 // Coins plus goods, for costs and trade offers. Always whole amounts.
 const bundle = z.strictObject({
@@ -125,6 +127,7 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     }),
   ),
   intent("contribute", z.strictObject({ projectId, give: bundle })),
+  intent("research", z.strictObject({ researchId })),
   bare("start"),
   bare("pause"),
   bare("resume"),
@@ -220,6 +223,12 @@ export const EVENT_SCHEMAS = {
     projectId,
     owner: cityId.nullable(),
   }),
+  "research.started": z.strictObject({
+    researchId,
+    cost: count,
+    doneTick: count,
+  }),
+  "research.completed": z.strictObject({ researchId }),
   "teacher.player_moved": z.strictObject({
     playerId: id,
     before: cityId,

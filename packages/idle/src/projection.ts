@@ -21,6 +21,7 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
 import { projectViews, type ProjectView } from "./projectView.ts";
+import { researchViews, type ResearchView } from "./researchView.ts";
 import type {
   ActiveEvent,
   Building,
@@ -159,6 +160,8 @@ export interface Projection {
   leaderboards: Leaderboard[];
   // Civic projects. Everyone sees every project: they are public builds.
   projects: ProjectView[];
+  // Every city's research. Public: choices are for everyone to see.
+  research: ResearchView[];
 }
 
 function publicCity(
@@ -371,5 +374,6 @@ export function project(
     events: state.events,
     leaderboards: leaderboards(cities),
     projects: projectViews(state),
+    research: researchViews(state),
   };
 }

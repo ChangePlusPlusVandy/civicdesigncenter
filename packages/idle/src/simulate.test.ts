@@ -25,6 +25,7 @@ import {
   projectRemaining,
   type ProjectId,
 } from "./projects.ts";
+import { researchProblem, RESEARCH, type ResearchId } from "./research.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { CityState, GameEvent, IdleState, Intent } from "./types.ts";
 
@@ -61,8 +62,8 @@ function upgradeFirst(city: CityState, kinds: BuildableKind[]): Intent | null {
 }
 
 // Pays spare coins and goods into civic projects: the river's plant first,
-// then the city's library, the tram and the monument. Keeps enough back to
-// keep growing.
+// then the city's library, the tram and the monument. Keeps 200 coins and
+// 40 of each good back, to keep growing and studying.
 const PROJECT_ORDER: ProjectId[] = [
   "water-treatment",
   "library",
@@ -80,7 +81,7 @@ function chipIn(state: IdleState, city: CityState): Intent | null {
     )) {
       const spare =
         key === "coins"
-          ? city.coins - 120
+          ? city.coins - 200
           : city.goods[key as keyof CityState["goods"]] - 40;
       const amount = Math.min(left ?? 0, Math.floor(spare));
       if (amount >= 1) gift[key as keyof Bundle] = amount;
@@ -91,50 +92,89 @@ function chipIn(state: IdleState, city: CityState): Intent | null {
   return null;
 }
 
+// The next idea on the list the city may study now, if any.
+function nextIdea(
+  state: IdleState,
+  city: CityState,
+  path: ResearchId[],
+): ResearchId | undefined {
+  return path.find((id) => researchProblem(state, city, id) === null);
+}
+
+// Studies the next idea on its list when it can spare the coins.
+function studyNext(
+  state: IdleState,
+  city: CityState,
+  path: ResearchId[],
+  reserve: number,
+): Intent | null {
+  const next = nextIdea(state, city, path);
+  if (!next || city.coins < RESEARCH[next].cost + reserve) return null;
+  return { type: "research", payload: { researchId: next } };
+}
+const GREEN_PATH: ResearchId[] = [
+  "clean-kilns",
+  "careful-harvest",
+  "public-health",
+  "solar-power",
+  "night-school",
+];
+const INDUSTRY_PATH: ResearchId[] = ["steam-engines", "big-nets", "factories"];
+
 // Grows steadily, runs extractors only while nature is healthy, builds parks.
-const sustainable: Strategy = (state, city) => {
-  const fish = state.commons.river.stocks.fish ?? 0;
-  const dock = city.buildings.find((b) => b.kind === "fishing-dock");
-  // Rest the dock while the river recovers.
-  if (dock && dock.running === fish < 100) {
-    if (dock.running || fish > 130) {
-      return { type: "toggle", payload: { buildingId: dock.id } };
+// `path` is the research it follows; it saves for ideas up to tier
+// `saveFor` before paying into projects.
+const sharing =
+  (path: ResearchId[], saveFor = 2): Strategy =>
+  (state, city) => {
+    const fish = state.commons.river.stocks.fish ?? 0;
+    const dock = city.buildings.find((b) => b.kind === "fishing-dock");
+    // Rest the dock while the river recovers.
+    if (dock && dock.running === fish < 100) {
+      if (dock.running || fish > 130) {
+        return { type: "toggle", payload: { buildingId: dock.id } };
+      }
     }
-  }
-  if (city.population >= housing(city) - 1) {
-    const house = buildAnywhere(state, city, "house");
-    if (house) return house;
-  }
-  // Cities without woods (like Blue) have to buy their wood.
-  if (city.goods.wood < 15 && city.coins > 60) {
-    return { type: "marketBuy", payload: { good: "wood", amount: 15 } };
-  }
-  if (count(city, "farm") < 1 + Math.floor(city.population / 5)) {
-    const farm = buildAnywhere(state, city, "farm");
-    if (farm) return farm;
-  }
-  if (count(city, "lumber-camp") < 1) {
-    const camp = buildAnywhere(state, city, "lumber-camp");
-    if (camp) return camp;
-  }
-  if (count(city, "fishing-dock") < 1 && fish > 120) {
-    const dock = buildAnywhere(state, city, "fishing-dock");
-    if (dock) return dock;
-  }
-  if (count(city, "clay-pit") < 1) {
-    const pit = buildAnywhere(state, city, "clay-pit");
-    if (pit) return pit;
-  }
-  if (city.pollution > 3 || count(city, "park") < 1) {
-    const park = buildAnywhere(state, city, "park");
-    if (park) return park;
-  }
-  const gift = chipIn(state, city);
-  if (gift) return gift;
-  if (city.goods.wood > 120)
-    return { type: "marketSell", payload: { good: "wood", amount: 20 } };
-  return null;
-};
+    if (city.population >= housing(city) - 1) {
+      const house = buildAnywhere(state, city, "house");
+      if (house) return house;
+    }
+    // Cities without woods (like Blue) have to buy their wood.
+    if (city.goods.wood < 15 && city.coins > 60) {
+      return { type: "marketBuy", payload: { good: "wood", amount: 15 } };
+    }
+    if (count(city, "farm") < 1 + Math.floor(city.population / 5)) {
+      const farm = buildAnywhere(state, city, "farm");
+      if (farm) return farm;
+    }
+    if (count(city, "lumber-camp") < 1) {
+      const camp = buildAnywhere(state, city, "lumber-camp");
+      if (camp) return camp;
+    }
+    if (count(city, "fishing-dock") < 1 && fish > 120) {
+      const dock = buildAnywhere(state, city, "fishing-dock");
+      if (dock) return dock;
+    }
+    if (count(city, "clay-pit") < 1) {
+      const pit = buildAnywhere(state, city, "clay-pit");
+      if (pit) return pit;
+    }
+    if (city.pollution > 3 || count(city, "park") < 1) {
+      const park = buildAnywhere(state, city, "park");
+      if (park) return park;
+    }
+    const idea = studyNext(state, city, path, 20);
+    if (idea) return idea;
+    // Saves up for the next idea before paying into projects.
+    const next = nextIdea(state, city, path);
+    const saving = next !== undefined && RESEARCH[next].tier <= saveFor;
+    const gift = saving ? null : chipIn(state, city);
+    if (gift) return gift;
+    if (city.goods.wood > 120)
+      return { type: "marketSell", payload: { good: "wood", amount: 20 } };
+    return null;
+  };
+const sustainable = sharing(GREEN_PATH);
 
 // Grabs everything it can and never stops a building.
 const greedy: Strategy = (state, city) => {
@@ -156,6 +196,8 @@ const greedy: Strategy = (state, city) => {
     const farm = buildAnywhere(state, city, "farm");
     if (farm) return farm;
   }
+  const idea = studyNext(state, city, INDUSTRY_PATH, 0);
+  if (idea) return idea;
   if (city.coins > 80 && city.goods.copper < 8) {
     return { type: "marketBuy", payload: { good: "copper", amount: 8 } };
   }
@@ -314,5 +356,47 @@ describe.each(MAP_IDS)("civic projects on the %s map", (mapId) => {
     const { state, riverCollapsed } = play(greedy, 450, mapId);
     expect(state.projects).toEqual([]);
     expect(riverCollapsed).toBe(true);
+  });
+});
+
+// Research (docs/IDLE-PROTOTYPE.md §Research): the same sharing class,
+// studying Green growth or Heavy industry. Industry makes more, so it pays
+// for the water plant sooner; green keeps nature healthier.
+describe.each(MAP_IDS)("research on the %s map", (mapId) => {
+  const done = (state: IdleState, id: ProjectId) =>
+    state.projects.find((p) => p.id === id && p.owner === null)
+      ?.completedTick ?? Infinity;
+  const health = (state: IdleState) => state.regionHistory.at(-1)?.health ?? 0;
+
+  it("industry builds sooner; green keeps nature healthier", () => {
+    const green = play(sharing(GREEN_PATH), 600, mapId);
+    const industry = play(sharing(INDUSTRY_PATH), 600, mapId);
+    expect(green.riverCollapsed).toBe(false);
+    expect(industry.riverCollapsed).toBe(false);
+    expect(done(industry.state, "water-treatment")).toBeLessThan(
+      done(green.state, "water-treatment"),
+    );
+    expect(health(green.state)).toBeGreaterThan(health(industry.state) + 5);
+    // Every city got past tier 1 of its branch within the period.
+    for (const [game, idea] of [
+      [green, "careful-harvest"],
+      [industry, "big-nets"],
+    ] as const) {
+      for (const id of game.state.cityIds)
+        expect(game.state.research[id]?.done, `${id} ${idea}`).toContain(idea);
+    }
+  });
+
+  it("a class that saves for research reaches tier 3 in a class period", () => {
+    for (const [path, top] of [
+      [GREEN_PATH, "solar-power"],
+      [INDUSTRY_PATH, "factories"],
+    ] as const) {
+      const { state } = play(sharing(path, 3), 450, mapId);
+      const learned = state.cityIds.filter((id) =>
+        state.research[id]?.done.includes(top),
+      );
+      expect(learned.length, top).toBeGreaterThanOrEqual(2);
+    }
   });
 });

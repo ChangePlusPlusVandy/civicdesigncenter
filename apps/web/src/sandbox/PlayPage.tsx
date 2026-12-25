@@ -38,6 +38,7 @@ import {
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
 import { ProjectsPanel } from "@/sandbox/game/play/ProjectsPanel";
+import { ResearchPanel } from "@/sandbox/game/play/ResearchPanel";
 import { ProjectCard } from "@/sandbox/game/ProjectCard";
 import {
   clearSession,
@@ -663,7 +664,10 @@ function PlayView({
               ) : tab === "trade" ? (
                 <TradePanel game={state} city={city} run={run} />
               ) : tab === "civic" ? (
-                <ProjectsPanel game={state} city={city} run={run} />
+                <div className="space-y-6">
+                  <ResearchPanel game={state} city={city} run={run} />
+                  <ProjectsPanel game={state} city={city} run={run} />
+                </div>
               ) : (
                 <CityPanel game={state} city={city} events={game.events} />
               )}

@@ -10,6 +10,7 @@ import type {
 } from "./content.ts";
 import type { CityId, CommonsId, MapId } from "./map.ts";
 import type { ProjectId } from "./projects.ts";
+import type { ResearchId } from "./research.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
 // over.
@@ -131,6 +132,13 @@ export interface ProjectState {
   completedTick: number | null;
 }
 
+// A city's research (research.ts): ideas learned, in order, and the one
+// being studied with the tick it finishes on.
+export interface CityResearch {
+  done: ResearchId[];
+  current: { id: ResearchId; doneTick: number } | null;
+}
+
 // A teacher-triggered event and the tick it ends on.
 export interface ActiveEvent {
   kind: EventKind;
@@ -161,6 +169,8 @@ export interface IdleState {
   reflections: Reflection[];
   // Civic projects with at least one payment, in the order first paid.
   projects: ProjectState[];
+  // Each city's research. A city that never studied has no entry.
+  research: Partial<Record<CityId, CityResearch>>;
 }
 
 // What a student can ask to do for their own city.
@@ -177,7 +187,8 @@ export type PlayerIntent =
   | { type: "cancelTrade"; payload: { offerId: string } }
   | { type: "vote"; payload: { policyId: PolicyId; yes: boolean } }
   | { type: "reflect"; payload: { season: number; text: string } }
-  | { type: "contribute"; payload: { projectId: ProjectId; give: Bundle } };
+  | { type: "contribute"; payload: { projectId: ProjectId; give: Bundle } }
+  | { type: "research"; payload: { researchId: ResearchId } };
 
 // What the teacher can ask to do for the whole game.
 export type TeacherIntent =
