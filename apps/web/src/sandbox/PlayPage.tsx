@@ -54,6 +54,11 @@ import { advise, type Tip } from "@/sandbox/game/advisor";
 import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/sandbox/game/play/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
+import {
+  DemandChip,
+  previewLine,
+  useZoneMarks,
+} from "@/sandbox/game/play/ZoneHints";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
@@ -304,6 +309,8 @@ function PlayView({
     [placing, city, map],
   );
 
+  useZoneMarks({ map, city, placing, hovered, selected });
+
   async function handleTileClick(tile: Tile) {
     if (!placing) {
       setSelected(tile);
@@ -330,9 +337,14 @@ function PlayView({
   const hint = placing
     ? hovered
       ? (placementProblem(map, city, placing, hovered.x, hovered.y)?.message ??
-        (hasBonusAt(map, placing, hovered.x, hovered.y)
-          ? `Tap to build here. ${BUILDINGS[placing].bonus?.text}`
-          : `Tap to build your ${BUILDINGS[placing].name} here.`))
+        [
+          hasBonusAt(map, placing, hovered.x, hovered.y)
+            ? `Tap to build here. ${BUILDINGS[placing].bonus?.text}`
+            : `Tap to build your ${BUILDINGS[placing].name} here.`,
+          previewLine(city, placing, hovered.x, hovered.y),
+        ]
+          .filter(Boolean)
+          .join(" "))
       : `Tap a green tile to build your ${BUILDINGS[placing].name}. Esc to cancel.`
     : null;
 
@@ -498,6 +510,7 @@ function PlayView({
                 value={city.pollution}
                 tone={city.pollution >= 8 ? "warn" : undefined}
               />
+              <DemandChip city={city} />
             </div>
           </div>
           {tutorial.step ? (

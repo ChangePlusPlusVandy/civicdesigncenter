@@ -186,6 +186,47 @@ in `packages/idle/src/content.ts`.
   `NOT_FOUND` when the city has none of that kind, `MAX_LEVEL` when all are
   at level 3, and `CANT_AFFORD` when it can't pay for even one.
 
+## Where you build
+
+Where a building goes matters, so students learn zoning: keep homes near
+parks and away from pits and mines, and put farms and industry together.
+The rules are in `packages/idle/src/zoning.ts` and the numbers in
+`content.ts`. Only a city's own buildings count.
+
+- **Next door (adjacency).** Two buildings are next door when they share a
+  side (the four cells up, down, left and right, as LC2 counts neighbors for
+  the river and woods). Each rule counts at most 2 neighbors:
+
+  | Building                | Next to                 | Effect, per neighbor              |
+  | ----------------------- | ----------------------- | --------------------------------- |
+  | Houses                  | Park                    | +2 happiness for the city         |
+  | Houses                  | Clay Pit or Copper Mine | −3 happiness for the city         |
+  | Farm                    | Farm                    | +10% food from that farm          |
+  | Clay Pit or Copper Mine | Clay Pit or Copper Mine | −10% pollution from that building |
+
+  Happiness from homes' neighbors shows as "Homes next to parks" and "Homes
+  next to pits and mines" and is capped at +10 and −10. Food and pollution
+  changes are named effects on the building; they multiply with its level,
+  passed policies and diminishing returns.
+
+- **A park nearby (coverage).** A park looks after the homes within 2 steps
+  of it, counting along rows and columns (a diamond). Each house with no
+  park in reach costs the city 2 happiness, down to −10 ("Homes with no park
+  nearby"). Less happiness means less tax, so uncovered homes pay less. The
+  game adds no new building for this: parks are the service building.
+- **Seeing it.** While placing, the map marks spots that would help (green
+  dot) or hurt (orange dot) the buildings next door and draws a blue diamond
+  around every park's reach (and around the spot under the pointer when
+  placing a park). The hint and the spot picker name each effect, such as
+  "+2 happy from Park next door". A building's info lists its effects, and a
+  selected park shows its ring.
+- **Homes or jobs (demand).** The HUD says what the city needs, from its
+  people, homes and worker places: "Need more homes" when every home is full,
+  "Need more jobs" when 4 or more people have no job (the same line as the
+  "People need jobs" happiness reason), "Need more people to fill jobs" when
+  there are more worker places than people, and otherwise "Homes and jobs are
+  balanced". It is only a summary: it changes nothing by itself.
+
 ## The commons, and proof the lesson works
 
 The river (fish) and the two woods (wood, animals) regrow logistically:
