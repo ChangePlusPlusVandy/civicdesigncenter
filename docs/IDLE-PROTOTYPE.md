@@ -125,7 +125,10 @@ once per map.
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses (with reduced
-  motion it keeps a still ring), and it can be skipped.
+  motion it keeps a still ring), and it can be skipped. While a step points
+  at the Build list or the tabs, building something keeps the panel on the
+  Build list instead of opening the new building's details, so the next
+  step's control is in view.
 - **Buildings land with a puff of dust.** A new building pops up with a
   ring of dust that spreads out and fades in under a second (not with
   reduced motion).

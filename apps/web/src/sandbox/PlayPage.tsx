@@ -65,7 +65,7 @@ import {
 } from "@/sandbox/game/play/ZoneHints";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/lib/sound";
-import { useTutorial } from "@/sandbox/game/tutorial";
+import { useTutorial, type TutorialTarget } from "@/sandbox/game/tutorial";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { moveChoice } from "@/lib/roving";
@@ -81,6 +81,13 @@ const WorldCanvas = lazy(() =>
 );
 
 type Tab = "build" | "market" | "trade" | "civic" | "city";
+
+// Tutorial steps that point at the Build list or the tabs.
+const TUTORIAL_LIST_TARGETS: TutorialTarget[] = [
+  "build-farm",
+  "build-house",
+  "city-tab",
+];
 const TABS: { id: Tab; label: string }[] = [
   { id: "build", label: "Build" },
   { id: "market", label: "Market" },
@@ -346,7 +353,12 @@ function PlayView({
     );
     if (built) {
       setPlacing(null);
-      setSelected(tile);
+      // During the tutorial's build and City tab steps, stay on the tabs so
+      // the next step ("build Houses the same way", "open the City tab") is
+      // right there; otherwise show the new building's details.
+      if (tutorial.step && TUTORIAL_LIST_TARGETS.includes(tutorial.step.target))
+        setTab("build");
+      else setSelected(tile);
     }
   }
 

@@ -516,10 +516,9 @@ test.describe("sandbox on classroom devices", () => {
       }
       await expect(ana.getByText(/Farm built/)).toBeVisible();
       await expect(tutorial).toContainText("Make room for more people");
-      // The new farm's details open in the panel; close them.
-      await expectTouchTargets(ana, device, `${name} building details`);
-      await shot(ana, info, `${name}-play-details`);
-      await press(ana.getByRole("button", { name: "Close" }), device);
+      // During the tutorial the Build list stays, so the next step's
+      // Houses are right there.
+      await expect(ana.getByRole("button", { name: /^House/ })).toBeVisible();
 
       // And a house from the spot picker.
       await press(ana.getByRole("button", { name: /^House/ }), device);
@@ -528,13 +527,28 @@ test.describe("sandbox on classroom devices", () => {
       await expectTouchTargets(ana, device, `${name} spot picker`);
       await press(spot, device);
       await expect(ana.getByText(/Houses? built/)).toBeVisible();
-      await press(ana.getByRole("button", { name: "Close" }), device);
+      // The next step points at the City tab, which is still showing.
+      await expect(tutorial).toContainText("See how your city feels");
+      await expect(
+        ana.getByRole("tab", { name: "City", exact: true }),
+      ).toBeVisible();
 
       // Skip the rest of the tutorial; the advisor takes over.
       await press(
         tutorial.getByRole("button", { name: "Skip tutorial" }),
         device,
       );
+      // The farm's details open from "Your buildings"; close them.
+      await press(
+        ana.getByRole("button", { name: /^Farm, level 1, / }),
+        device,
+      );
+      await expect(
+        ana.getByRole("button", { name: /^Upgrade to level 2/ }),
+      ).toBeVisible();
+      await expectTouchTargets(ana, device, `${name} building details`);
+      await shot(ana, info, `${name}-play-details`);
+      await press(ana.getByRole("button", { name: "Close" }), device);
       const advisor = ana.getByRole("region", { name: "Advisor" });
       await expect(advisor).toBeVisible();
       await expectNoSideways(ana, `${name} advisor`);
