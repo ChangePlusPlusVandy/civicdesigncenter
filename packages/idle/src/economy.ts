@@ -5,6 +5,7 @@ import {
   COMMONS,
   COST_GROWTH,
   GOODS,
+  JOBLESS_LIMIT,
   LEVEL_HAPPINESS,
   LEVEL_HOUSING,
   LEVEL_OUTPUT,
@@ -22,6 +23,7 @@ import {
   type Good,
 } from "./content.ts";
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
+import { buildingAdjacency, zoningHappiness } from "./zoning.ts";
 import type {
   Building,
   CityState,
@@ -253,8 +255,10 @@ export interface Rates {
   riverPollution: number;
   takes?: { commons: CommonsId; stock: string; amount: number };
   bonusActive: boolean;
-  // Named changes to its goods, such as diminishing returns.
+  // Named changes to its goods, such as diminishing returns or a farm next
+  // door, and to its pollution, such as industry next door.
   effects: OutputEffect[];
+  pollutionEffects: OutputEffect[];
 }
 
 // What a running building makes per tick, after its level, bonus, the
@@ -268,8 +272,15 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   const ownerId = map.cityAt(building.x, building.y)?.id;
   const owner = ownerId ? state.cities[ownerId] : undefined;
   const effects: OutputEffect[] = [];
+  const pollutionEffects: OutputEffect[] = [];
   const softCap = owner ? softCapEffect(owner, building) : null;
   if (softCap) effects.push(softCap);
+  // Adjacency (zoning.ts): neighbors that change goods or pollution.
+  for (const effect of owner ? buildingAdjacency(owner, building) : []) {
+    const named = { source: effect.source, percent: effect.amount };
+    if (effect.stat === "output") effects.push(named);
+    if (effect.stat === "pollution") pollutionEffects.push(named);
+  }
 
   let outputFactor = outputScale;
   let pollutionFactor = pollutionScale;
@@ -302,6 +313,8 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   }
 
   for (const effect of effects) outputFactor *= 1 + effect.percent / 100;
+  for (const effect of pollutionEffects)
+    pollutionFactor *= 1 + effect.percent / 100;
 
   const output: Partial<Record<Good, number>> = {};
   for (const good of GOODS) {
@@ -340,7 +353,15 @@ export function buildingRates(state: IdleState, building: Building): Rates {
     }
   }
 
-  return { output, pollution, riverPollution, takes, bonusActive, effects };
+  return {
+    output,
+    pollution,
+    riverPollution,
+    takes,
+    bonusActive,
+    effects,
+    pollutionEffects,
+  };
 }
 
 // How many people the city's homes hold.
@@ -412,9 +433,11 @@ export function happinessFactors(state: IdleState, city: CityState): Factor[] {
   if (city.population >= housing(city)) {
     factors.push({ label: "Crowded homes", value: -10 });
   }
-  if (city.population - jobs(city) >= 4) {
+  if (city.population - jobs(city) >= JOBLESS_LIMIT) {
     factors.push({ label: "People need jobs", value: -5 });
   }
+  // Adjacency and coverage of homes (zoning.ts).
+  factors.push(...zoningHappiness(city));
   if (state.events.some((event) => event.kind === "festival")) {
     factors.push({ label: "Festival", value: 15 });
   }

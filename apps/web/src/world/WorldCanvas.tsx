@@ -58,6 +58,7 @@ import {
   usePrefersReducedMotion,
 } from "./scene";
 import { Settlements } from "./Settlements";
+import { CoverageRings } from "./CoverageRings";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
 
 // Locked, angled orthographic camera: 45° around the map, 55° down. Steep
@@ -643,6 +644,7 @@ export function WorldCanvas({
               <StaticShadows cities={cities} commons={commons} />
             )}
             <LabelTracker labels={labels} elements={labelElements} />
+            {interactive ? <CoverageRings /> : null}
             {interactive ? (
               <TileMarkers
                 hovered={hovered}

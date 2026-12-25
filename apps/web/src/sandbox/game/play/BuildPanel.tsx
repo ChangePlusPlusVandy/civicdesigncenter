@@ -17,6 +17,12 @@ import {
   softCapFactor,
   upgradeAllPlan,
   upgradeCost,
+  buildingAdjacency,
+  coverageEffect,
+  effectText,
+  isCovered,
+  placementPreview,
+  COVERAGE,
   type BuildableKind,
   type Building,
   type GameMap,
@@ -29,6 +35,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CostChips } from "../ui";
+import { previewTone, ZoneEffects } from "./ZoneHints";
 
 export type Run = (intent: ClientIntent, success?: string) => Promise<boolean>;
 
@@ -71,7 +78,8 @@ export function SpotPicker({
         Where should the {BUILDINGS[kind].name} go?
       </p>
       <p className="text-xs text-muted-foreground">
-        Tap a green spot here or on the map. ✨ marks a bonus.
+        Tap a green spot here or on the map. ✨ marks a bonus; ＋ helps the
+        buildings next door and − hurts them.
       </p>
       <div
         className="mx-auto mt-2 grid w-fit gap-1"
@@ -82,6 +90,10 @@ export function SpotPicker({
             (b) => b.x === tile.x && b.y === tile.y,
           );
           const problem = placementProblem(map, city, kind, tile.x, tile.y);
+          const preview = problem
+            ? []
+            : placementPreview(city, kind, tile.x, tile.y);
+          const tone = previewTone(preview);
           const row = tile.y - plot.y + 1;
           const column = tile.x - plot.x + 1;
           return (
@@ -90,14 +102,14 @@ export function SpotPicker({
               type="button"
               disabled={problem !== null}
               onClick={() => onPlace(tile)}
-              title={problem?.message}
+              title={problem?.message ?? preview.map(effectText).join("\n")}
               aria-label={
                 problem
                   ? `Row ${row}, column ${column}: ${problem.message}`
-                  : `Build here: row ${row}, column ${column}${hasBonusAt(map, kind, tile.x, tile.y) ? ", with a bonus" : ""}`
+                  : `Build here: row ${row}, column ${column}${hasBonusAt(map, kind, tile.x, tile.y) ? ", with a bonus" : ""}${preview.length ? `. ${preview.map(effectText).join(". ")}` : ""}`
               }
               className={cn(
-                "grid size-10 place-items-center rounded-lg text-base",
+                "relative grid size-10 place-items-center rounded-lg text-base",
                 problem
                   ? "bg-secondary text-muted-foreground"
                   : "bg-primary/80 text-primary-foreground hover:bg-primary",
@@ -108,6 +120,17 @@ export function SpotPicker({
                 : !problem && hasBonusAt(map, kind, tile.x, tile.y)
                   ? "✨"
                   : ""}
+              {tone ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute -right-1 -top-1 grid size-4 place-items-center rounded-full text-[0.65rem] font-bold leading-none text-white",
+                    tone === "good" ? "bg-green-600" : "bg-orange-500",
+                  )}
+                >
+                  {tone === "good" ? "+" : "−"}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -269,6 +292,19 @@ export function TileDetails({
     : 0;
   const allPlan =
     kind && mine && belowTop >= 2 ? upgradeAllPlan(city, kind) : null;
+  // Adjacency and coverage on this building (IDLE-PROTOTYPE §Where you
+  // build).
+  const zone =
+    building && ownerCity
+      ? [
+          ...buildingAdjacency(ownerCity, building),
+          ...[coverageEffect(ownerCity, building)].filter((e) => e !== null),
+        ]
+      : [];
+  const coveredHome =
+    building?.kind === "house" && ownerCity
+      ? isCovered(ownerCity, building.x, building.y)
+      : false;
 
   return (
     <div>
@@ -343,6 +379,20 @@ export function TileDetails({
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      <ZoneEffects effects={zone} />
+      {coveredHome ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          A park is within {COVERAGE.reach} steps, so these homes are looked
+          after.
+        </p>
+      ) : null}
+      {building && def && COVERAGE.by.includes(building.kind) ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Looks after homes within {COVERAGE.reach} steps (the blue ring on the
+          map).
+        </p>
       ) : null}
 
       {def?.bonus ? (

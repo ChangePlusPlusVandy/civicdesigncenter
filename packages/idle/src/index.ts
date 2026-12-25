@@ -8,5 +8,6 @@ export * from "./map.ts";
 export * from "./projection.ts";
 export * from "./protocol.ts";
 export * from "./text.ts";
+export * from "./zoning.ts";
 export { createGame, reduce, snapshot } from "./rules.ts";
 export type * from "./types.ts";

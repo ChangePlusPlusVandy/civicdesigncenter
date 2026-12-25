@@ -64,17 +64,17 @@ function running(): IdleState {
   return step(createGame(5), teacher, { type: "start" }).state;
 }
 
-// Green City's plot is x 9–12, y 0–3 with the hall at (10, 1); x ≥ 10 is
-// clear of the river, so farms there get no terrain bonus.
+// Green City's plot is x 9–12, y 0–3 with the hall at (10, 1). These cells
+// are a checkerboard, so no two farms touch (no adjacency effects), and
+// none is next to the river (no terrain bonus).
 const DRY = [
-  [11, 0],
+  [10, 0],
   [12, 0],
   [11, 1],
-  [12, 1],
   [10, 2],
-  [11, 2],
   [12, 2],
-  [10, 3],
+  [9, 3],
+  [11, 3],
 ] as const;
 
 function farm(i: number, level = 1, running = true): Building {
@@ -159,12 +159,12 @@ describe("diminishing returns", () => {
     ]);
     const state = withFarms(
       running(),
-      Array.from({ length: 8 }, (_, i) => farm(i)),
+      Array.from({ length: 7 }, (_, i) => farm(i)),
     );
     const food = city(state)
       .buildings.filter((b) => b.kind === "farm")
       .map((b) => buildingRates(state, b).output.food);
-    expect(food).toEqual([1, 1, 1, 0.85, 0.85, 0.85, 0.7, 0.7]);
+    expect(food).toEqual([1, 1, 1, 0.85, 0.85, 0.85, 0.7]);
   });
 
   it("explains itself on the building", () => {

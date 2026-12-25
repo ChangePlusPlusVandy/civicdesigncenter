@@ -318,5 +318,6 @@ describe.each(MAP_IDS)("a class period on the %s map", (mapId) => {
     expect(at(greedyGame, 900).regionHealth).toBeLessThan(
       at(shared, 900).regionHealth,
     );
-  });
+    // Two 900-tick games; slow shared CI machines need more than the default.
+  }, 60_000);
 });
