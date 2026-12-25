@@ -162,7 +162,7 @@ function Box({
     <section
       aria-label={title}
       className={cn(
-        "overflow-hidden rounded-2xl border bg-card px-[1em] py-[0.6em]",
+        "flex flex-col overflow-hidden rounded-2xl border bg-card px-[1em] py-[0.6em]",
         className,
       )}
     >
@@ -314,6 +314,12 @@ function ChangeChips({
 // As many as fit at the smallest text size.
 const MOST_ROWS = 6;
 
+// A list that shows only the rows that fit whole: a row that would be cut
+// off by the box's bottom edge wraps into a second column, out of sight, so
+// a short window never shows half a row (REQ-101).
+const WHOLE_ROWS =
+  "flex min-h-0 flex-1 flex-col flex-wrap overflow-hidden [&>li]:w-full";
+
 function More({ all }: { all: number }) {
   return all > MOST_ROWS ? (
     <li className="py-[0.3em] text-muted-foreground">
@@ -328,7 +334,7 @@ function Lots({ live: { scenario, state } }: Props) {
       {state.lots.length === 0 ? (
         <p className="text-muted-foreground">Nothing yet.</p>
       ) : null}
-      <ul className="divide-y">
+      <ul className={cn("divide-y", WHOLE_ROWS)}>
         {state.lots.slice(0, MOST_ROWS).map((lot) => (
           <li
             key={lot.id}
@@ -361,7 +367,7 @@ function Results({
       {state.lotResults.length === 0 ? (
         <p className="text-muted-foreground">No results.</p>
       ) : null}
-      <ul aria-live="polite" className="divide-y">
+      <ul aria-live="polite" className={cn("divide-y", WHOLE_ROWS)}>
         {state.lotResults.slice(0, MOST_ROWS).map((r, i) => (
           <li
             key={r.id}
@@ -470,7 +476,7 @@ export function GiftList({
       {gifts.length === 0 ? (
         <p className="text-muted-foreground">No gifts yet.</p>
       ) : null}
-      <ul aria-live="polite">
+      <ul aria-live="polite" className={WHOLE_ROWS}>
         {rows.map(({ id, from, to }) => {
           const place = arrived.get(id);
           return (
