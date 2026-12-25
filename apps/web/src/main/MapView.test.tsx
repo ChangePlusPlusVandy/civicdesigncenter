@@ -5,7 +5,7 @@ import { ScenarioSchema } from "@cs/shared";
 import lc2 from "../../../../scenarios/lc2-default.json";
 import { MapView } from "./MapView";
 
-// #95: the two ways the map is drawn, on LC2's 16×16 map.
+// The two ways the map is drawn, on LC2's 16×16 map.
 const scenario = ScenarioSchema.parse(lc2);
 const red = scenario.cities.find((c) => c.id === "red")!;
 const farm = (id: string, running: boolean, x: number): BuildingState => ({
