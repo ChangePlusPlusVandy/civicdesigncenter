@@ -8,7 +8,7 @@ import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { clampBid } from "./bids";
 import { Blocked, Stepper } from "./controls";
-import { giftsByRound, newGifts } from "./gifts";
+import { giftTarget, giftsByRound, newGifts, noGiftTarget } from "./gifts";
 import { blocked, type Situation } from "./rules";
 
 const what = (scenario: Scenario, g: Pick<Gift, "resource" | "amount">) =>
@@ -28,7 +28,8 @@ export function GiftPanel({
 }) {
   const { scenario, state } = live;
   const others = scenario.cities.filter((c) => c.id !== state.cityId);
-  const [to, setTo] = useState(others[0]?.id ?? "");
+  const [picked, setPicked] = useState(others[0]?.id ?? "");
+  const to = giftTarget(others, picked);
   const [resource, setResource] = useState(scenario.resources[0]!.id);
   const [wanted, setWanted] = useState(1);
   const [sending, setSending] = useState(false);
@@ -36,7 +37,7 @@ export function GiftPanel({
   const limits = { min: 1, max: held };
   // The stock can drop under the amount while the form is open.
   const amount = clampBid(wanted, limits);
-  const reason = blocked("giftResource", now);
+  const reason = blocked("giftResource", now) ?? noGiftTarget(others);
 
   return (
     <div className="grid items-start gap-3 md:grid-cols-2">
@@ -66,7 +67,7 @@ export function GiftPanel({
             <Select
               className="h-11"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => setPicked(e.target.value)}
             >
               {others.map((c) => (
                 <option key={c.id} value={c.id}>

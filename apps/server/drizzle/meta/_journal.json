@@ -15,6 +15,13 @@
       "when": 1798054442899,
       "tag": "0001_teachers_and_join",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798181523795,
+      "tag": "0002_db_indexes",
+      "breakpoints": true
     }
   ]
 }

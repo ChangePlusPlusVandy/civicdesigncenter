@@ -4,7 +4,7 @@
 | ------------- | ------------------------------------------------ |
 | Status        | Active                                           |
 | Applies to    | Every file in `docs/`, `AGENTS.md`, `README.md`  |
-| Last reviewed | 2026-11-02                                       |
+| Last reviewed | 2026-12-25                                       |
 | Related       | [`docs/README.md`](README.md), `CONTRIBUTING.md` |
 
 ## 1. Purpose
@@ -21,14 +21,15 @@ changes; those belong in issues, pull requests and the git history.
 
 ## 2. Document set
 
-| Document                             | Defines                                                         | ID prefix |
-| ------------------------------------ | --------------------------------------------------------------- | --------- |
-| [`REQUIREMENTS.md`](REQUIREMENTS.md) | Product scope, users, interfaces, non-functional requirements   | `REQ`     |
-| [`GAME-RULES.md`](GAME-RULES.md)     | Game state, phases, auction, production, stats, trading         | `RULE`    |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Components, action pipeline, sync, identity, data, environments | `ARCH`    |
-| [`EVENTS.md`](EVENTS.md)             | Research event log: envelope, enumerations, event catalog       | `EVT`     |
-| [`INTERACTIONS.md`](INTERACTIONS.md) | Component, sequence, screen-flow and phase diagrams             | —         |
-| `SPEC-GUIDELINES.md` (this file)     | Authoring and maintenance rules                                 | —         |
+| Document                                 | Defines                                                          | ID prefix |
+| ---------------------------------------- | ---------------------------------------------------------------- | --------- |
+| [`REQUIREMENTS.md`](REQUIREMENTS.md)     | Product scope, users, interfaces, non-functional requirements    | `REQ`     |
+| [`GAME-RULES.md`](GAME-RULES.md)         | Game state, phases, auction, production, stats, trading          | `RULE`    |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md)     | Components, action pipeline, sync, identity, data, environments  | `ARCH`    |
+| [`EVENTS.md`](EVENTS.md)                 | Research event log: envelope, enumerations, event catalog        | `EVT`     |
+| [`INTERACTIONS.md`](INTERACTIONS.md)     | Component, sequence, screen-flow and phase diagrams              | —         |
+| [`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) | The City Settlers sandbox (idle builder): rules, screens, limits | —         |
+| `SPEC-GUIDELINES.md` (this file)         | Authoring and maintenance rules                                  | —         |
 
 A new specification MUST be added to this table and to
 [`docs/README.md`](README.md) in the same pull request that creates it.

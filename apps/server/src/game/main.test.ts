@@ -55,6 +55,7 @@ const EVIL = "https://evil.example.com";
 let db: TestDb;
 let http: HttpServer;
 let realtime: Realtime;
+let activeGames: ActiveGames;
 let url: string;
 let cookie: string; // the teacher who owns the games below
 let stranger: string; // another teacher
@@ -72,7 +73,7 @@ beforeAll(async () => {
     isAllowedOrigin,
     inviteCode: INVITE,
   });
-  const activeGames = new ActiveGames(getDb);
+  activeGames = new ActiveGames(getDb);
   const live = () => realtime;
   http = createServer(
     createApp({
@@ -328,6 +329,33 @@ describe("teacher sign-up and sign-in (ARCH-040)", () => {
     const cookies = res.headers.getSetCookie().join();
     expect(cookies).toMatch(/; Secure/i);
     expect(cookies).toMatch(/; SameSite=None/i);
+    expect(cookies).toMatch(/; HttpOnly/i);
+  });
+
+  it("limits sign-in to 30 a minute per address, whatever the client claims", async () => {
+    const ip = "198.51.100.40";
+    const signIn = (headers: Record<string, string>) =>
+      post(
+        "/api/auth/sign-in/email",
+        { email: "owner@example.org", password: "not the password" },
+        { origin: WEB, ...headers },
+      );
+    const tries = await Promise.all(
+      Array.from({ length: 30 }, () => signIn({ "x-forwarded-for": ip })),
+    );
+    expect(tries.every((r) => r.status === 401)).toBe(true);
+    // ARCH-066: the proxy appends the real address; what the client put
+    // before it, or in the header Better Auth reads, does not count.
+    for (const headers of [
+      { "x-forwarded-for": ip } as Record<string, string>,
+      { "x-forwarded-for": `203.0.113.250, ${ip}` },
+      { "x-forwarded-for": ip, "x-citysettlers-client-ip": "203.0.113.251" },
+    ]) {
+      expect((await signIn(headers)).status).toBe(429);
+    }
+    expect((await signIn({ "x-forwarded-for": "198.51.100.41" })).status).toBe(
+      401,
+    );
   });
 
   it("asks for the invite code before a new Google account too", async () => {
@@ -442,6 +470,16 @@ describe("creating and listing games", () => {
     expect((await post("/api/games", "{", { cookie })).status).toBe(400);
     const big = { scenario, pad: "x".repeat(300_000) };
     expect((await post("/api/games", big, { cookie })).status).toBe(413);
+  });
+
+  // RULE-122 applies to a scenario coming in; scenarios.test.ts shows the
+  // same scenario still loads from a stored game.
+  it("refuses a scenario past the RULE-122 limits", async () => {
+    const scenario = structuredClone(getScenario("lc2-default")!);
+    scenario.description = "x".repeat(600);
+    scenario.start.resources.lumber = 5000;
+    const res = await post("/api/games", { scenario }, { cookie });
+    expect(await errorOf(res)).toEqual([400, "INVALID_SCENARIO"]);
   });
 
   it("shows a game to its owner only (ARCH-041)", async () => {
@@ -561,6 +599,39 @@ describe("joining (ARCH-030 – ARCH-035)", () => {
       "TOO_MANY_TRIES",
     ]);
     expect((await tryJoin(game, "Nobody", "7302")).status).toBe(403);
+  });
+
+  it("counts wrong PINs per player, whatever the spelling (ARCH-033)", async () => {
+    const game = await newGame();
+    const olivia = await join(game, "Olivia");
+    const wrong = olivia.pin === "7302" ? "7303" : "7302";
+    // The database matches "İ" to "i", but toLowerCase doesn't: each spelling
+    // must not get its own five guesses.
+    const spellings = [
+      "Olivia",
+      "Olİvia",
+      "Olivİa",
+      "OLİVİA",
+      "olivia",
+      "OLIVIA",
+    ];
+    const tries = [];
+    for (const name of spellings) tries.push(await tryJoin(game, name, wrong));
+    expect(tries.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 429]);
+    expect(await errorOf(await tryJoin(game, "OLİVİA", olivia.pin))).toEqual([
+      429,
+      "TOO_MANY_TRIES",
+    ]);
+  });
+
+  it("counts an IPv6 /64 as one address", async () => {
+    const game = await newGame();
+    const guesses = await Promise.all(
+      Array.from({ length: 31 }, (_, i) =>
+        tryJoin(game, `Guess ${i}`, "7302", `2001:db8:1:2::${i + 1}`),
+      ),
+    );
+    expect(guesses.filter((r) => r.status === 429)).toHaveLength(1);
   });
 
   it("limits wrong PINs per address, but lets a whole class join from one", async () => {
@@ -791,7 +862,8 @@ describe("teacher actions", () => {
     const started = await teacher.send("startGame", {}, "go");
     expect(started).toEqual({ ok: true, version: 1 });
     expect(await teacher.send("startGame", {}, "go")).toEqual(started);
-    // A player's action, which the catalog has no way to log for a teacher.
+    // A player's action from the teacher is refused and still logged, with
+    // no city to name (ARCH-014).
     expect(await teacher.send("setReady", { ready: true })).toEqual({
       ok: false,
       code: "FORBIDDEN",
@@ -803,6 +875,12 @@ describe("teacher actions", () => {
         error_code: "WRONG_PHASE",
         actor_type: "teacher",
         payload: expect.objectContaining({ from: "lobby", to: "lobby" }),
+      }),
+      expect.objectContaining({
+        type: "auction.ready_set",
+        error_code: "FORBIDDEN",
+        actor_type: "teacher",
+        payload: { team: "", ready: false, before: false },
       }),
     ]);
     expect(rows.filter((r) => r.type === "game.started")).toHaveLength(1);
@@ -874,9 +952,14 @@ describe("moderation (ARCH-042)", () => {
 
   it("kickPlayer disconnects and keeps the player out", async () => {
     const { game, ana, teacher, a, participant } = await classroom();
+    const told = new Promise((r) =>
+      a.socket.once(GAME_SOCKET_EVENTS.closed, r),
+    );
     const closed = new Promise((r) => a.socket.once("disconnect", r));
     await teacher.ok("kickPlayer", { participant });
-    await closed;
+    // ARCH-038: the student is told why, before the server closes the socket.
+    expect(await told).toEqual({ reason: "KICKED" });
+    expect(await closed).toBe("io server disconnect");
     await expect(seat(ana)).rejects.toThrow("UNAUTHORIZED");
     for (const pin of [undefined, ana.pin]) {
       expect(await errorOf(await tryJoin(game, "Ana", pin))).toEqual([
@@ -898,10 +981,14 @@ describe("moderation (ARCH-042)", () => {
 
   it("resetSeat gives the teacher a new PIN once", async () => {
     const { game, ana, teacher, a, participant } = await classroom();
+    const told = new Promise((r) =>
+      a.socket.once(GAME_SOCKET_EVENTS.closed, r),
+    );
     const closed = new Promise((r) => a.socket.once("disconnect", r));
     const reply = await teacher.send("resetSeat", { participant }, "reset");
     expect(reply).toMatchObject({ ok: true, pin: expect.any(String) });
     const { pin } = reply as { pin: string };
+    expect(await told).toEqual({ reason: "SEAT_RESET" }); // ARCH-038
     await closed;
     await expect(seat(ana)).rejects.toThrow("UNAUTHORIZED");
     expect(await teacher.send("resetSeat", { participant }, "reset")).toEqual({
@@ -943,7 +1030,7 @@ describe("moderation (ARCH-042)", () => {
   });
 });
 
-// #65: one scripted game that emits every type in the catalog. A new type
+// EVT-009: one scripted game that emits every type in the catalog. A new type
 // fails here until the game emits it.
 describe("event log parity (EVT-001, EVT-003)", () => {
   it("emits every catalogued event with a valid payload", async () => {
@@ -1013,5 +1100,53 @@ describe("event log parity (EVT-001, EVT-003)", () => {
         error_code: "GAME_PAUSED",
       }),
     ]);
+  });
+});
+
+describe("unloading ended games (ARCH-053)", () => {
+  it("unloads a game when it ends and still serves it from the database", async () => {
+    const game = await newGame();
+    const ana = await join(game, "Ana");
+    const teacher = await teacherOf(game);
+    await teacher.ok("startGame");
+    expect(activeGames.has(game.gameId)).toBe(true);
+    await teacher.ok("endGame");
+    await teacher.until((m) => m.state.phase === "ended");
+    expect(activeGames.has(game.gameId)).toBe(false);
+    expect(activeGames["locks"].has(game.gameId)).toBe(false);
+
+    // The teacher console, the projector and a player reconnect.
+    for (const client of [
+      await teacherOf(game),
+      await projector(game),
+      await seat(ana),
+    ]) {
+      expect(client.latest).toMatchObject({ version: 2 });
+    }
+    expect(activeGames.has(game.gameId)).toBe(false);
+    const csv = await (
+      await get(`/api/games/${game.gameId}/export/events.csv`, cookie)
+    ).text();
+    expect(csv).toContain("game.ended");
+
+    // EVT-003: an action after the unload is refused and logged as before.
+    const reply = await teacher.send("advancePhase");
+    expect(reply).toMatchObject({ ok: false });
+    const rejected = (await logOf(game.gameId)).filter(
+      (r) => r.outcome === "rejected",
+    );
+    expect(rejected).toEqual([
+      expect.objectContaining({
+        type: "phase.advanced",
+        error_code: (reply as { code: string }).code,
+      }),
+    ]);
+    expect(activeGames.has(game.gameId)).toBe(false);
+    expect(activeGames["locks"].has(game.gameId)).toBe(false);
+
+    // A restart does not load it.
+    const restarted = new ActiveGames(() => db);
+    await restarted.rehydrate();
+    expect(restarted.has(game.gameId)).toBe(false);
   });
 });

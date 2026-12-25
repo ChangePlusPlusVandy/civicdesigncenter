@@ -27,7 +27,8 @@
 
 - Keep them small: one issue, ideally under ~400 changed lines.
 - AI tools are fine. Make sure you understand and can explain every line you submit.
-- Engine rule changes need tests.
+- Engine rule changes need tests. A test must fail when the rule breaks: check
+  by breaking it.
 - UI changes need screenshots at Chromebook size (1366×768) and tablet size.
 - Update `.env.example` and the docs when configuration changes.
 

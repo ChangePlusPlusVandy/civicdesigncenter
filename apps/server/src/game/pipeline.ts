@@ -220,13 +220,18 @@ async function apply(
   games.set({ ...game, state, phase: state.phase, version });
 
   // ARCH-019, ARCH-021: only after the commit. The action is saved, so a
-  // failed broadcast is logged and the ack still reports success; clients
-  // get the state on their next (re)connect.
-  try {
-    if (live && isModeration(intent)) {
+  // failure here is logged and the ack still reports success; clients get
+  // the state on their next (re)connect. A failed roster update does not
+  // keep the new version from the clients.
+  if (live && isModeration(intent)) {
+    try {
       plan.announce?.(live());
       await live().rosterChanged(game.gameId);
+    } catch (error) {
+      console.error("roster update failed:", errorKind(error));
     }
+  }
+  try {
     broadcast(game.gameId, state, version);
   } catch (error) {
     console.error("broadcast failed:", errorKind(error));
