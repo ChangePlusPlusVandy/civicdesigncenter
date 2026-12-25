@@ -19,6 +19,9 @@ export interface Label {
   id: string;
   position: [number, number, number];
   node: ReactNode;
+  // Drawn above the other labels: a city's name stays readable when its
+  // building badges crowd round it at a close zoom.
+  front?: boolean;
 }
 
 const STATUS_LABELS: Partial<Record<BuildingStatus, string>> = {
@@ -167,7 +170,7 @@ export function LabelLayer({
             if (element) elements.current.set(label.id, element);
             else elements.current.delete(label.id);
           }}
-          className="absolute left-0 top-0 will-change-transform"
+          className={`absolute left-0 top-0 will-change-transform${label.front ? " z-10" : ""}`}
           style={{ transform: "translate(-9999px, 0)" }}
         >
           {label.node}

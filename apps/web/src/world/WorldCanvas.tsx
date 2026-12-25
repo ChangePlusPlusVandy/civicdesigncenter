@@ -478,6 +478,7 @@ function mapLabels(map: GameMap, cities: PublicCity[]): Label[] {
     return {
       id: `city-${city.id}`,
       position: [x, 0.1, z - 0.55],
+      front: true,
       node: (
         <MapTag
           text={city.name}
