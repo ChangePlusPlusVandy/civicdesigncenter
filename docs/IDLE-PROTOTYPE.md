@@ -216,7 +216,10 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 **Devices.** Every route is blocked on phones: a screen whose short side is
 under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
 pass. The check uses screen size, not the user agent, because iPad Safari
-reports itself as a Mac.
+reports itself as a Mac. `SandboxRoutes.tsx` wraps every route in
+`DeviceGate` (`apps/web/src/components/DeviceGate.tsx`). This is the
+sandbox's exception to REQ-100 and REQ-101, which keep phones for the main
+game.
 
 **No WebGL.** The 3D map is drawn with WebGL, and it loads only on
 `/sandbox/*` routes, outside the main game's initial JavaScript (REQ-102).

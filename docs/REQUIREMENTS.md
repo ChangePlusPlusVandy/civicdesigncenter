@@ -152,8 +152,8 @@ Status: Implemented in the facilitator console.
 
 | ID      | Category      | Requirement                                                                                                                                                                                        |
 | ------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and phones.                   |
-| REQ-101 | Layout        | Every view MUST be usable at 1366×768 (Chromebook) and at tablet size. Player views SHOULD be usable at 360 px wide.                                                                               |
+| REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and (main game) phones.       |
+| REQ-101 | Layout        | Every view MUST be usable at 1366×768 (Chromebook) and at tablet size. Main-game player views SHOULD be usable at 360 px wide; the sandbox blocks phones (REQ-008).                                |
 | REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The main game's map MUST render with DOM or SVG, not WebGL; the sandbox's is 3D (REQ-008).     |
 | REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                                          |
 | REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                                               |
