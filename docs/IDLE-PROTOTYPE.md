@@ -218,6 +218,12 @@ under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
 pass. The check uses screen size, not the user agent, because iPad Safari
 reports itself as a Mac.
 
+**No WebGL.** The 3D map is drawn with WebGL, and it loads only on
+`/sandbox/*` routes, outside the main game's initial JavaScript (REQ-102).
+On a device that can't draw it (`apps/web/src/world/WebGLBoundary.tsx`), the
+play screen says "This device can't show the 3D city" and the panels still
+work; the teacher console, the projector and the join page leave the map out.
+
 ## Saving games
 
 Games are saved to `sandbox_games` (one snapshot per game) and
