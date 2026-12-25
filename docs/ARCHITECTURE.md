@@ -293,8 +293,11 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-066: The client IP address used by the limits of ARCH-030 and ARCH-040
   is the last address in `X-Forwarded-For` that is not a loopback,
   link-local or private address. The header counts only on a connection from
-  such an address (the deployment's own proxy), so a client cannot choose the
-  address it is counted under. Status: Implemented.
+  such an address. Behind the deployment's proxy (deploy/droplet) a client
+  therefore cannot choose the address it is counted under. A client that
+  connects directly from a private network, as on a local demo on a school
+  network (ARCH-073), can set the header and choose its address. Status:
+  Implemented.
 
 ## 9. Environments
 
