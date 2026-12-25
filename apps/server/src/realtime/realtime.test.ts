@@ -263,13 +263,24 @@ describe("a change while a player signs in", () => {
     const { received, first } = join({ token: "late-move" });
     await first;
     await settle();
-    expect(received.map((m) => m.state.cityId)).not.toContain("red");
+    expect(new Set(received.map((m) => m.state.cityId))).toEqual(
+      new Set(["green"]),
+    );
   });
 
   it("shows a kicked player nothing", async () => {
     afterSignIn = () => update("late-kick", { kicked_at: new Date() });
     const { socket, received } = join({ token: "late-kick" });
-    await new Promise((resolve) => socket.once("disconnect", resolve));
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("the kicked player was not disconnected")),
+        2000,
+      );
+      socket.once("disconnect", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
     expect(received).toEqual([]);
   });
 });

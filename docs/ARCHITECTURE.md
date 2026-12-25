@@ -238,8 +238,8 @@ socket contract (`Audience`, event names, connect error codes) is
   after boot is loaded on first use. `replay(scenario, seed, events)`
   (RULE-004) rebuilds the same state from the event log; the tests use it and
   the server does not. In production without `DATABASE_URL` (a sandbox-only
-  server) boot skips this step. An
-  ended game stays in memory until the next restart. Status: Implemented.
+  server) boot skips this step. Status: Implemented; In review (#141) for
+  unloading ended games.
 - ARCH-054: The event log schema and catalog are specified in
   [`EVENTS.md`](EVENTS.md).
 - ARCH-055: `games.phase` and `games.paused` hold the latest snapshot's

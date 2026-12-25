@@ -2,7 +2,7 @@
 
 | Field         | Value                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------- |
-| Status        | Active                                                                                 |
+| Status        | Draft                                                                                  |
 | Applies to    | `packages/engine`, `packages/shared` (scenario and intent schemas), `scenarios/*.json` |
 | Last reviewed | 2026-12-25                                                                             |
 | Related       | [`EVENTS.md`](EVENTS.md), [`scenarios/README.md`](../scenarios/README.md)              |
@@ -11,9 +11,9 @@
 
 This document specifies the game state machine and the rules the engine
 enforces. Rule **structure** is normative. Numeric **values** are scenario
-data: `scenarios/lc2-default.json` holds LC2's values, and
-`scenarios/nashville-v1.json` holds the MVP values. `scenarios/README.md`
-records how each LC2 value was ported. Values written as "LC2: …" below are
+data: `scenarios/lc2-default.json` holds LC2's values, except where §14 says
+otherwise, and `scenarios/nashville-v1.json` holds the MVP values.
+`scenarios/README.md` records how each LC2 value was ported. Values written as "LC2: …" below are
 examples from `lc2-default`, not engine constants. §14 lists where the rules
 differ from LC2. Every rule in this document is Implemented.
 
@@ -157,7 +157,7 @@ The running phases are `auction`, `build` and `resolve`.
 ## 7. Auction phase
 
 - RULE-050: When the auction phase opens, the engine draws lots at random
-  from the scenario's buildings with the seeded RNG, as in LC2. Each lot is
+  from the scenario's buildings with the seeded RNG. Each lot is
   one building priced in one randomly drawn resource (`auction.lot_added`).
   A target is drawn from the scenario's `auction.lots` range (§13), and new
   lots fill the auction up to it. Unsold lots stay open and count towards the
@@ -369,19 +369,22 @@ These replicate LC2's admin panel.
 
 ## 14. Differences from LC2
 
-The rules follow LC2's code, except for these deliberate differences:
+The rules follow LC2's code, except for these known, deliberate differences:
 
-| Topic                         | LC2                                                  | Here                                                   | Rule               |
-| ----------------------------- | ---------------------------------------------------- | ------------------------------------------------------ | ------------------ |
-| Lots                          | The teacher adds each lot by hand                    | Drawn when the auction opens; the teacher can add more | RULE-050, RULE-131 |
-| Bid of 0                      | Accepted                                             | Rejected                                               | RULE-051           |
-| Tied bid                      | Nobody pays                                          | Each tied city pays `auction.tieCost`                  | RULE-055           |
-| Too few workers               | The building is switched on, then skipped            | It cannot be switched on                               | RULE-063           |
-| Mine beside a used-up deposit | Still pollutes 1 less                                | Gets no bonus                                          | RULE-070           |
-| Happiness, no pollution       | `h` is computed with a pollution of 1                | `h` counts as greater than 1                           | RULE-081           |
-| Crowded city, no pollution    | The fall of 1 cancels 1 crowding pollution           | Pollution stops at 0 before crowding adds to it        | RULE-083, RULE-084 |
-| When nature regrows           | When the auction resolves, before buildings run      | Last in resolve                                        | RULE-088           |
-| First regrowth                | Uses starting factors (animals ×1.1, pollution ×0.8) | Uses the recomputed factors, like every round          | RULE-087           |
-| Pollution back from water     | From the level before the water recovers             | From the level after                                   | RULE-088           |
-| Fish factor                   | No minimum, so the stock can turn negative           | Stops at 0                                             | RULE-089           |
-| Fish rounding                 | Floating-point error can lose one fish               | Rounded before the floor                               | RULE-034           |
+| Topic                         | LC2                                                                                                  | Here                                                                        | Rule               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
+| Lots                          | The teacher adds each lot by hand                                                                    | Drawn when the auction opens; the teacher can add more                      | RULE-050, RULE-131 |
+| Bid of 0                      | Accepted, but never wins                                                                             | Rejected; `clearBid` withdraws a bid                                        | RULE-051           |
+| Tied bid                      | Nobody pays                                                                                          | Each tied city pays `auction.tieCost`                                       | RULE-055           |
+| Too few workers               | Only the city page checks; from the teacher's map a building can be switched on, and is then skipped | The rules check, for the teacher too                                        | RULE-063           |
+| Order in which buildings run  | Unsorted, in practice the order the lots were created                                                | The order the buildings were acquired                                       | RULE-070           |
+| Mine beside a used-up deposit | Still pollutes 1 less                                                                                | Gets no bonus                                                               | RULE-070           |
+| Happiness, no pollution       | A city that starts the round's stats with pollution 0 counts as 1                                    | Uses the pollution after decay and crowding; 0 counts as `h` greater than 1 | RULE-081           |
+| City without people or food   | Stays empty while happiness is 0                                                                     | Happiness rises and one person moves in                                     | RULE-081, RULE-082 |
+| Crowded city, no pollution    | The fall of 1 cancels 1 crowding pollution                                                           | Pollution stops at 0 before crowding adds to it                             | RULE-083, RULE-084 |
+| When nature regrows           | When the auction resolves, before buildings run                                                      | Last in resolve                                                             | RULE-088           |
+| First regrowth                | Uses starting factors (animals ×1.1, pollution ×0.8)                                                 | Uses the recomputed factors, like every round                               | RULE-087           |
+| Pollution back from water     | From the level before the water recovers                                                             | From the level after                                                        | RULE-088           |
+| Fish factor                   | No minimum, so the stock can turn negative                                                           | Stops at 0                                                                  | RULE-089           |
+| Regrowth rounding             | Floating-point error can lose 1 of any stock (90 × 0.7 gives 62)                                     | Rounded before the floor (63)                                               | RULE-034           |
+| End of the game               | None; the teacher can only pause                                                                     | The teacher ends it, or every harvestable stock is 0                        | RULE-090, RULE-091 |

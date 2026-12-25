@@ -1,6 +1,6 @@
 # Idle-builder prototype
 
-Status: **prototype**. A full, playable version of City Settlers as an idle
+Status: **Draft**. A full, playable version of City Settlers as an idle
 city builder with a shared commons, built to try the idea in a real class. It
 runs at `/sandbox`, beside the main game, and shares no engine, tables or
 routes with it (ARCHITECTURE §11).
