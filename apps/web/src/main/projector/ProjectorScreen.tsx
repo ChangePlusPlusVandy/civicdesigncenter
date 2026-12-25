@@ -187,7 +187,7 @@ export function Cities({
   return (
     <section
       aria-label="Cities"
-      className="rounded-2xl border bg-card px-[1em] py-[0.5em]"
+      className="@container rounded-2xl border bg-card px-[1em] py-[0.5em]"
     >
       <table className="w-full tabular-nums">
         <thead>
@@ -281,7 +281,11 @@ function ChangeChips({
             className="rounded-md bg-secondary px-[0.4em] whitespace-nowrap"
           >
             {signed(by)} <span aria-hidden="true">{icon(id)}</span>{" "}
-            {resourceName(scenario, id).toLowerCase()}
+            {/* A narrow box, such as an iPad's, keeps the column's icon and
+                leaves the name to screen readers, so the chips fit. */}
+            <span className="@max-[42em]:sr-only">
+              {resourceName(scenario, id).toLowerCase()}
+            </span>
           </span>
         ))
       )}
