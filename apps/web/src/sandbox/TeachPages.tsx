@@ -502,10 +502,11 @@ function Console({
                                     )
                                   )
                                     return;
-                                  await game.admin({
+                                  const ack = await game.admin({
                                     type: "removePlayer",
                                     playerId: player.playerId,
                                   });
+                                  if (!ack.ok) push(ack.message, "bad");
                                 }}
                               >
                                 ✕

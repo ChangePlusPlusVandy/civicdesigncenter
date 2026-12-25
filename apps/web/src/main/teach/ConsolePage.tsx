@@ -38,6 +38,7 @@ const watchWide = (onChange: () => void) => {
   wide.addEventListener("change", onChange);
   return () => wide.removeEventListener("change", onChange);
 };
+const isWideNow = () => wide.matches;
 
 const toGames = (
   <Link
@@ -100,14 +101,14 @@ function OpenGame({ gameId }: { gameId: number }) {
   return <Console game={game} />;
 }
 
-function Console({ game }: { game: GameDetails }) {
+export function Console({ game }: { game: GameDetails }) {
   const auth = useMemo(() => ({ teacherGameId: game.gameId }), [game.gameId]);
   const { live, connected, error, send } = useRoom<TeacherProjection>(auth);
   const { notices, notify, dismiss, act } = useNotices(send);
   const [tab, setTab] = useState<TabId>("cities");
   // On by default: teachers often mirror this screen (RULE-053).
   const [hideBids, setHideBids] = useState(true);
-  const isWide = useSyncExternalStore(watchWide, () => wide.matches);
+  const isWide = useSyncExternalStore(watchWide, isWideNow, isWideNow);
 
   if (error === "UNAUTHORIZED") {
     return (
@@ -117,7 +118,17 @@ function Console({ game }: { game: GameDetails }) {
       </FullMessage>
     );
   }
-  if (!live) return <FullMessage title="Connecting to the game…" />;
+  if (!live) {
+    // As on the city and projector pages: say so when the server can't be
+    // reached, instead of waiting without a word (REQ-105).
+    return (
+      <FullMessage title="Connecting to the game…">
+        <p role="status">
+          {error ? "We can't reach the game yet. Trying again." : null}
+        </p>
+      </FullMessage>
+    );
+  }
 
   const tabs = isWide ? TABS.filter((t) => t.id !== "players") : [...TABS];
   const active = tabs.some((t) => t.id === tab) ? tab : "cities";

@@ -5,13 +5,10 @@ import type { RoomInfo } from "./api.ts";
 
 // Who a projection is for (ARCH-023). `cityId` is the scenario city the
 // team plays, or null for a seat not yet assigned to a team (RULE-021).
-// `player` is reserved for the later per-student trade-only view; today it
-// receives the same data as `team` (ARCHITECTURE §5 table).
 export type Audience =
   | { kind: "teacher" }
   | { kind: "projector" }
-  | { kind: "team"; cityId: string | null }
-  | { kind: "player"; cityId: string | null; participantId: string };
+  | { kind: "team"; cityId: string | null };
 
 export type AudienceKind = Audience["kind"];
 
@@ -41,7 +38,27 @@ export const GAME_SOCKET_EVENTS = {
   state: "state",
   // client -> server: an action intent, answered by an ack (ARCH-016)
   action: "action",
+  // server -> client: why the server is about to close this player's
+  // connection, a ClosedMessage (ARCH-038)
+  closed: "closed",
 } as const;
+
+// Why the server closed a player's connection (ARCH-038): a teacher kicked
+// them, they joined again elsewhere (ARCH-035), or a teacher reset the seat.
+export const SOCKET_CLOSE_REASONS = [
+  "KICKED",
+  "REPLACED",
+  "SEAT_RESET",
+] as const;
+export type SocketCloseReason = (typeof SOCKET_CLOSE_REASONS)[number];
+// The reasons by name, for the server code that closes connections. They are
+// not action error codes: the client shows each on its own screen.
+export const CLOSE_REASON = {
+  kicked: "KICKED",
+  replaced: "REPLACED",
+  seatReset: "SEAT_RESET",
+} as const satisfies Record<string, SocketCloseReason>;
+export type ClosedMessage = { reason: SocketCloseReason };
 
 // Codes in a rejected connection's `connect_error` message (ARCH-026).
 export const SOCKET_CONNECT_ERRORS = ["UNAUTHORIZED", "INTERNAL"] as const;

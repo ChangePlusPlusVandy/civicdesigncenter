@@ -348,6 +348,8 @@ export function MeetingModal({
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/30 p-4">
       <section
         className={cn(panel, "max-h-[90dvh] w-full max-w-xl overflow-auto p-6")}
+        role="dialog"
+        aria-modal="true"
         aria-labelledby="meeting-title"
       >
         <h2
@@ -547,6 +549,8 @@ export function SeasonReportModal({
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/30 p-4">
       <section
         className={cn(panel, "max-h-[90dvh] w-full max-w-xl overflow-auto p-6")}
+        role="dialog"
+        aria-modal="true"
         aria-labelledby="report-title"
       >
         <h2 id="report-title" className="text-2xl font-semibold tracking-tight">

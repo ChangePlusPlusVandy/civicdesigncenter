@@ -16,7 +16,7 @@ const DARK_TIMBER = "#5c3b22";
 const STONE = "#c9bfa8";
 
 // Smoke from a chimney. Thicker and darker when the city is polluted.
-export function Smoke({
+function Smoke({
   position,
   pollution = 0,
   light = false,

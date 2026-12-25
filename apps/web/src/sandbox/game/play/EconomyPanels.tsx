@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   GOODS,
   GOOD_INFO,
+  marketQuote,
   type Bundle,
   type CityId,
   type Good,
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import { bundleIcon, bundleName, COIN } from "../format";
+import { tradeTarget } from "../trade";
 import { CostChips, Section } from "../ui";
 import type { Run } from "./BuildPanel";
 
@@ -66,6 +68,13 @@ export function MarketPanel({
       <ul className="space-y-2">
         {GOODS.map((good) => {
           const price = game.market[good];
+          // Bigger orders move the price more, so quote this order's size.
+          const quote = marketQuote(
+            price.stock,
+            good,
+            amount,
+            game.policies.includes("free-trade"),
+          );
           const info = GOOD_INFO[good];
           return (
             <li key={good} className="rounded-lg border p-2.5">
@@ -91,7 +100,7 @@ export function MarketPanel({
                     )
                   }
                 >
-                  Buy · {price.buy * amount} {COIN}
+                  Buy · {quote.buy * amount} {COIN}
                 </Button>
                 <Button
                   variant="outline"
@@ -104,7 +113,7 @@ export function MarketPanel({
                     )
                   }
                 >
-                  Sell · {price.sell * amount} {COIN}
+                  Sell · {quote.sell * amount} {COIN}
                 </Button>
               </div>
             </li>
@@ -256,7 +265,8 @@ export function TradePanel({
   run: Run;
 }) {
   const others = game.cities.filter((c) => c.id !== city.id);
-  const [to, setTo] = useState<CityId | "">(others[0]?.id ?? "");
+  const [picked, setTo] = useState<CityId | "">(others[0]?.id ?? "");
+  const to = tradeTarget(others, picked);
   const [give, setGive] = useState<Bundle>({});
   const [get, setGet] = useState<Bundle>({});
   const incoming = game.offers.filter(

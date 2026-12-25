@@ -54,8 +54,10 @@ import { advise, type Tip } from "@/sandbox/game/advisor";
 import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/sandbox/game/play/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
+import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
+import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
@@ -276,17 +278,13 @@ function PlayView({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLSelectElement
-      )
-        return;
-      if (event.key === "Escape") {
+      const shortcut = mapShortcut(event);
+      if (shortcut === "cancel") {
         setPlacing(null);
         setSelected(null);
-      } else if (event.key === "q" || event.key === "Q") {
+      } else if (shortcut === "turn-left") {
         setQuarterTurns((turns) => turns - 1);
-      } else if (event.key === "e" || event.key === "E") {
+      } else if (shortcut === "turn-right") {
         setQuarterTurns((turns) => turns + 1);
       }
     }
@@ -380,6 +378,10 @@ function PlayView({
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
+              // The camera marks each new season and each goal the city
+              // completes (both only go up).
+              beat={state.season * 100 + city.goals.length}
+              season={state.season}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
@@ -390,6 +392,7 @@ function PlayView({
             />
           </Suspense>
         </WebGLBoundary>
+        <SeasonCard season={state.season} results={state.meetingResults} />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-2 p-3">
           <div

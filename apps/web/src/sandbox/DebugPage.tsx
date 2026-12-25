@@ -15,7 +15,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 // Raw projection and live event log for whoever this browser is in the game
-// (teacher, player, or the public projector view if neither) (#26).
+// (teacher, player, or the public projector view if neither).
 export function DebugPage() {
   const code = normalizeRoomCode(useParams().code) ?? "";
   const [as, setAs] = useState<"auto" | "projector">("auto");
@@ -33,7 +33,7 @@ export function DebugPage() {
   return (
     <main className="min-h-dvh bg-background p-4 font-mono text-xs">
       <header className="flex flex-wrap items-center gap-3">
-        <Link to="/" className="font-sans font-semibold">
+        <Link to="/sandbox" className="font-sans font-semibold">
           City Settlers
         </Link>
         <h1 className="font-sans text-muted-foreground">
