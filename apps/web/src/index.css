@@ -167,7 +167,13 @@ html {
   animation: finale-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Tailwind's pulse, ping and bounce too: a tutorial or build highlight keeps
+   its ring and stays still. Spinners keep turning, since they only say
+   something is loading. */
 @media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce,
   .animate-float-up,
   .animate-confetti,
   .animate-toast-in,

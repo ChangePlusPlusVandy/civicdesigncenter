@@ -124,8 +124,8 @@ once per map.
   reduced motion).
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
-  when the city really does them, the control to use pulses, and it can be
-  skipped.
+  when the city really does them, the control to use pulses (with reduced
+  motion it keeps a still ring), and it can be skipped.
 - **Buildings land with a puff of dust.** A new building pops up with a
   ring of dust that spreads out and fades in under a second (not with
   reduced motion).
