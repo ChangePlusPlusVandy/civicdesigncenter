@@ -58,6 +58,7 @@ export function ProjectorPage() {
               commons={state.commons}
               tick={state.tick}
               beat={state.season}
+              season={state.season}
               visit={visiting?.id ?? null}
             />
           </Suspense>

@@ -1,7 +1,12 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MapControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import type { Vector3 } from "three";
+import {
+  Color,
+  type DirectionalLight,
+  type HemisphereLight,
+  type Vector3,
+} from "three";
 import {
   getMap,
   type CityId,
@@ -24,6 +29,10 @@ import {
   arrivalFrom,
   BEAT_SECONDS,
   beatPose,
+  easeInOutCubic,
+  LIGHT_FADE_SECONDS,
+  seasonLight,
+  type SeasonLight,
   poseAt,
   type Pose,
 } from "./cinematic";
@@ -344,13 +353,92 @@ function cityLabels(
   });
 }
 
-function Lights() {
+interface LightLook {
+  sky: Color;
+  ground: Color;
+  ambient: number;
+  sun: Color;
+  sunIntensity: number;
+}
+
+const lookOf = (light: SeasonLight): LightLook => ({
+  sky: new Color(light.sky),
+  ground: new Color(light.ground),
+  ambient: light.ambient,
+  sun: new Color(light.sun),
+  sunIntensity: light.sunIntensity,
+});
+
+// The scene's light, which turns with the seasons (seasonLight): a cross-fade
+// when a season changes, at once with reduced motion.
+function Lights({ season = 1 }: { season?: number }) {
+  const animate = useContext(MotionContext);
+  const invalidate = useThree((state) => state.invalidate);
+  const hemi = useRef<HemisphereLight>(null);
+  const sun = useRef<DirectionalLight>(null);
+  const shown = useRef<number | null>(null);
+  const fade = useRef<{ from: LightLook; to: LightLook; t: number } | null>(
+    null,
+  );
+  const start = seasonLight(season);
+
+  useEffect(() => {
+    const h = hemi.current;
+    const d = sun.current;
+    if (!h || !d) return;
+    const to = lookOf(seasonLight(season));
+    const first = shown.current === null;
+    shown.current = season;
+    if (first || !animate) {
+      fade.current = null;
+      h.color.copy(to.sky);
+      h.groundColor.copy(to.ground);
+      h.intensity = to.ambient;
+      d.color.copy(to.sun);
+      d.intensity = to.sunIntensity;
+      invalidate();
+      return;
+    }
+    fade.current = {
+      from: {
+        sky: h.color.clone(),
+        ground: h.groundColor.clone(),
+        ambient: h.intensity,
+        sun: d.color.clone(),
+        sunIntensity: d.intensity,
+      },
+      to,
+      t: 0,
+    };
+  }, [season, animate, invalidate]);
+
+  useFrame((_, delta) => {
+    const f = fade.current;
+    const h = hemi.current;
+    const d = sun.current;
+    if (!f || !h || !d) return;
+    f.t += delta / LIGHT_FADE_SECONDS;
+    const k = easeInOutCubic(f.t);
+    h.color.copy(f.from.sky).lerp(f.to.sky, k);
+    h.groundColor.copy(f.from.ground).lerp(f.to.ground, k);
+    h.intensity = f.from.ambient + (f.to.ambient - f.from.ambient) * k;
+    d.color.copy(f.from.sun).lerp(f.to.sun, k);
+    d.intensity =
+      f.from.sunIntensity + (f.to.sunIntensity - f.from.sunIntensity) * k;
+    if (f.t >= 1) fade.current = null;
+  });
+
   return (
     <>
-      <hemisphereLight args={["#fff8e7", "#6f8a52", 1.3]} />
+      <hemisphereLight
+        ref={hemi}
+        args={[start.sky, start.ground, start.ambient]}
+      />
       <directionalLight
+        ref={sun}
         position={[9, 16, 6]}
-        intensity={2.4}
+        color={start.sun}
+        intensity={start.sunIntensity}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-13}
@@ -380,6 +468,8 @@ export interface WorldCanvasProps extends TileHandlers {
   quarterTurns?: number;
   // Goes up when the camera should mark a moment (a new season).
   beat?: number;
+  // The season, for the scene's light (seasonLight).
+  season?: number;
   // A city for the camera to glide to (the projector's tour); null for the
   // whole map.
   visit?: CityId | null;
@@ -399,6 +489,7 @@ export function WorldCanvas({
   quarterTurns = 0,
   beat,
   visit,
+  season,
   onReady,
   onTileHover,
   onTileClick,
@@ -432,7 +523,7 @@ export function WorldCanvas({
       >
         <MapContext.Provider value={map}>
           <MotionContext.Provider value={animate}>
-            <Lights />
+            <Lights season={season} />
             {interactive ? (
               <InteractiveCamera
                 quarterTurns={quarterTurns}

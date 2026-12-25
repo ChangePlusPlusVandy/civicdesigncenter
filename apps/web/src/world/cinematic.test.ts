@@ -4,6 +4,8 @@ import {
   beatPose,
   easeInOutCubic,
   poseAt,
+  SEASON_LIGHTS,
+  seasonLight,
   type Pose,
 } from "./cinematic";
 
@@ -63,5 +65,23 @@ describe("the season beat", () => {
     expect(mid.zoom).toBeLessThan(base.zoom);
     expect(mid.yaw).toBeGreaterThan(base.yaw);
     expect(mid).toMatchObject({ x: 3, z: 1 });
+  });
+});
+
+describe("seasonLight", () => {
+  it("keeps the map's usual light for the first season", () => {
+    expect(seasonLight(1)).toMatchObject({
+      sky: "#fff8e7",
+      ground: "#6f8a52",
+      ambient: 1.3,
+      sunIntensity: 2.4,
+    });
+  });
+
+  it("turns through each light and comes round again", () => {
+    const seen = [1, 2, 3, 4].map((season) => seasonLight(season));
+    expect(new Set(seen).size).toBe(SEASON_LIGHTS.length);
+    expect(seasonLight(5)).toBe(seasonLight(1));
+    expect(seasonLight(0)).toBe(seasonLight(1));
   });
 });

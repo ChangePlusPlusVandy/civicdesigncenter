@@ -56,3 +56,54 @@ export function beatPose(base: Pose, progress: number): Pose {
     yaw: base.yaw + BEAT_TURN * out,
   };
 }
+
+// The light of each season, in turn: the first is the map's usual light, then
+// bright, golden and cool, and round again. A mood, not a rule: the game has
+// no weather.
+export interface SeasonLight {
+  sky: string;
+  ground: string;
+  ambient: number;
+  sun: string;
+  sunIntensity: number;
+}
+
+export const SEASON_LIGHTS: readonly SeasonLight[] = [
+  {
+    sky: "#fff8e7",
+    ground: "#6f8a52",
+    ambient: 1.3,
+    sun: "#ffffff",
+    sunIntensity: 2.4,
+  },
+  {
+    sky: "#fffbea",
+    ground: "#7a9652",
+    ambient: 1.4,
+    sun: "#fff5d6",
+    sunIntensity: 2.6,
+  },
+  {
+    sky: "#ffe8c8",
+    ground: "#8a7448",
+    ambient: 1.2,
+    sun: "#ffd29c",
+    sunIntensity: 2.3,
+  },
+  {
+    sky: "#e6eeff",
+    ground: "#7b8898",
+    ambient: 1.25,
+    sun: "#e2eaff",
+    sunIntensity: 2.1,
+  },
+];
+
+// The light for season `season` (1-based; anything below 1 gets the first).
+export function seasonLight(season: number): SeasonLight {
+  const index = Math.max(Math.floor(season) - 1, 0) % SEASON_LIGHTS.length;
+  return SEASON_LIGHTS[index]!;
+}
+
+// How long the light takes to turn when a season changes.
+export const LIGHT_FADE_SECONDS = 2.4;

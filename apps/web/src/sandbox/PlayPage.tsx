@@ -381,6 +381,7 @@ function PlayView({
               commons={state.commons}
               tick={state.tick}
               beat={state.season}
+              season={state.season}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}

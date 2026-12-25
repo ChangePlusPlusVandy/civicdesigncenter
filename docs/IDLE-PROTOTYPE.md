@@ -62,6 +62,10 @@ spec in `packages/idle/src/map.ts`.
   ("New rules: River Protection."), while the camera pulls back a little and
   settles. Screen readers hear it once; reduced motion shows the card without
   movement, and opening the page mid-season shows no card.
+- **Light that turns with the seasons.** The first season has the map's usual
+  light; the next are bright, golden and cool, and round again, fading over
+  about 2.5 s when a season starts (at once with reduced motion). It's a
+  mood only: the game has no weather.
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
