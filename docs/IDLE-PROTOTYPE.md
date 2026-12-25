@@ -266,8 +266,21 @@ reports (`world/quality.ts`):
   only when the map opens; low never does. The map never uses chromatic
   aberration, motion blur or depth of field, which blur small text and
   tiles on a projector.
-- If the frame rate stays low after the first 5 s, the map drops one tier
-  at a time.
+- **iPads.** iPadOS Safari reports its cores and no memory, so a recent
+  full-size iPad (8 cores, 810 CSS px or more) gets high at pixel ratio 2;
+  an older iPad (4 cores) or an iPad mini (744 px) gets low.
+- If the map can't draw 24 frames a second after the first 5 s, it drops
+  one tier at a time (high to medium to low).
+- **Ambient redraws are capped.** With motion allowed, the map draws 30
+  frames a second while only its ambient life moves (birds, walkers, carts,
+  smoke, water, the light), and every frame during a camera shot, drag,
+  pinch or shake. With reduced motion it draws only when something changes.
+  Measured on the play page at 810×1080, pixel ratio 2, in headless
+  Chromium: with the GPU (high tier) frames drawn went from 60 to 30 a
+  second, with the main thread busy 12% of the time instead of 14%; with
+  software WebGL (stepped down to low), the main thread went from always
+  busy to 82% busy, and page responsiveness from 30 to 43 animation frames
+  a second.
 - `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
   a tier, to test a device's look or to lighten a slow projector.
 - Camera moves, the light's fades and the shake use the frame time, so they

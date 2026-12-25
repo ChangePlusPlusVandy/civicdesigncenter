@@ -69,3 +69,23 @@ describe("quality settings", () => {
     expect(QUALITIES).toEqual(["low", "medium", "high"]);
   });
 });
+
+// iPadOS Safari reports its cores (8 on recent iPads, fewer on older ones)
+// and no deviceMemory; its screen's short side is 744 to 1032 CSS px.
+describe("iPads", () => {
+  it("gives a recent full-size iPad the high tier, capped at DPR 2", () => {
+    const tier = pickQuality({ cores: 8, dpr: 2, width: 810 });
+    expect(tier).toBe("high");
+    expect(QUALITY_SETTINGS[tier].dpr[1]).toBe(2);
+    // The tier watch can step it down twice if it can't keep up.
+    expect(lowerQuality(tier)).toBe("medium");
+    expect(lowerQuality(lowerQuality(tier))).toBe("low");
+    expect(QUALITY_SETTINGS.medium.dpr[1]).toBe(1.25);
+    expect(QUALITY_SETTINGS.low.dpr[1]).toBe(1);
+  });
+
+  it("gives an older iPad or an iPad mini the low tier", () => {
+    expect(pickQuality({ cores: 4, dpr: 2, width: 810 })).toBe("low");
+    expect(pickQuality({ cores: 8, dpr: 2, width: 744 })).toBe("low");
+  });
+});

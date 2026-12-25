@@ -70,8 +70,11 @@ import { MomentMarker } from "./MomentMarker";
 import { ProjectSites } from "./ProjectSites";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
+  AMBIENT_FPS,
+  ambientDue,
   frameloopFor,
   requestShadowRedraw,
+  tierBounds,
   shadowsFollowMotion,
   useOnScreen,
 } from "./renderLoop";
@@ -316,6 +319,17 @@ function InteractiveCamera({
         );
       camera.position.add(shaken.current);
     }
+    // The map draws on demand: a shot in progress or a shake asks for the
+    // next frame at once instead of waiting for the ambient clock.
+    if (
+      arrival.current ||
+      beatShot.current ||
+      beatAsked.current ||
+      visitAsked.current !== undefined ||
+      (finale && animate) ||
+      trauma.current > 0
+    )
+      invalidate();
   });
 
   function steer(camera: RootState["camera"], delta: number) {
@@ -870,7 +884,29 @@ function TierWatch({ onDecline }: { onDecline: () => void }) {
     const id = window.setTimeout(() => setSettled(true), SETTLE_SECONDS * 1000);
     return () => window.clearTimeout(id);
   }, []);
-  return settled ? <PerformanceMonitor onDecline={onDecline} /> : null;
+  return settled ? (
+    <PerformanceMonitor bounds={tierBounds} onDecline={onDecline} />
+  ) : null;
+}
+
+// With motion allowed, asks for a frame AMBIENT_FPS times a second, so the
+// ambient life keeps moving without drawing every display frame.
+function AmbientClock() {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    let last = -Infinity;
+    let id = 0;
+    const loop = (now: number) => {
+      if (ambientDue(now, last, AMBIENT_FPS)) {
+        last = now;
+        invalidate();
+      }
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
+  }, [invalidate]);
+  return null;
 }
 
 export function WorldCanvas({
@@ -939,6 +975,7 @@ export function WorldCanvas({
         <MapContext.Provider value={map}>
           <MotionContext.Provider value={animate}>
             <QualityContext.Provider value={quality}>
+              {animate && onScreen ? <AmbientClock /> : null}
               <Lights
                 season={season}
                 tick={tick}
