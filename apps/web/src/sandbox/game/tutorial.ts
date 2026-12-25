@@ -39,7 +39,7 @@ export const STEPS: TutorialStep[] = [
     id: "resources",
     title: () => "Your city's supplies",
     body: () =>
-      "Coins come from taxes. Food feeds your people, and wood and clay are for building. The small green or red number shows what you gain or lose each day.",
+      "Coins come from taxes. Food feeds your people, and wood and clay are for building. The small green or red number shows what you gain or lose each day. Tap any of them to see where it comes from.",
     target: "hud",
   },
   {

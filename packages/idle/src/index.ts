@@ -9,4 +9,9 @@ export * from "./projection.ts";
 export * from "./protocol.ts";
 export * from "./text.ts";
 export { createGame, reduce, snapshot } from "./rules.ts";
+export {
+  forecastDay,
+  type BuildingGroupLedger,
+  type DayLedger,
+} from "./tick.ts";
 export type * from "./types.ts";

@@ -137,7 +137,14 @@ export interface Rates {
   riverPollution: number;
   takes?: { commons: CommonsId; stock: string; amount: number };
   bonusActive: boolean;
+  // The passed rules and running events that changed these rates, so the
+  // game can say why ("Drought: farms grow half as much").
+  modifiers: RateModifier[];
 }
+
+// A passed rule or a running event that changes what a building makes.
+export type RateModifier =
+  "river-protection" | "clean-air" | "forest-reserve" | "drought";
 
 // What a running building makes per tick, after its level, bonus, the
 // passed policies and any active event.
@@ -152,10 +159,12 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   let pollutionFactor = pollutionScale;
   let takeFactor = outputScale;
   const has = (policy: string) => state.policies.includes(policy as never);
+  const modifiers: RateModifier[] = [];
 
   if (building.kind === "fishing-dock" && has("river-protection")) {
     outputFactor *= 0.5;
     takeFactor *= 0.5;
+    modifiers.push("river-protection");
   }
   if (
     (building.kind === "clay-pit" || building.kind === "copper-mine") &&
@@ -163,6 +172,7 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   ) {
     outputFactor *= 0.75;
     pollutionFactor *= 0.5;
+    modifiers.push("clean-air");
   }
   if (
     (building.kind === "lumber-camp" || building.kind === "hunting-lodge") &&
@@ -170,12 +180,14 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   ) {
     outputFactor *= 0.5;
     takeFactor *= 0.5;
+    modifiers.push("forest-reserve");
   }
   if (
     building.kind === "farm" &&
     state.events.some((event) => event.kind === "drought")
   ) {
     outputFactor *= 0.5;
+    modifiers.push("drought");
   }
 
   const output: Partial<Record<Good, number>> = {};
@@ -215,7 +227,7 @@ export function buildingRates(state: IdleState, building: Building): Rates {
     }
   }
 
-  return { output, pollution, riverPollution, takes, bonusActive };
+  return { output, pollution, riverPollution, takes, bonusActive, modifiers };
 }
 
 // How many people the city's homes hold.
@@ -317,10 +329,12 @@ export function happinessFactors(state: IdleState, city: CityState): Factor[] {
 
 // The happiness a city is moving toward: the sum of its factors, from 0 to 100.
 export function targetHappiness(state: IdleState, city: CityState): number {
-  const total = happinessFactors(state, city).reduce(
-    (sum, factor) => sum + factor.value,
-    0,
-  );
+  return happinessTarget(happinessFactors(state, city));
+}
+
+// The sum of a list of happiness reasons, from 0 to 100.
+export function happinessTarget(factors: Factor[]): number {
+  const total = factors.reduce((sum, factor) => sum + factor.value, 0);
   return Math.min(Math.max(total, 0), 100);
 }
 
