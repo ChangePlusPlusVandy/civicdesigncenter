@@ -11,10 +11,13 @@ import {
   type AdjacencyRule,
   type BuildingKind,
 } from "./content.ts";
-import type { Building, CityState } from "./types.ts";
+import type { Building } from "./types.ts";
 
 type Spot = Pick<Building, "kind" | "x" | "y">;
-type Buildings = Pick<CityState, "buildings">;
+type Buildings = { buildings: readonly Spot[] };
+
+const UNCOVERED_LABEL = "Homes with no park nearby";
+const NO_PARK = `No park within ${COVERAGE.reach} steps`;
 
 // One named reason a building or a city does better or worse. Happiness is
 // in points; output and pollution in percent.
@@ -22,6 +25,14 @@ export interface ZoneEffect {
   source: string;
   stat: AdjacencyRule["stat"];
   amount: number;
+  // Set when it changes the buildings next door instead: "for the building
+  // next door".
+  to?: string;
+}
+
+// Whether an effect helps (1) or hurts (−1) the city. Less pollution helps.
+export function effectSign(effect: Pick<ZoneEffect, "stat" | "amount">) {
+  return Math.sign(effect.amount) * (effect.stat === "pollution" ? -1 : 1);
 }
 
 // Steps between two cells along rows and columns.
@@ -98,7 +109,7 @@ export function coverageEffect(
   if (building.kind !== "house") return null;
   if (isCovered(city, building.x, building.y)) return null;
   return {
-    source: `No park within ${COVERAGE.reach} steps`,
+    source: NO_PARK,
     stat: "happiness",
     amount: COVERAGE.happiness,
   };
@@ -132,15 +143,15 @@ export function zoningHappiness(
     });
   if (uncovered)
     factors.push({
-      label: "Homes with no park nearby",
+      label: UNCOVERED_LABEL,
       value: Math.max(uncovered * COVERAGE.happiness, COVERAGE.cap),
     });
   return factors;
 }
 
 // What placing a building of `kind` at (x, y) would change: its own
-// effects, the effects it would give the neighbors, and for a park the
-// homes it would newly cover. For the live preview while placing.
+// effects, the effects it would give the neighbors, and the city's happiness
+// from where homes sit. For the live preview while placing.
 export function placementPreview(
   city: Buildings,
   kind: BuildingKind,
@@ -148,57 +159,68 @@ export function placementPreview(
   y: number,
 ): ZoneEffect[] {
   const spot: Spot = { kind, x, y };
-  const effects = adjacencyEffects(city.buildings, spot);
-  // What the neighbors would get, as each of them would explain it.
-  const given = new Map<AdjacencyRule, number>();
-  for (const neighbor of city.buildings) {
-    if (steps(neighbor, spot) !== 1) continue;
-    for (const rule of ADJACENCY) {
-      if (!rule.kinds.includes(neighbor.kind) || !rule.near.includes(kind))
-        continue;
-      const already = city.buildings.filter(
-        (other) =>
-          other !== neighbor &&
-          rule.near.includes(other.kind) &&
-          steps(other, neighbor) === 1,
-      ).length;
-      if (already < rule.max) given.set(rule, (given.get(rule) ?? 0) + 1);
-    }
-  }
-  for (const [rule, count] of given) {
-    effects.push({
-      source: count > 1 ? `${rule.source} (×${count})` : rule.source,
-      stat: rule.stat,
-      amount: rule.amount * count,
-    });
-  }
-  if (kind === "house" && !isCovered(city, x, y)) {
-    effects.push({
-      source: `No park within ${COVERAGE.reach} steps`,
-      stat: "happiness",
-      amount: COVERAGE.happiness,
-    });
-  }
-  if (COVERAGE.by.includes(kind)) {
-    const newlyCovered = city.buildings.filter(
-      (b) =>
-        b.kind === "house" &&
-        !isCovered(city, b.x, b.y) &&
-        steps(b, spot) <= COVERAGE.reach,
+  const effects = [
+    ...happinessPreview(city, spot),
+    ...adjacencyEffects(city.buildings, spot).filter(
+      (effect) => effect.stat !== "happiness",
+    ),
+  ];
+  // What each neighbor would get on top of what it has.
+  for (const rule of ADJACENCY) {
+    if (rule.stat === "happiness" || !rule.near.includes(kind)) continue;
+    const gaining = city.buildings.filter(
+      (neighbor) =>
+        rule.kinds.includes(neighbor.kind) &&
+        steps(neighbor, spot) === 1 &&
+        city.buildings.filter(
+          (other) =>
+            rule.near.includes(other.kind) && steps(other, neighbor) === 1,
+        ).length < rule.max,
     ).length;
-    if (newlyCovered) {
+    if (gaining) {
       effects.push({
-        source: `Reaches ${newlyCovered} home${newlyCovered > 1 ? "s" : ""} with no park`,
-        stat: "happiness",
-        amount: -COVERAGE.happiness * newlyCovered,
+        source: rule.source,
+        stat: rule.stat,
+        amount: rule.amount,
+        to:
+          gaining > 1
+            ? `for each of ${gaining} buildings next door`
+            : "for the building next door",
       });
     }
   }
   return effects;
 }
 
+// How placing the spot changes each zoning happiness reason. The difference
+// of the capped totals, so it never promises points a cap would take back.
+function happinessPreview(city: Buildings, spot: Spot): ZoneEffect[] {
+  const before = zoningHappiness(city);
+  const after = zoningHappiness({ buildings: [...city.buildings, spot] });
+  const value = (factors: typeof before, label: string) =>
+    factors.find((factor) => factor.label === label)?.value ?? 0;
+  const labels = new Set([...after, ...before].map((factor) => factor.label));
+  const reached = city.buildings.filter(
+    (b) =>
+      b.kind === "house" &&
+      !isCovered(city, b.x, b.y) &&
+      steps(b, spot) <= COVERAGE.reach,
+  ).length;
+  return [...labels].flatMap((label) => {
+    const amount = value(after, label) - value(before, label);
+    if (!amount) return [];
+    let source = label;
+    if (label === UNCOVERED_LABEL)
+      source =
+        amount > 0
+          ? `Reaches ${reached} home${reached > 1 ? "s" : ""} with no park`
+          : NO_PARK;
+    return [{ source, stat: "happiness" as const, amount }];
+  });
+}
+
 // An effect as a short phrase: "+2 happy from Park next door",
-// "+10% food from Farm next door shares tools", "−10% pollution …".
+// "+10% goods for the building next door".
 export function effectText(effect: ZoneEffect): string {
   const sign = effect.amount > 0 ? "+" : "−";
   const size = Math.abs(effect.amount);
@@ -208,6 +230,7 @@ export function effectText(effect: ZoneEffect): string {
       : effect.stat === "output"
         ? `${sign}${size}% goods`
         : `${sign}${size}% pollution`;
+  if (effect.to) return `${what} ${effect.to}`;
   return effect.source ? `${what} from ${effect.source}` : what;
 }
 
