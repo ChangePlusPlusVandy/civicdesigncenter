@@ -54,8 +54,8 @@ and the input to replay (RULE-004) and export (#48).
 | `game_id`          | integer           | Required                                                                |
 | `seq`              | integer ≥ 1       | Per game, gapless; unique with `game_id`                                |
 | `version`          | integer ≥ 0       | Snapshot version this event produced; unchanged for rejected events     |
-| `round`            | integer ≥ 1       | Round in effect when the event was written                              |
-| `phase`            | enum §4           | Phase in effect when the event was written                              |
+| `round`            | integer ≥ 1       | Round in effect when the action was taken, before it applied            |
+| `phase`            | enum §4           | Phase in effect when the action was taken, before it applied            |
 | `server_timestamp` | timestamptz       | Write time                                                              |
 | `actor_type`       | enum §4           | Required                                                                |
 | `participant_id`   | uuid, nullable    | Set only when `actor_type = player`                                     |
@@ -89,7 +89,7 @@ scenario or the game state.
 | `game.paused`               | teacher         | `pauseGame`                                | `at`                                                                                                                                                                                 | (new)                | Implemented |
 | `game.resumed`              | teacher         | `resumeGame`                               | `at`                                                                                                                                                                                 | (new)                | Implemented |
 | `game.ended`                | teacher, system | `endGame`, or RULE-090 at round end        | `reason` (§4), `at`                                                                                                                                                                  | (new)                | Implemented |
-| `phase.advanced`            | teacher         | Any phase transition                       | `from`, `to` (§4 phases), `round` (round in effect after the change), `at`                                                                                                           | (new)                | Implemented |
+| `phase.advanced`            | teacher         | Any phase transition except into `ended`   | `from`, `to` (§4 phases), `round` (round in effect after the change), `at`                                                                                                           | (new)                | Implemented |
 | `round.ended`               | system          | Leaving `resolve`                          | `round`                                                                                                                                                                              | (new)                | Implemented |
 | `round.snapshot`            | system          | End of every round (snapshot row)          | `teams`, `features`, `ownedFactories`, `publicFactories` (arrays of records)                                                                                                         | (end-of-round state) | Implemented |
 | `round.city_stats`          | system          | Per city, during resolution                | `team`, `before`, `after` (each `{ resources, population, happiness, pollution }`), `happinessFactor`, `populationFactor` (null when the denominator is 0), `stopped` (building ids) | `cityStatUpdate`     | Implemented |
