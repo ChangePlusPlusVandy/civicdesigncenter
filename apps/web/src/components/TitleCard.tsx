@@ -15,7 +15,7 @@ export function TitleCard({ text }: { text: TitleCardText | null }) {
           key={`${text.eyebrow} ${text.title}`}
           className="animate-title-card max-w-[min(36rem,90vw)] rounded-3xl border bg-card px-10 py-6 text-center shadow-[0_12px_40px_rgb(22_36_27/0.18)]"
         >
-          <p className="text-sm font-semibold tracking-[0.3em] text-muted-foreground uppercase">
+          <p className="text-lg font-semibold text-muted-foreground">
             {text.eyebrow}
           </p>
           <p className="mt-1 text-5xl font-semibold tracking-tight">

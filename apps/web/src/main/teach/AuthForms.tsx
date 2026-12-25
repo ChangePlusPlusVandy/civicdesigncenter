@@ -43,71 +43,124 @@ export function AuthForms({
   }
 
   return (
-    <div className="mx-auto w-full max-w-md px-5 py-10 sm:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {creating ? "Create a teacher account" : "Teacher sign-in"}
-      </h1>
-      <p className="mt-2 leading-6 text-muted-foreground">
-        {creating
-          ? "You need the invite code from the Civic Design Center."
-          : "Sign in to host a game. Students don't need an account."}
-      </p>
-      {/* A new form per mode, so nothing typed in one shows up in the other. */}
-      <form
-        key={String(creating)}
-        onSubmit={submit}
-        className="mt-6 space-y-4 rounded-2xl border bg-card p-5"
-      >
-        {creating ? (
-          <Field label="Name" name="name" autoComplete="name" required />
-        ) : null}
-        <Field
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-        />
-        <Field
-          label="Password"
-          hint={creating ? "At least 8 characters" : undefined}
-          name="password"
-          type="password"
-          autoComplete={creating ? "new-password" : "current-password"}
-          minLength={creating ? 8 : undefined}
-          required
-        />
-        {creating ? (
+    <div className="mx-auto grid w-full max-w-6xl content-start gap-x-16 gap-y-12 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[26rem_1fr] lg:py-20">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
+          {creating ? "Create a teacher account" : "Teacher sign-in"}
+        </h1>
+        <p className="mt-3 text-lg leading-7">
+          {creating
+            ? "You need the invite code from the Civic Design Center."
+            : "Sign in to host a game. Students don't need an account."}
+        </p>
+        {/* A new form per mode, so nothing typed in one shows up in the other. */}
+        <form
+          key={String(creating)}
+          onSubmit={submit}
+          className="mt-6 space-y-4 rounded-2xl border bg-card p-5 sm:p-6"
+        >
+          {creating ? (
+            <Field label="Name" name="name" autoComplete="name" required />
+          ) : null}
           <Field
-            label="Invite code"
-            name="inviteCode"
-            autoComplete="off"
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
             required
           />
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <Button type="submit" className="h-11 w-full" disabled={busy}>
-          {busy ? "One moment…" : creating ? "Create account" : "Sign in"}
-        </Button>
-      </form>
-      <p className="mt-4 flex items-center justify-center gap-1 text-sm">
-        {creating ? "Already have an account?" : "New here?"}
-        <Button
-          variant="ghost"
-          className="px-2 text-primary underline underline-offset-4"
-          onClick={() => {
-            setCreating(!creating);
-            setError("");
-          }}
-        >
-          {creating ? "Sign in" : "Create an account"}
-        </Button>
-      </p>
+          <Field
+            label="Password"
+            hint={creating ? "At least 8 characters" : undefined}
+            name="password"
+            type="password"
+            autoComplete={creating ? "new-password" : "current-password"}
+            minLength={creating ? 8 : undefined}
+            required
+          />
+          {creating ? (
+            <Field
+              label="Invite code"
+              name="inviteCode"
+              autoComplete="off"
+              required
+            />
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            {busy ? "One moment…" : creating ? "Create account" : "Sign in"}
+          </Button>
+        </form>
+        <p className="mt-4 flex flex-wrap items-center gap-1 text-base">
+          {creating ? "Already have an account?" : "New here?"}
+          <Button
+            variant="ghost"
+            className="px-2 text-base text-primary underline underline-offset-4"
+            onClick={() => {
+              setCreating(!creating);
+              setError("");
+            }}
+          >
+            {creating ? "Sign in" : "Create an account"}
+          </Button>
+        </p>
+      </div>
+      <HostingFacts />
     </div>
+  );
+}
+
+// What hosting a game involves (REQ-006, REQ-040 – REQ-061, REQ-109), so a
+// teacher arriving here knows before they sign up.
+function HostingFacts() {
+  return (
+    <section aria-labelledby="hosting" className="lg:pt-2">
+      <h2
+        id="hosting"
+        className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl"
+      >
+        Running a game
+      </h2>
+      <dl className="mt-6 grid max-w-[60ch] gap-6 text-base leading-7 sm:grid-cols-2 sm:gap-x-10">
+        <div>
+          <dt className="text-lg font-semibold">Before class</dt>
+          <dd className="mt-1">
+            Pick a map, Nashville or Classic, and change its starting resources,
+            buildings and rules if you want to.
+          </dd>
+        </div>
+        <div>
+          <dt className="text-lg font-semibold">Students join</dt>
+          <dd className="mt-1">
+            They open{" "}
+            <strong className="font-semibold break-all">
+              {window.location.host}/join
+            </strong>{" "}
+            and type the room code from your projector and a name. No accounts,
+            no email.
+          </dd>
+        </div>
+        <div>
+          <dt className="text-lg font-semibold">During the game</dt>
+          <dd className="mt-1">
+            You put each student on a team and move the class through every
+            round: auction, build, results. Pause, lock the room, rename or
+            remove a player at any time.
+          </dd>
+        </div>
+        <div>
+          <dt className="text-lg font-semibold">Afterwards</dt>
+          <dd className="mt-1">
+            Download the event log and a snapshot of every round as CSV files.
+            Players appear only under a code, never by name.
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }
 
