@@ -5,6 +5,7 @@ import {
   GOOD_INFO,
   POLICIES,
   PROJECTS,
+  RESEARCH,
   type BuildingKind,
   type CityId,
   type CommonsId,
@@ -15,6 +16,7 @@ import {
   type LoggedEvent,
   type PolicyId,
   type ProjectId,
+  type ResearchId,
 } from "@cs/idle";
 
 // Floating panels over the 3D world: opaque, with the one soft shadow that
@@ -87,6 +89,13 @@ export function describeEvent(
       return { text: "The game has started. Build your city!", tone: "good" };
     case "game.ended":
       return { text: "The game is over. Great work!", tone: "info" };
+    case "research.completed": {
+      const idea = RESEARCH[payload.researchId as ResearchId];
+      return {
+        text: `${idea.icon} Your city learned ${idea.name}. ${idea.effect}`,
+        tone: "good",
+      };
+    }
     case "project.completed": {
       const project = PROJECTS[payload.projectId as ProjectId];
       return {
@@ -133,6 +142,8 @@ export function describeAction(
       return `voted ${payload.after ? "yes" : "no"} on ${POLICIES[payload.policyId as PolicyId].name}`;
     case "reflection.submitted":
       return "shared a reflection";
+    case "research.started":
+      return `started studying ${RESEARCH[payload.researchId as ResearchId].name}`;
     case "project.contributed": {
       const given = Object.entries(payload.given as Record<string, number>)
         .map(([key, amount]) => `${amount} ${bundleName(key).toLowerCase()}`)

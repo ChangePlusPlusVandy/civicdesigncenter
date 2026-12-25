@@ -5,5 +5,9 @@ import type { IdleState } from "./types.ts";
 
 // The state with every field newer saves have.
 export function withDefaults(state: IdleState): IdleState {
-  return { ...state, projects: state.projects ?? [] };
+  return {
+    ...state,
+    projects: state.projects ?? [],
+    research: state.research ?? {},
+  };
 }

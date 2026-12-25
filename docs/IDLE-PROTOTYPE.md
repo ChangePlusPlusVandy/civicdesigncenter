@@ -38,7 +38,8 @@ This prototype keeps the commons lesson and changes the rest:
   "−6 Pollution", never a formula.
 - **Teacher-run seasons.** A season ends with a **Town Meeting**: each city
   votes on rules (River Protection, Clean Air Act, Forest Reserve, Shared Park
-  Fund, Free Trade), and passed rules change the game for everyone. Ending
+  Fund, Free Trade, Industry Limits), and passed rules change the game for
+  everyone. Ending
   the game during a meeting closes it without a result.
 - **Trades between cities.** A city offers a swap to another, which accepts
   or declines; an open offer expires after 90 ticks. The game keeps every
@@ -197,15 +198,56 @@ When the last of the price is paid, the project is built for good.
 - **The teacher** sees every project's progress and each city's share in a
   "Civic projects" panel on the console.
 
-The balance simulation checks that a sharing class (bots that keep 120
-coins and 40 of each good back and pay the rest in) finishes both shared
-projects within 600 ticks (20 minutes at ×1) on every map, after its cities
-have grown, and that free riders (the greedy bots) build nothing. One run:
-the Water Treatment Plant was finished at tick 266 on The Valley and 325 in
-Nashville; the Transit Line at 404 and 460; libraries from tick 336.
+The balance simulation checks that a sharing class (bots that save for
+their next tier-1 or tier-2 research, then keep 200 coins and 40 of each
+good back and pay the rest in) finishes both shared projects within 600
+ticks (20 minutes at ×1) on every map, after its cities have grown, and that
+free riders (the greedy bots) build nothing. One run, studying Green
+growth: the Water Treatment Plant was finished at tick 366 on The Valley and
+423 in Nashville; the Transit Line at 470 and 535; libraries from tick 417.
 Saved games from before projects existed come back with none paid.
 
 All numbers live in `packages/idle/src/projects.ts`.
+
+## Research
+
+Each city studies ideas from the **Civic** tab, one at a time. An idea is
+paid for in coins when the study starts and is learned a number of days
+later (one day is one tick). Research opens when a city has 8 people.
+
+| Branch         | Tier | Idea              | Cost | Days | What it does                                                                                |
+| -------------- | ---- | ----------------- | ---- | ---- | ------------------------------------------------------------------------------------------- |
+| Green growth   | 1    | Clean Kilns       | 60   | 30   | Clay pits and copper mines make 30% less pollution, but 10% less stuff                      |
+| Green growth   | 2    | Careful Harvest   | 150  | 45   | Fishing docks, lumber camps and hunting lodges take 40% less from nature, but make 20% less |
+| Green growth   | 3    | Solar Power       | 300  | 60   | Every workplace makes 40% less pollution, but 10% less stuff                                |
+| Heavy industry | 1    | Steam Engines     | 60   | 30   | Clay pits and copper mines make 25% more, and 25% more pollution                            |
+| Heavy industry | 2    | Big Nets and Saws | 150  | 45   | Fishing docks, lumber camps and hunting lodges make 30% more, and take 30% more from nature |
+| Heavy industry | 3    | Factories         | 300  | 60   | Every workplace makes 20% more, and 50% more pollution                                      |
+| Civic          | 1    | Public Health     | 80   | 30   | +4 happiness, listed as "Public Health"                                                     |
+| Civic          | 2    | Night School      | 200  | 45   | Every workplace makes 5% more                                                               |
+
+- **One branch past tier 1.** Within a branch, ideas go in tier order. A
+  city may learn tier 1 of both rival branches, but once it studies a tier-2
+  idea in Green growth or Heavy industry, the other branch stops at tier 1.
+  Civic is open either way.
+- **Effects add up** as named shares, shown by name: Clean Kilns and Solar
+  Power together make kilns 70% cleaner. A building never makes, pollutes
+  or takes less than nothing. A riverside city's pollution drifts into the
+  river, so industry there hurts the river too.
+- **Everyone sees the choices.** Every city's branch, ideas and current
+  study are public: students see "What other cities chose", and the teacher
+  console has a Research panel.
+- **Industry Limits**, a Town Meeting rule: no city may start Heavy
+  industry research past tier 1. What a city already learned stays.
+
+The simulation plays the same sharing class twice, once studying each
+branch, for 600 ticks. Heavy industry makes more, so it pays for the Water
+Treatment Plant sooner (tick 342 against 366 on The Valley, 393 against 423
+in Nashville), while Green growth keeps nature healthier (region health 93
+against 78, and 95 against 83). Every city learns tier 2 of its branch, and
+a class that saves for research reaches tier 3 by tick 450.
+
+All numbers live in `packages/idle/src/research.ts`.
 
 ## Layout
 

@@ -8,6 +8,8 @@ export * from "./map.ts";
 export * from "./migrate.ts";
 export * from "./projects.ts";
 export * from "./projectView.ts";
+export * from "./research.ts";
+export * from "./researchView.ts";
 export * from "./projection.ts";
 export * from "./protocol.ts";
 export * from "./text.ts";
