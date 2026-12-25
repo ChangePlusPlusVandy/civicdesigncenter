@@ -36,6 +36,7 @@ import {
 } from "@/sandbox/game/play/CityPanels";
 import { QuickStart } from "@/sandbox/game/play/QuickStart";
 import { LockRoom, PlayerControls } from "@/sandbox/RosterControls";
+import { ProjectsOverview } from "@/sandbox/game/ProjectsOverview";
 import { loadSession, saveSession } from "@/sandbox/game/session";
 import {
   COIN,
@@ -541,6 +542,7 @@ function Console({
                   cities={state.cities}
                   commons={state.commons}
                   tick={state.tick}
+                  projects={state.projects}
                 />
               </Suspense>
             </WebGLBoundary>
@@ -670,6 +672,12 @@ function Console({
           <section className={cn(surface, "p-4")}>
             <Section title="Nature everyone shares">
               <NatureHealth game={state} />
+            </Section>
+          </section>
+
+          <section className={cn(surface, "p-4")}>
+            <Section title="Civic projects">
+              <ProjectsOverview game={state} />
             </Section>
           </section>
 

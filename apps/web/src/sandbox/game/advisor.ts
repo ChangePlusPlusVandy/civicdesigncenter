@@ -4,6 +4,7 @@
 import {
   BUILDINGS,
   buildCost,
+  PROJECT_MIN_PEOPLE,
   canAfford,
   getMap,
   placementProblem,
@@ -13,7 +14,7 @@ import {
   type Projection,
 } from "@cs/idle";
 
-export type AdvisorTab = "build" | "market" | "trade" | "city";
+export type AdvisorTab = "build" | "market" | "trade" | "civic" | "city";
 
 export interface Tip {
   id: string;
@@ -203,6 +204,19 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
       icon: "🤝",
       text: "Talk to another city and trade what you have extra of.",
       action: { label: "Make an offer", tab: "trade" },
+    });
+  }
+  if (
+    city.population >= PROJECT_MIN_PEOPLE &&
+    city.coins >= 150 &&
+    game.projects.some((p) => !p.done && (p.owner ?? city.id) === city.id)
+  ) {
+    tips.push({
+      id: "civic",
+      tone: "idea",
+      icon: "🏗️",
+      text: "Spare coins? Pay into a civic project. The shared ones help every city.",
+      action: { label: "Open Civic projects", tab: "civic" },
     });
   }
   tips.push({

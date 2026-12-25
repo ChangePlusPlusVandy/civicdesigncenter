@@ -25,6 +25,8 @@ import {
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
 import { buildingPolicyFactors, policyHappiness } from "./policies.ts";
 import { buildingAdjacency, zoningHappiness } from "./zoning.ts";
+import { outputModifiers, sumModifiers } from "./modifiers.ts";
+import { projectHappiness } from "./projects.ts";
 import type {
   Building,
   CityState,
@@ -333,6 +335,8 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   for (const effect of effects) outputFactor *= 1 + effect.percent / 100;
   for (const effect of pollutionEffects)
     pollutionFactor *= 1 + effect.percent / 100;
+  // Named boosts from civic projects (modifiers.ts).
+  outputFactor *= 1 + sumModifiers(outputModifiers(state, building));
 
   const output: Partial<Record<Good, number>> = {};
   for (const good of GOODS) {
@@ -465,6 +469,7 @@ export function happinessFactors(state: IdleState, city: CityState): Factor[] {
   }
   for (const part of policyHappiness(city))
     factors.push({ label: part.source, value: part.amount });
+  factors.push(...projectHappiness(state, city));
 
   for (const commons of ["river", "westWoods", "eastWoods"] as const) {
     if (

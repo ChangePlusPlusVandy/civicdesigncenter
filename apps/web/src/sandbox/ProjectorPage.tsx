@@ -11,6 +11,7 @@ import { MeetingCard } from "@/sandbox/game/MeetingCard";
 import { isMuted, setMuted } from "@/lib/sound";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
+import { ProjectCard } from "@/sandbox/game/ProjectCard";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -77,6 +78,7 @@ export function ProjectorPage() {
               flood={latestFlood(events)}
               visit={visiting?.id ?? null}
               ambience={!muted}
+              projects={state.projects}
             />
           </Suspense>
         </WebGLBoundary>
@@ -86,6 +88,7 @@ export function ProjectorPage() {
           sound
         />
         <MeetingCard ballot={state.meeting?.policyIds ?? null} />
+        <ProjectCard projects={state.projects} cities={state.cities} sound />
         {state.phase === "ended" ? (
           <FinaleCard
             season={state.season}

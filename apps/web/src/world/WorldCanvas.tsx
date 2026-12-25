@@ -24,6 +24,7 @@ import {
   type EventKind,
   type GameMap,
   type MapId,
+  type ProjectView,
   type PublicCity,
   type Tile,
 } from "@cs/idle";
@@ -63,6 +64,7 @@ import {
   droughtHeat,
 } from "./daylight";
 import { Landmarks } from "./Landmarks";
+import { ProjectSites } from "./ProjectSites";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
   frameloopFor,
@@ -816,6 +818,8 @@ export interface WorldCanvasProps extends TileHandlers {
   events?: readonly EventKind[];
   // Goes up with each flood (latestFlood): rain falls for a while.
   flood?: number;
+  // Civic projects' construction sites.
+  projects?: ProjectView[];
   onReady?: () => void;
 }
 
@@ -855,6 +859,7 @@ export function WorldCanvas({
   shake,
   events = NO_EVENTS,
   flood,
+  projects,
   onReady,
   onTileHover,
   onTileClick,
@@ -940,6 +945,7 @@ export function WorldCanvas({
                 onTileClick={interactive ? onTileClick : undefined}
               />
               <Landmarks />
+              <ProjectSites projects={projects ?? []} />
               <Settlements cities={cities} season={season} />
               <WorldLife
                 cities={cities}

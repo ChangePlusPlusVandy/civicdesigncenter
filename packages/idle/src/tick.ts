@@ -44,6 +44,7 @@ import {
   taxRate,
   type PolicyContribution,
 } from "./policies.ts";
+import { pollutionDecay, riverCare } from "./projects.ts";
 import type {
   Building,
   BuildingStatus,
@@ -193,10 +194,17 @@ export function runTick(state: IdleState): ReduceResult {
   const drift = map
     .citiesBordering("river")
     .reduce((sum, id) => sum + (cities[id]?.pollution ?? 0) * RIVER_DRIFT, 0);
+  // The Water Treatment Plant speeds the cleaning and stops farm runoff.
+  const care = riverCare(state);
   const riverDecay =
-    RIVER_DECAY * (state.policies.includes("river-protection") ? 2 : 1);
+    RIVER_DECAY *
+    (state.policies.includes("river-protection") ? 2 : 1) *
+    care.decay;
   river.pollution = round3(
-    Math.max(river.pollution * (1 - riverDecay) + drift + riverRunoff, 0),
+    Math.max(
+      river.pollution * (1 - riverDecay) + drift + riverRunoff * care.runoff,
+      0,
+    ),
   );
 
   for (const id of COMMONS_IDS) {
@@ -409,10 +417,12 @@ function work(
     );
   });
 
-  const fades = city.pollution * POLLUTION_DECAY;
+  // The Transit Line makes pollution clear faster (projects.ts).
+  const decay = pollutionDecay(state, POLLUTION_DECAY);
+  const fades = city.pollution * decay;
   const parks = parkCleaning(city);
   const cleaned = Math.max(
-    city.pollution * (1 - POLLUTION_DECAY) + pollution - parks,
+    city.pollution * (1 - decay) + pollution - parks,
     0,
   );
   const after = round3(cleaned);
