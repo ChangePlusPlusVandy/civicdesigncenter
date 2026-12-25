@@ -30,6 +30,7 @@ import {
   happinessFactors,
   mapOf,
   regionHealth,
+  regrowth,
   round3,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap } from "./map.ts";
@@ -84,6 +85,8 @@ export interface NewsItem {
 export const NEWS = {
   // Stories the game keeps; older ones drop off.
   keep: 30,
+  // Stories each screen gets: the most any of them shows.
+  send: 6,
   // Most stories one action or tick can add; the most important go first.
   perUpdate: 3,
   // Days before a story with the same key can run again.
@@ -299,8 +302,15 @@ function cityStates(state: IdleState): CityState[] {
     .filter((city): city is CityState => city !== undefined);
 }
 
-// Running buildings drawing on one stock of one commons, and how much they
-// take per day between them (before checking the stock has enough).
+// True when a building worked on the last tick, or was just built or started.
+// One that is switched on but has no workers, or nothing left to take, makes
+// and pollutes nothing.
+function working(building: Building): boolean {
+  return building.running && building.status === "ok";
+}
+
+// Working buildings drawing on one stock of one commons, and how much they
+// take per day between them.
 function takers(
   state: IdleState,
   commons: CommonsId,
@@ -311,7 +321,7 @@ function takers(
   const byCity = new Map<CityId, number>();
   for (const city of cityStates(state)) {
     for (const building of city.buildings) {
-      if (!building.running || BUILDINGS[building.kind].takes?.stock !== stock)
+      if (!working(building) || BUILDINGS[building.kind].takes?.stock !== stock)
         continue;
       const takes = buildingRates(state, building).takes;
       if (takes?.commons !== commons) continue;
@@ -323,10 +333,15 @@ function takers(
   return { count: n, perDay: round3(perDay), byCity };
 }
 
-// The most a stock can regrow in a day: when it is half full and clean.
-function bestRegrowth(commons: CommonsId, stock: string): number {
-  const def = COMMONS[commons].stocks[stock];
-  return def ? round3((def.regrowth * def.cap) / 4) : 0;
+// The most a stock can regrow in a day under today's rules: when it is half
+// full and nothing is polluted.
+function bestRegrowth(
+  state: IdleState,
+  commons: CommonsId,
+  stock: string,
+): number {
+  const cap = COMMONS[commons].stocks[stock]?.cap ?? 0;
+  return round3(regrowth(state, commons, stock, cap / 2, 1));
 }
 
 function share(state: IdleState, commons: CommonsId, stock: string): number {
@@ -370,7 +385,8 @@ function fromEvent(ctx: Context, event: GameEvent): Draft[] {
         stocks[0] ??
         "fish";
       const kind = takerKind(empty);
-      const using = takers(after, id, empty).count;
+      // From the day before: some may have found nothing left on this one.
+      const using = takers(ctx.before, id, empty).count;
       const towns = map
         .citiesBordering(id)
         .filter((c) => after.cities[c])
@@ -390,7 +406,7 @@ function fromEvent(ctx: Context, event: GameEvent): Draft[] {
               : `${capital(place(map, id))} has been stripped bare`,
           ]),
           why:
-            `${kind ? `${count(using, noun(kind), noun(kind, 2))} took` : "Towns took"} ` +
+            `${kind && using ? `${count(using, noun(kind), noun(kind, 2))} took` : "Towns took"} ` +
             `${stockWord(empty)} faster than they could grow back. Nothing can ` +
             `be taken until it regrows to ${Math.round(RECOVERED * 100)}%, and ` +
             `${list(towns)} ${towns.length === 1 ? "loses" : "each lose"} 10 happiness until then.`,
@@ -547,7 +563,7 @@ function meetingStories(ctx: Context, result: MeetingResult): Draft[] {
       tone: "info" as const,
       headline: ctx.pick(`passed:${id}`, [
         `Town Meeting passes ${POLICIES[id].name}, ${tally.yes} to ${tally.no}`,
-        `${POLICIES[id].name} is now the law, ${tally.yes} votes to ${tally.no}`,
+        `${POLICIES[id].name} is now the law, ${count(tally.yes, "vote", "votes")} to ${tally.no}`,
       ]),
       why: POLICIES[id].summary,
     };
@@ -729,7 +745,7 @@ function buildStory(ctx: Context, cityId: CityId, building: Building): Draft[] {
     const commons = buildingRates(after, building).takes?.commons;
     if (!commons) return [];
     const use = takers(after, commons, stock);
-    const best = bestRegrowth(commons, stock);
+    const best = bestRegrowth(after, commons, stock);
     const over = use.perDay > best;
     return [
       {
@@ -822,7 +838,7 @@ function commonsStories(ctx: Context, events: GameEvent[]): Draft[] {
 
       const kind = takerKind(stock);
       const use = takers(after, id, stock);
-      const best = bestRegrowth(id, stock);
+      const best = bestRegrowth(after, id, stock);
       const where = place(map, id);
       const word = stockWord(stock);
 
@@ -845,10 +861,13 @@ function commonsStories(ctx: Context, events: GameEvent[]): Draft[] {
               : []),
           ]),
           why:
-            `${count(use.count, noun(kind), noun(kind, 2))} take ${about(use.perDay, stock)} a day. ` +
+            `${count(use.count, noun(kind), noun(kind, 2))} ${use.count === 1 ? "takes" : "take"} ${about(use.perDay, stock)} a day. ` +
             (use.perDay > best
               ? `That's more than ${where} can regrow, even at its best (${about(best, stock)} a day).`
-              : `${capital(where)} regrows less when it is low, so even that is too many right now.`),
+              : id === "river" &&
+                  after.commons.river.pollution >= NEWS.riverPollution[0]
+                ? "Dirty water makes fish grow back more slowly, so even that is too many right now."
+                : `${capital(where)} regrows less when it is low, so even that is too many right now.`),
           quote: QUOTES_LOW[stock]
             ? ctx
                 .pick(`${key}:quote`, QUOTES_LOW[stock])
@@ -870,7 +889,7 @@ function commonsStories(ctx: Context, events: GameEvent[]): Draft[] {
             `${capital(word)} are coming back to ${where}`,
             `${capital(where)} is half full of ${word} again`,
           ]),
-          why: `With ${count(use.count, noun(kind), noun(kind, 2))} at work, the ${word} are growing back faster than they are taken.`,
+          why: `With ${use.count ? count(use.count, noun(kind), noun(kind, 2)) : `no ${noun(kind, 2)}`} at work, the ${word} are growing back faster than they are taken.`,
         });
       }
     }
@@ -913,7 +932,7 @@ function riverStories(ctx: Context, events: GameEvent[]): Draft[] {
       const city = after.cities[id] as CityState;
       drift.set(id, city.pollution * RIVER_DRIFT);
       for (const building of city.buildings) {
-        const rates = building.running
+        const rates = working(building)
           ? buildingRates(after, building)
           : undefined;
         if (rates?.riverPollution) {
@@ -1069,7 +1088,7 @@ function smokeStory(ctx: Context, city: CityState, level: number): Draft {
   // Which kind of building makes most of the smoke.
   const byKind = new Map<BuildingKind, { n: number; amount: number }>();
   for (const building of city.buildings) {
-    if (!building.running) continue;
+    if (!working(building)) continue;
     const amount = buildingRates(after, building).pollution;
     if (amount <= 0) continue;
     const entry = byKind.get(building.kind) ?? { n: 0, amount: 0 };

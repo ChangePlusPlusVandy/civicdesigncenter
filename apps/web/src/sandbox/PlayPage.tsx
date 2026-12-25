@@ -602,6 +602,7 @@ function PlayView({
           variant="compact"
           news={state.news}
           cities={state.cities}
+          myCityId={city.id}
           className="absolute bottom-3 left-[6.5rem] right-3 w-auto"
         />
 

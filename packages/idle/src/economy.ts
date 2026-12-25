@@ -572,6 +572,26 @@ export function marketPrice(
   );
 }
 
+// How much of a stock grows back in a day when the commons holds `amount` of
+// it. Logistic, so fastest when half full, plus a trickle so an emptied stock
+// can come back. `clean` is 1 without pollution and 0 when it stops growth.
+export function regrowth(
+  state: IdleState,
+  id: CommonsId,
+  stock: string,
+  amount: number,
+  clean: number,
+): number {
+  const def = COMMONS[id].stocks[stock];
+  if (!def) return 0;
+  const boost =
+    id !== "river" && state.policies.includes("forest-reserve") ? 2 : 1;
+  return (
+    def.regrowth * amount * (1 - amount / def.cap) * clean * boost +
+    def.cap * 0.002
+  );
+}
+
 // How healthy the river or a woods is, from 0 to 100: how full its stocks are,
 // and for the river how clean it is.
 export function commonsHealth(state: IdleState, id: CommonsId): number {

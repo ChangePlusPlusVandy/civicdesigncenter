@@ -14,7 +14,7 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
 import { forecastDay, type DayLedger } from "./tick.ts";
-import type { NewsItem } from "./news.ts";
+import { NEWS, type NewsItem } from "./news.ts";
 import { policiesOf, type CityPolicyId } from "./policies.ts";
 import { projectViews, type ProjectView } from "./projectView.ts";
 import { fieldsOpen } from "./land.ts";
@@ -167,7 +167,7 @@ export interface Projection {
   availablePolicies: PolicyId[];
   events: ActiveEvent[];
   leaderboards: Leaderboard[];
-  // The Town Crier, oldest first. The same for every audience: stories use
+  // The Town Crier's newest stories, oldest first. The same for every audience: stories use
   // only public facts and no names (news.ts).
   news: NewsItem[];
   // Civic projects. Everyone sees every project: they are public builds.
@@ -394,7 +394,7 @@ export function project(
     ),
     events: state.events,
     leaderboards: leaderboards(cities),
-    news: state.news ?? [],
+    news: (state.news ?? []).slice(-NEWS.send),
     projects: projectViews(state),
     research: researchViews(state),
     myMoment: mine ? momentFor(state, mine) : null,
