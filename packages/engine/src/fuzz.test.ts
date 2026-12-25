@@ -204,6 +204,22 @@ function simulate(scenario: Scenario, seed: number, steps: number) {
     log.push(...result.events);
     check(scenario, state, i);
   }
+  // Every started run ends the game, so RULE-052's ready flags and the
+  // replay of game.ended are checked too.
+  if (state.phase !== "ended" && state.phase !== "lobby") {
+    const ended = reduce(scenario, state, {
+      type: "endGame",
+      payload: {},
+      actor: teacher,
+      at,
+    } as Action);
+    expect(ended.ok).toBe(true);
+    if (ended.ok) {
+      state = ended.state;
+      log.push(...ended.events);
+      check(scenario, state, steps);
+    }
+  }
   return { state, log };
 }
 
@@ -262,7 +278,11 @@ function check(scenario: Scenario, state: GameState, step: number) {
   // RULE-051, RULE-053: bids only on open lots, in range, only in an auction.
   for (const [lot, bids] of Object.entries(state.bids)) {
     if (Object.keys(bids).length === 0) continue;
-    expect(state.phase, `${at}: bids outside the auction`).toBe("auction");
+    // A game ended mid-auction keeps its sealed bids; the lots never
+    // resolve (RULE-053, RULE-091).
+    expect(["auction", "ended"], `${at}: bids outside the auction`).toContain(
+      state.phase,
+    );
     expect(
       state.lots.some((l) => l.id === lot),
       `${at}: bid on ${lot}`,
@@ -280,17 +300,22 @@ function check(scenario: Scenario, state: GameState, step: number) {
   }
 }
 
-describe.each(SCENARIOS)("random play on %s", (_name, scenario) => {
-  it("keeps the invariants and replays from the stored log (RULE-004)", () => {
-    for (let seed = 1; seed <= 15; seed++) {
-      const { state, log } = simulate(scenario, seed, 600);
-      const stored = JSON.parse(JSON.stringify(log)) as GameEvent[];
-      // toEqual tells 0 from -0, which JSON cannot carry.
-      expect(replay(scenario, seed, stored), `seed ${seed}`).toEqual(state);
-    }
-  });
+// About 5 s each on a laptop; a busy CI runner can take several times that.
+describe.each(SCENARIOS)(
+  "random play on %s",
+  { timeout: 120_000 },
+  (_name, scenario) => {
+    it("keeps the invariants and replays from the stored log (RULE-004)", () => {
+      for (let seed = 1; seed <= 15; seed++) {
+        const { state, log } = simulate(scenario, seed, 600);
+        const stored = JSON.parse(JSON.stringify(log)) as GameEvent[];
+        // toEqual tells 0 from -0, which JSON cannot carry.
+        expect(replay(scenario, seed, stored), `seed ${seed}`).toEqual(state);
+      }
+    });
 
-  it("is deterministic (RULE-002)", () => {
-    expect(simulate(scenario, 7, 300)).toEqual(simulate(scenario, 7, 300));
-  });
-});
+    it("is deterministic (RULE-002)", () => {
+      expect(simulate(scenario, 7, 300)).toEqual(simulate(scenario, 7, 300));
+    });
+  },
+);
