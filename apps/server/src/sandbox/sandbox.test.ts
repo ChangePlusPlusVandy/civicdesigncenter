@@ -776,11 +776,18 @@ describe("sandbox limits", () => {
       codes.push(made.body.code);
     }
     // Under the per-minute limit, but holding its share of the server.
-    const refused = await post<{ error: string }>(h, "/games", {
-      cityCount: 2,
-    });
+    const refused = await post<{ error: string; message: string }>(
+      h,
+      "/games",
+      { cityCount: 2 },
+    );
     expect(refused.status).toBe(429);
-    expect(refused.body.error).toBe("TOO_MANY_TRIES");
+    // Its own message: waiting a minute does not free a slot.
+    expect(refused.body).toEqual({
+      error: "TOO_MANY_TRIES",
+      message:
+        "This network already has 2 games open. End or reuse one, or try again later.",
+    });
     expect(h.sandbox.rooms.size).toBe(2);
 
     // A game swept out after 12 idle hours frees a slot.

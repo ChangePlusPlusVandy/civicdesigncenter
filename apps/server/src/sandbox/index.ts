@@ -254,7 +254,12 @@ export class Sandbox {
         return;
       }
       if (this.heldBy(client) >= this.limits.maxRoomsPerClient) {
-        res.status(429).json(TOO_MANY);
+        // ARCH-098: a slot frees only when a game is swept after 12 idle
+        // hours, and ended games count, so "wait a minute" would mislead.
+        res.status(429).json({
+          error: "TOO_MANY_TRIES",
+          message: `This network already has ${this.limits.maxRoomsPerClient} games open. End or reuse one, or try again later.`,
+        });
         return;
       }
       const room = this.create(cityCount, mapId);
