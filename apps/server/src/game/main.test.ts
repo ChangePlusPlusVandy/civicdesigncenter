@@ -55,6 +55,7 @@ const EVIL = "https://evil.example.com";
 let db: TestDb;
 let http: HttpServer;
 let realtime: Realtime;
+let activeGames: ActiveGames;
 let url: string;
 let cookie: string; // the teacher who owns the games below
 let stranger: string; // another teacher
@@ -72,7 +73,7 @@ beforeAll(async () => {
     isAllowedOrigin,
     inviteCode: INVITE,
   });
-  const activeGames = new ActiveGames(getDb);
+  activeGames = new ActiveGames(getDb);
   const live = () => realtime;
   http = createServer(
     createApp({
@@ -1013,5 +1014,53 @@ describe("event log parity (EVT-001, EVT-003)", () => {
         error_code: "GAME_PAUSED",
       }),
     ]);
+  });
+});
+
+describe("unloading ended games (ARCH-053)", () => {
+  it("unloads a game when it ends and still serves it from the database", async () => {
+    const game = await newGame();
+    const ana = await join(game, "Ana");
+    const teacher = await teacherOf(game);
+    await teacher.ok("startGame");
+    expect(activeGames.has(game.gameId)).toBe(true);
+    await teacher.ok("endGame");
+    await teacher.until((m) => m.state.phase === "ended");
+    expect(activeGames.has(game.gameId)).toBe(false);
+    expect(activeGames["locks"].has(game.gameId)).toBe(false);
+
+    // The teacher console, the projector and a player reconnect.
+    for (const client of [
+      await teacherOf(game),
+      await projector(game),
+      await seat(ana),
+    ]) {
+      expect(client.latest).toMatchObject({ version: 2 });
+    }
+    expect(activeGames.has(game.gameId)).toBe(false);
+    const csv = await (
+      await get(`/api/games/${game.gameId}/export/events.csv`, cookie)
+    ).text();
+    expect(csv).toContain("game.ended");
+
+    // EVT-003: an action after the unload is refused and logged as before.
+    const reply = await teacher.send("advancePhase");
+    expect(reply).toMatchObject({ ok: false });
+    const rejected = (await logOf(game.gameId)).filter(
+      (r) => r.outcome === "rejected",
+    );
+    expect(rejected).toEqual([
+      expect.objectContaining({
+        type: "phase.advanced",
+        error_code: (reply as { code: string }).code,
+      }),
+    ]);
+    expect(activeGames.has(game.gameId)).toBe(false);
+    expect(activeGames["locks"].has(game.gameId)).toBe(false);
+
+    // A restart does not load it.
+    const restarted = new ActiveGames(() => db);
+    await restarted.rehydrate();
+    expect(restarted.has(game.gameId)).toBe(false);
   });
 });

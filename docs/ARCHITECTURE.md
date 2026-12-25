@@ -238,11 +238,13 @@ socket contract (`Audience`, event names, connect error codes) is
   replay (the `round.snapshot` event, EVT-007).
 - ARCH-053: On boot the server rehydrates every game whose phase is not
   `ended` from its latest snapshot and keeps it in memory; a game created
-  after boot is loaded on first use. `replay(scenario, seed, events)`
-  (RULE-004) rebuilds the same state from the event log; the tests use it and
-  the server does not. In production without `DATABASE_URL` (a sandbox-only
-  server) boot skips this step. Status: Implemented; Planned (#21) for
-  unloading ended games.
+  after boot is loaded on first use. The action that ends a game unloads it
+  and its lock once it commits; reads of an ended game (exports, the teacher
+  console, the projector, a reconnect) load it from the database and do not
+  keep it. `replay(scenario, seed, events)` (RULE-004) rebuilds the same
+  state from the event log; the tests use it and the server does not. In
+  production without `DATABASE_URL` (a sandbox-only server) boot skips this
+  step. Status: Implemented.
 - ARCH-054: The event log schema and catalog are specified in
   [`EVENTS.md`](EVENTS.md).
 - ARCH-055: `games.phase` and `games.paused` hold the latest snapshot's
