@@ -53,7 +53,7 @@ export function MapView({
       t.y < area.y + area.height,
   );
   // One path per kind of nature and one for the grid: a shape per tile makes
-  // the first draw about twice as slow (#95).
+  // the first draw about twice as slow.
   const nature = new Map<string, string>();
   for (const t of tiles) {
     const kind = t.featureId && kindOf.get(t.featureId);

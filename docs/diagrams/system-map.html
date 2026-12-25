@@ -21,7 +21,6 @@
         --green-soft: #e8ece5;
         --orange: #b9603b;
         --orange-soft: #f3e4da;
-        --planned: #8d978e;
         --lane: #efeee6;
         --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
         --font-body:
@@ -39,7 +38,6 @@
           --green-soft: #1f2d25;
           --orange: #e5946e;
           --orange-soft: #36261e;
-          --planned: #7d887f;
           --lane: #171e19;
           color-scheme: dark;
         }
@@ -54,7 +52,6 @@
         --green-soft: #1f2d25;
         --orange: #e5946e;
         --orange-soft: #36261e;
-        --planned: #7d887f;
         --lane: #171e19;
         color-scheme: dark;
       }
@@ -135,9 +132,6 @@
         font-size: 13px;
         color: var(--muted);
       }
-      .legend .sync {
-        font-style: italic;
-      }
       .legend span {
         display: inline-flex;
         align-items: center;
@@ -153,16 +147,6 @@
       .sw.built {
         background: var(--green-soft);
         border-color: var(--green);
-      }
-      .sw.pr {
-        background: var(--orange-soft);
-        border-color: var(--orange);
-        border-style: dashed;
-      }
-      .sw.planned {
-        background: var(--surface);
-        border-color: var(--planned);
-        border-style: dashed;
       }
 
       section.plate {
@@ -218,16 +202,6 @@
       .node.built rect {
         fill: var(--green-soft);
         stroke: var(--green);
-      }
-      .node.pr rect {
-        fill: var(--orange-soft);
-        stroke: var(--orange);
-        stroke-dasharray: 5 3;
-      }
-      .node.planned rect {
-        fill: var(--surface);
-        stroke: var(--planned);
-        stroke-dasharray: 5 3;
       }
       .node .t {
         font: 600 13px var(--font-body);
@@ -335,15 +309,6 @@
         color: var(--green);
         border-color: var(--green);
         background: var(--green-soft);
-      }
-      .pill.pr {
-        color: var(--orange);
-        border-color: var(--orange);
-        background: var(--orange-soft);
-      }
-      .pill.planned {
-        color: var(--muted);
-        border-color: var(--planned);
       }
       .issues {
         display: flex;
@@ -510,15 +475,6 @@
         border-color: var(--green);
         background: var(--green-soft);
       }
-      .chip.pr {
-        border-color: var(--orange);
-        background: var(--orange-soft);
-        border-style: dashed;
-      }
-      .chip.planned {
-        border-color: var(--planned);
-        border-style: dashed;
-      }
       .chip .r {
         font: 500 11px var(--font-mono);
         color: var(--green);
@@ -616,12 +572,6 @@
       <header class="top">
         <div class="eyebrow">City Settlers · Civic Design Center</div>
         <h1>How the pieces talk to each other</h1>
-        <div class="legend" aria-label="Legend">
-          <span><i class="sw built"></i>On main</span>
-          <span><i class="sw pr"></i>In an open PR</span>
-          <span><i class="sw planned"></i>Planned in an issue</span>
-          <span class="sync" id="sync">Loading status from GitHub…</span>
-        </div>
       </header>
 
       <section class="plate" aria-labelledby="h-arch">
@@ -652,8 +602,6 @@
           <h2 id="h-seq">The action round trip</h2>
           <p>
             What happens when a team device places a bid, a building, or a gift.
-            The walking skeleton (#19) proves this path with a single “gift 1
-            wood” action; #25 hardens it.
           </p>
         </div>
         <div class="scroll">
@@ -784,7 +732,7 @@
               </li>
               <li class="loop">
                 <span class="chip built"
-                  >Resolve: city status panel shows money, population,
+                  >Resolve: city status panel shows resources, population,
                   pollution, happiness <span class="i">#35</span></span
                 >
               </li>
@@ -801,7 +749,7 @@
           </div>
           <div class="flow">
             <div class="persona">
-              <b>Student view</b><span>personal device</span>
+              <b>Student, trading</b><span>same device and token</span>
             </div>
             <ol class="steps">
               <li>
@@ -1033,6 +981,7 @@
                   <ul>
                     <li><code>production.building_ran</code></li>
                     <li><code>round.city_stats</code></li>
+                    <li><code>round.feature_regrown</code></li>
                     <li><code>round.snapshot</code></li>
                     <li><code>round.ended</code></li>
                   </ul>
@@ -1064,8 +1013,7 @@
 
       <footer>
         Mirrors docs/INTERACTIONS.md; the specifications in docs/ take
-        precedence. “In an open PR” means PR #80 (Drizzle schema for #16). Issue
-        numbers link to GitHub from the system map.
+        precedence. Issue numbers link to GitHub from the system map.
       </footer>
     </div>
 
@@ -1089,7 +1037,6 @@
             h: 80,
             t: "Teacher console",
             s: ["/teach", "/teach/:gameId"],
-            st: "built",
             iss: [36, 24],
             d: "The facilitator’s laptop. Signs in, creates a game, assigns teams, then advances phases and moderates during play.",
             c: ["Teacher sign-in", "Game views (console)"],
@@ -1101,9 +1048,8 @@
             h: 80,
             t: "Student device",
             s: ["/city/:code", "every player lands here"],
-            st: "built",
             iss: [32, 33, 35],
-            d: "Where Join sends every player for now. Shows the city map, auction, status panel and ready-up. Any player can gift from here in the auction, build and resolve phases, with no team approval.",
+            d: "Where Join sends every player. Shows the city map, auction, status panel and ready-up. Any player can gift from here in the auction, build and resolve phases, with no team approval.",
             c: ["Join form", "Game views (city)"],
           },
           {
@@ -1111,11 +1057,10 @@
             lane: 0,
             y: 330,
             h: 80,
-            t: "Student view",
-            s: ["/play/:code", "personal device"],
-            st: "planned",
-            iss: [43, 34, 67],
-            d: "A personal view with team resources and gift history. Players reach it from the city view; Join lands every player on /city/:code. It uses the same game-scoped player token, so there are no student accounts.",
+            t: "Trade view",
+            s: ["/play/:code", "same student device"],
+            iss: [34, 67],
+            d: "Only the city’s status and gifts. The name button switches between it and the city view. It uses the same game-scoped player token.",
             c: ["Join form", "Game views (trade)"],
           },
           {
@@ -1125,7 +1070,6 @@
             h: 80,
             t: "Classroom projector",
             s: ["/projector/:code", "read-only"],
-            st: "built",
             iss: [37],
             d: "The whole-room display. Receives the public projection: map, phase, city stats. Never sees sealed bids.",
             c: ["Game views (projector)"],
@@ -1137,8 +1081,7 @@
             y: 70,
             h: 64,
             t: "Router + AppLayout",
-            s: ["App.tsx · 7 routes"],
-            st: "built",
+            s: ["App.tsx"],
             iss: [14],
             d: "React Router with the shared header and footer. Routes: /, /join, /play/:code, /city/:code, /projector/:code, /teach, /teach/:gameId, plus a 404.",
             c: ["Static SPA (served in production)"],
@@ -1150,7 +1093,6 @@
             h: 64,
             t: "Teacher sign-in",
             s: ["Better Auth client"],
-            st: "built",
             iss: [24],
             d: "Invite-code signup, then email + password or Google. Google sign-in only works on the staging origin; Vercel previews use email + password.",
             c: ["Teacher console", "Better Auth + game_roles"],
@@ -1162,9 +1104,8 @@
             h: 64,
             t: "Join form",
             s: ["JoinPage → /city/:code"],
-            st: "built",
             iss: [14, 24],
-            d: "Validates a 4–8 character room code (normalizeRoomCode from @cs/shared), a 2–24 character username and a PIN, calls the join endpoint, stores the returned token in localStorage and navigates to /city/:code. The same username and PIN re-join a player.",
+            d: "Checks a 4–8 character room code and a 2–24 character username, calls the join endpoint, shows the new player’s PIN, stores the token in localStorage and opens /city/:code. The same username and PIN re-join a player.",
             c: ["Student device", "REST API"],
           },
           {
@@ -1174,9 +1115,8 @@
             h: 80,
             t: "useRoom hook",
             s: ["socket.io-client", "latest version wins"],
-            st: "built",
             iss: [26],
-            d: "Opens the socket with the token in the auth payload, keeps the newest projection and ignores stale versions, handles reconnects and action acks. Ships with a debug page showing raw state and the live event log.",
+            d: "Opens the socket with the token in the auth payload, keeps the newest projection and ignores stale versions, handles reconnects and action acks.",
             c: ["Socket.IO gateway", "Projections", "Game views"],
           },
           {
@@ -1186,7 +1126,6 @@
             h: 100,
             t: "Game views",
             s: ["city map · auction", "status · trade", "console · projector"],
-            st: "built",
             iss: [31, 32, 33, 34, 35, 36, 37],
             d: "The MVP screens, themed with the design tokens (#31). Each renders only from the projection useRoom holds and sends intents back through it.",
             c: ["useRoom hook", "every device"],
@@ -1199,7 +1138,6 @@
             h: 64,
             t: "Better Auth + game_roles",
             s: ["teacher sessions"],
-            st: "built",
             iss: [24],
             d: "Teacher accounts and sessions. Every teacher action checks game_roles before it runs.",
             c: ["Teacher sign-in"],
@@ -1211,7 +1149,6 @@
             h: 64,
             t: "REST · Express 5",
             s: ["/api/healthz", "POST …/games/:code/join"],
-            st: "built",
             iss: [24],
             d: "/healthz and /api/healthz return { ok, engineVersion }; other /api paths return 404. The join endpoint checks the name is unique per game and passes a profanity filter, stores a token hash, and returns a token with participantId, teamId and role. A player re-joins on a new device with the same username and PIN.",
             c: ["Join form", "Postgres"],
@@ -1223,7 +1160,6 @@
             h: 70,
             t: "Socket.IO gateway",
             s: ["token auth middleware", "rooms per audience"],
-            st: "built",
             iss: [17],
             d: "Reads the token from the socket auth payload and builds the actor { gameId, participantId, teamId, role }. Joins rooms per game, team, player, projector and teacher. Sends the full projection on every (re)connect.",
             c: ["useRoom hook", "Action pipeline"],
@@ -1235,7 +1171,6 @@
             h: 90,
             t: "Action pipeline",
             s: ["mutex → zod → can()", "→ reduce → tx → ack"],
-            st: "built",
             iss: [19, 25],
             d: "One action at a time per game. Validates with zod, checks can(role, type), runs the engine, writes events and the next snapshot in one transaction with an optimistic version check, broadcasts, then acks. Rejections are logged in their own transaction.",
             c: ["Socket.IO gateway", "@cs/engine", "Postgres", "Projections"],
@@ -1247,9 +1182,8 @@
             h: 64,
             t: "Projections",
             s: ["project(state, audience)"],
-            st: "built",
             iss: [17],
-            d: "Cuts the full state down to what each audience may see (team, player, projector, teacher) and broadcasts it to that room with the version.",
+            d: "Cuts the full state down to what each audience may see (team, projector, teacher) and broadcasts it to that room with the version.",
             c: ["Action pipeline", "useRoom hook"],
           },
           {
@@ -1259,7 +1193,6 @@
             h: 56,
             t: "Static SPA + fallback",
             s: ["serves apps/web/dist"],
-            st: "built",
             iss: [14],
             d: "In production the server serves the built client and returns index.html for client routes, leaving /api and /socket.io alone. In dev, Vite serves the client and proxies /api and /socket.io to :3000.",
             c: ["Router + AppLayout"],
@@ -1272,7 +1205,6 @@
             h: 80,
             t: "@cs/shared",
             s: ["room codes · zod schemas", "can(role, action)"],
-            st: "built",
             iss: [64, 25],
             d: "Used by both web and server: HealthResponse, normalizeRoomCode, action and socket-event schemas, projection and scenario types, event payload schemas, and the can(role, actionType) table.",
             c: ["Join form", "Action pipeline"],
@@ -1284,7 +1216,6 @@
             h: 80,
             t: "@cs/engine",
             s: ["reduce(scenario, state,", "action) → { ok, events }"],
-            st: "built",
             iss: [15, 20, 21, 22, 23, 29],
             d: "Pure and deterministic: reduce returns { ok: true, state, events } or { ok: false, error }; applyEvent is the only state mutation; the mulberry32 RNG state and time (action.at) are inputs. Works in scenario city ids; the server maps teams through teams.city_key. Covers phases (lobby, auction, build, resolve, ended, plus a paused flag), permissions, gifts, auctions, the grid map, production and city stats (LC2 formulas, scenario values). replay(scenario, seed, events) reproduces state exactly.",
             c: ["Action pipeline", "Scenarios"],
@@ -1296,7 +1227,6 @@
             h: 60,
             t: "Scenarios",
             s: ["nashville-v1.json"],
-            st: "built",
             iss: [27, 38, 49],
             d: "Scenario JSON validated by a zod schema: resources, buildings, map, cities, starting stats. lc2-default.json for engine work, nashville-v1.json for the MVP. Teachers can upload scenario JSON.",
             c: ["@cs/engine"],
@@ -1308,9 +1238,8 @@
             h: 90,
             t: "Postgres",
             s: ["PGlite / Neon", "snapshots · events"],
-            st: "pr",
             iss: [16],
-            d: "Drizzle schema: games, players, teams, game_roles, snapshots (state JSON + version, one per round) and an append-only events log with gapless per-game seq. PGlite when DATABASE_URL is blank, Neon in deployed environments.",
+            d: "Drizzle schema: games, players, teams, game_roles, snapshots (the latest state JSON + version per game) and an append-only events log with gapless per-game seq and one snapshot event per round. PGlite when DATABASE_URL is blank, Neon in deployed environments.",
             c: ["Action pipeline", "REST API", "Data export"],
           },
           {
@@ -1320,7 +1249,6 @@
             h: 60,
             t: "CSV export",
             s: ["CSV per game"],
-            st: "built",
             iss: [48, 65],
             d: "For researchers: events and per-round snapshots, pseudonymous participant IDs only. A logging parity test checks coverage against LC2 (#65).",
             c: ["Postgres"],
@@ -1468,11 +1396,6 @@
             back: true,
           },
         ];
-        const STATUS = {
-          built: "On main",
-          pr: "In open PR",
-          planned: "Planned",
-        };
 
         const el = (tag, attrs, parent) => {
           const e = document.createElementNS(NS, tag);
@@ -1587,10 +1510,10 @@
           const g = el(
             "g",
             {
-              class: "node " + n.st,
+              class: "node built",
               tabindex: "0",
               role: "button",
-              "aria-label": `${n.t}, ${STATUS[n.st]}`,
+              "aria-label": n.t,
             },
             arch,
           );
@@ -1658,9 +1581,6 @@
           const where = document.createElement("div");
           where.className = "where";
           where.textContent = n.s.join(" · ");
-          const pill = document.createElement("span");
-          pill.className = "pill " + n.st;
-          pill.textContent = STATUS[n.st];
           const p = document.createElement("p");
           p.textContent = n.d;
           const lbl = document.createElement("div");
@@ -1682,7 +1602,7 @@
             a.textContent = "#" + i;
             iss.appendChild(a);
           });
-          detail.append(pill, h, where, p, lbl, ul, iss);
+          detail.append(h, where, p, lbl, ul, iss);
         }
         function renderIntro() {
           detail.innerHTML = `<span class="pill built">Overview</span><h3>Server-authoritative state model</h3>
@@ -1693,70 +1613,6 @@
       <p class="hint">Select a component for its contract, dependencies and tracking issues.</p>`;
         }
         renderIntro();
-
-        // ---------- live status from GitHub ----------
-        // A box is "pr" when an open PR references one of its issues, "built"
-        // when all of its issues are closed, and "planned" otherwise. If GitHub
-        // is unreachable, the statuses written above stay.
-        const API =
-          "https://api.github.com/repos/ChangePlusPlusVandy/civicdesigncenter/issues?state=all&per_page=100&page=";
-        const sync = document.getElementById("sync");
-        const statusFor = (nums, closed, inPr) =>
-          nums.some((i) => inPr.has(i))
-            ? "pr"
-            : nums.every((i) => closed.has(i))
-              ? "built"
-              : "planned";
-        async function loadStatus() {
-          const items = [];
-          for (let page = 1; page <= 5; page++) {
-            const res = await fetch(API + page);
-            if (!res.ok) throw new Error("GitHub " + res.status);
-            const batch = await res.json();
-            items.push(...batch);
-            if (batch.length < 100) break;
-          }
-          const closed = new Set();
-          const inPr = new Set();
-          const closing =
-            /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
-          for (const it of items) {
-            if (!it.pull_request) {
-              if (it.state === "closed") closed.add(it.number);
-            } else if (it.state === "open") {
-              for (const m of (it.body || "").matchAll(closing))
-                inPr.add(Number(m[1]));
-              for (const m of (it.title || "").matchAll(/#(\d+)/g))
-                inPr.add(Number(m[1]));
-            }
-          }
-          N.forEach((n) => {
-            n.st = statusFor(n.iss, closed, inPr);
-            const g = nodeEls[n.id];
-            g.classList.remove("built", "pr", "planned");
-            g.classList.add(n.st);
-            g.setAttribute("aria-label", `${n.t}, ${STATUS[n.st]}`);
-          });
-          document.querySelectorAll(".chip .i").forEach((span) => {
-            const nums = [...span.textContent.matchAll(/#(\d+)/g)].map((m) =>
-              Number(m[1]),
-            );
-            if (!nums.length) return;
-            const chip = span.closest(".chip");
-            chip.classList.remove("built", "pr", "planned");
-            chip.classList.add(statusFor(nums, closed, inPr));
-          });
-          if (current) {
-            const id = current;
-            current = null;
-            select(id);
-          }
-          sync.textContent =
-            "Live from GitHub issues · " + new Date().toLocaleString();
-        }
-        loadStatus().catch(() => {
-          sync.textContent = "GitHub unreachable · showing statuses as written";
-        });
 
         // ---------- sequence ----------
         const seq = document.getElementById("seq");

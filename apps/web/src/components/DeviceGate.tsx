@@ -5,7 +5,7 @@ import { Laptop, Tablet } from "lucide-react";
 // (mini) is 744. Checking the screen, not the user agent, is what works:
 // iPad Safari reports itself as a Mac. A small window on a laptop still
 // passes, since the screen is big.
-export const MIN_SHORT_SIDE = 600;
+const MIN_SHORT_SIDE = 600;
 
 function isTooSmall(): boolean {
   return Math.min(window.screen.width, window.screen.height) < MIN_SHORT_SIDE;
