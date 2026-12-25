@@ -94,6 +94,21 @@ spec in `packages/idle/src/map.ts`.
 - **Buildings land with a puff of dust.** A new building pops up with a
   ring of dust that spreads out and fades in under a second (not with
   reduced motion).
+- **"Where does it come from?"** Every number in the city strip (coins,
+  goods, people, happiness, pollution) is a button. Tapping it, or pressing
+  Enter or Space on it, opens a small panel under the strip with what adds to
+  it and what takes from it each day: buildings grouped by kind with counts,
+  their terrain bonus and any passed rule or event in the rules' own words,
+  buildings that aren't working and why, food eaten, taxes, what clears
+  pollution and the runoff farms send into the river, every happiness reason,
+  and how soon someone moves in or leaves. Escape, the close button or a tap
+  outside closes it; it works by touch, keyboard and screen reader, and fits
+  beside the side panel on a 768 px wide iPad. Its numbers come from
+  `forecastDay` in `packages/idle/src/tick.ts`, which runs the tick's own
+  code for every city in the tick's order, so they always add up to what the
+  next day really does (`forecast.test.ts` checks this on every map). The
+  strip's small per-day numbers are the same forecast, so a new building
+  counts at once and a full store shows no gain.
 - **An advisor** suggests the single most useful next step ("Start with food:
   a Farm feeds your people"), with a button that does it. Problems come first
   (hunger, full homes, no workers, pollution, a used-up river); ideas can be
