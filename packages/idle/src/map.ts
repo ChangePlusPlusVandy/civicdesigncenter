@@ -268,7 +268,7 @@ const CLASSIC = defineMap({
   },
 });
 
-// A draft Nashville for the stakeholder workshop (#27, #38): the Cumberland
+// A draft Nashville for the stakeholder workshop: the Cumberland
 // winds past Germantown, Downtown and East Nashville, Percy Warner's woods
 // line the west, and Shelby Bottoms sits on the east bank. Germantown and The
 // Gulch have no woods, so they must trade for wood.

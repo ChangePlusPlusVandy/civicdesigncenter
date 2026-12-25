@@ -16,14 +16,11 @@ import {
 // Event log: the envelope every row shares, and parseEvent, which validates envelope + payload together.
 // Server-only (node:util). Payload shapes live in catalog.ts.
 
-// Same change tags as catalog.ts (ADDED / DECISION / OPEN).
 // insertEvents (game/event-log.ts) builds the envelope, assigns seq and inserts the rows in the same transaction as
 //   the snapshot update.
 
-// ADDED: the envelope. The rules put these on every row (not in each payload), mapped to LC2's per-row metadata.
-// FIX: resolved the OPEN note. events now has team_id / actor_type / outcome / error_code / teacher_id columns and a
-//   nullable participant_id, so every envelope field has a column. The enums come from the catalog, like the
-//   database's (EVENTS.md section 4).
+// The envelope (EVENTS.md section 3). Every field has a column in `events`, and the enums come from the catalog, like
+//   the database's (EVENTS.md section 4).
 // Not in the envelope: seq, version and schema_version are assigned by insertEvents when the row is written.
 //
 // Mapping from an engine event (EVENTS.md section 3, EVT-011, ARCH-017):
@@ -33,7 +30,7 @@ import {
 //   team_id           the acting player's team; for a system event, the team row whose city_key is payload.team
 //   payload           the engine payload unchanged: city ids stay city ids (EVT-011)
 
-export const EventEnvelope = z
+const EventEnvelope = z
   .object({
     type: z.enum(eventTypes), // LC2: key
     server_timestamp: z.date(), // LC2: time
@@ -102,7 +99,7 @@ export type LoggedEvent = Omit<z.infer<typeof EventEnvelope>, "payload"> & {
   payload: EventPayload<EventType>;
 };
 
-// ADDED: validates the envelope, then the payload for its type, then the cross-field rules that need both.
+// Validates the envelope, then the payload for its type, then the cross-field rules that need both.
 // Throws (ZodError or Error) on anything that would write a bad log row.
 export function parseEvent(input: unknown): LoggedEvent {
   const event = EventEnvelope.parse(input);

@@ -281,7 +281,7 @@ export class Sandbox {
   }
 
   // REST routes, mounted at /api/sandbox: create, look up and join games, plus
-  // the teacher's log and exports (#48).
+  // the teacher's log and exports.
   router(): Router {
     const router = express.Router();
 
