@@ -181,6 +181,9 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
+  /* iPad Safari's 100vh is the height with its toolbars hidden, so a page
+     that tall scrolls a little. dvh is the height actually shown. */
+  min-height: 100dvh;
   margin: 0;
   background: var(--background);
   color: var(--foreground);
@@ -189,4 +192,37 @@ body {
 ::selection {
   color: var(--primary-foreground);
   background: var(--primary);
+}
+
+/* The sandbox on touch screens (iPads, touchscreen Chromebooks): every
+   control is at least 44×44 CSS px, the smallest target a finger hits
+   reliably. A mouse or touchpad keeps the compact sizes. SandboxRoutes puts
+   .touch-ui around every sandbox screen. */
+@media (any-pointer: coarse) {
+  .touch-ui
+    :is(
+      button,
+      a[href],
+      select,
+      input:not([type="checkbox"], [type="radio"]),
+      [role="tab"],
+      [role="radio"]
+    ) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Taps on controls go through at once, without waiting to see whether they
+   start a double-tap zoom. */
+.touch-ui :is(button, a[href], select, input, label, [role="tab"]) {
+  touch-action: manipulation;
+}
+
+/* The teacher console's map sits in a page that scrolls. On a touch screen
+   an up-and-down swipe over it scrolls the page; sideways drags and pinches
+   still move the map. Beats the "none" the map and its controls set inline
+   on the canvas and its wrappers. */
+.scroll-through-map * {
+  touch-action: pan-y !important;
 }

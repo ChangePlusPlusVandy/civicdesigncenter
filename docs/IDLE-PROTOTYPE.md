@@ -218,6 +218,30 @@ under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
 pass. The check uses screen size, not the user agent, because iPad Safari
 reports itself as a Mac.
 
+- **Upright screens.** On a screen taller than it is wide (an iPad held
+  upright), the play page and the projector put their panels under the map
+  instead of beside it, so the map keeps the full width. On the play page
+  the Build list then shows two columns. Turning the device lays the page
+  out again.
+- **Cards over the map.** The city strip, the tutorial or advisor, and the
+  lobby, pause or game-over card stack in one column at the top of the map,
+  so none covers another's buttons. The tutorial is hidden once the game
+  has ended.
+- **Touch.** On a touch screen (CSS `any-pointer: coarse`) every sandbox
+  control is at least 44×44 CSS px, and taps on controls don't wait for a
+  double-tap zoom. Text fields students type in on an iPad are 16 px, so
+  Safari doesn't zoom in when they are focused.
+- **The map and touch.** On the play page and the projector, one finger pans
+  the map and two fingers pinch to zoom; the page itself never scrolls or
+  zooms. The teacher console's map sits in a page that scrolls, so there an
+  up-and-down swipe scrolls the page and sideways drags and pinches move the
+  map.
+- **Spot picker.** A grey spot can be pressed too: it says why nothing can
+  be built there, as tapping that tile on the map does.
+- **Reloads.** The tutorial remembers the step a student reached on that
+  device, so a reload carries on from there. iPad Safari reloads a tab it
+  put to sleep when the student comes back to it.
+
 ## Saving games
 
 Games are saved to `sandbox_games` (one snapshot per game) and
@@ -283,11 +307,11 @@ npm run dev                  # web on :5173, server on :3000
 Then open `/sandbox/lab` and click **Create test class**, or go to `/sandbox/teach` and
 create a game for real.
 
-| Check                                               | What it proves                                                                                                                                                                                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                                          | Rules and map checks, balance simulations on every map, socket tests with a teacher and 5 students on a real server (sync, privacy, trades, market, meeting, retries, reconnects, roster, tick loop, team attribution), saving and a full server restart, and exports |
-| `npm run test:e2e`                                  | Also in CI. Real browsers against the production build: teacher creates, 2 students join, tutorial, build, sync, Town Meeting, season report, reflection, projector; phones blocked, iPads allowed                                                                    |
-| `npm run bots -- --create --players 30 --minutes 2` | A full class against a running server (`--url` defaults to `http://localhost:3000`, `--map nashville`): action latency and tick timing                                                                                                                                |
+| Check                                               | What it proves                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                          | Rules and map checks, balance simulations on every map, socket tests with a teacher and 5 students on a real server (sync, privacy, trades, market, meeting, retries, reconnects, roster, tick loop, team attribution), saving and a full server restart, and exports                                                                                                                  |
+| `npm run test:e2e`                                  | Also in CI. Real browsers against the production build: teacher creates, 2 students join, tutorial, build, sync, Town Meeting, season report, reflection, projector; phones blocked, iPads allowed; `sandbox-devices.spec.ts` plays on iPad (portrait, landscape, mini) and Chromebook sizes with touch, and checks overflow, touch targets, covered buttons, dialogs and map gestures |
+| `npm run bots -- --create --players 30 --minutes 2` | A full class against a running server (`--url` defaults to `http://localhost:3000`, `--map nashville`): action latency and tick timing                                                                                                                                                                                                                                                 |
 
 One measured run on a laptop: 30 bots at ×2 speed had acks at p50 1 ms and
 p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
@@ -297,5 +321,6 @@ p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
 - **Teacher identity is a token** saved in the browser that created the game.
   It does not use the main game's teacher accounts.
 - **Real devices.** Performance is checked in desktop Chrome and headless
-  Chromium only, not on a real Chromebook or iPad.
+  Chromium only, not on a real Chromebook or iPad. Touch and layout are
+  checked with Chromium pretending to be an iPad, not in Safari.
 - **Balance is checked by bots, not children.** It needs a playtest.

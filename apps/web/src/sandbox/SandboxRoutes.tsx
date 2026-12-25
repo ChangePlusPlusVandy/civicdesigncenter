@@ -31,22 +31,25 @@ const LabPage = lazy(() =>
 export default function SandboxRoutes() {
   return (
     <DeviceGate>
-      <Routes>
-        <Route path="play/:code" element={<PlayPage />} />
-        <Route path="city/:code" element={<PlayPage />} />
-        <Route path="teach/:code" element={<TeacherConsolePage />} />
-        <Route path="projector/:code" element={<ProjectorPage />} />
-        <Route path="debug/:code" element={<DebugPage />} />
-        {import.meta.env.DEV ? (
-          <Route path="lab" element={<LabPage />} />
-        ) : null}
-        <Route element={<AppLayout base="/sandbox" />}>
-          <Route index element={<TeachHomePage />} />
-          <Route path="join" element={<JoinPage />} />
-          <Route path="teach" element={<TeachHomePage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
+      {/* Bigger controls on touch screens (index.css). */}
+      <div className="touch-ui contents">
+        <Routes>
+          <Route path="play/:code" element={<PlayPage />} />
+          <Route path="city/:code" element={<PlayPage />} />
+          <Route path="teach/:code" element={<TeacherConsolePage />} />
+          <Route path="projector/:code" element={<ProjectorPage />} />
+          <Route path="debug/:code" element={<DebugPage />} />
+          {import.meta.env.DEV ? (
+            <Route path="lab" element={<LabPage />} />
+          ) : null}
+          <Route element={<AppLayout base="/sandbox" />}>
+            <Route index element={<TeachHomePage />} />
+            <Route path="join" element={<JoinPage />} />
+            <Route path="teach" element={<TeachHomePage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </div>
     </DeviceGate>
   );
 }

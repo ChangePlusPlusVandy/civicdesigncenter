@@ -80,41 +80,47 @@ export const STEPS: TutorialStep[] = [
 const key = (playerId: string | undefined) =>
   `citysettlers:tutorial:${playerId ?? "anon"}`;
 
-function wasFinished(playerId: string | undefined): boolean {
+// The step a student had reached, so a reload carries on from there. iPad
+// Safari reloads a tab it put to sleep when the student comes back to it.
+function savedStep(playerId: string | undefined): number {
   try {
-    return localStorage.getItem(key(playerId)) === "done";
+    const saved = localStorage.getItem(key(playerId));
+    if (saved === "done") return STEPS.length;
+    const step = Number(saved);
+    return Number.isInteger(step) && step > 0
+      ? Math.min(step, STEPS.length)
+      : 0;
   } catch {
-    return false;
+    return 0;
   }
 }
 
-function markFinished(playerId: string | undefined) {
+function saveStep(playerId: string | undefined, step: number) {
   try {
-    localStorage.setItem(key(playerId), "done");
+    localStorage.setItem(
+      key(playerId),
+      step >= STEPS.length ? "done" : String(step),
+    );
   } catch {
-    // Storage blocked: the tutorial may show again after a refresh.
+    // Storage blocked: the tutorial starts over after a refresh.
   }
 }
 
 export function useTutorial(ctx: Context) {
   const playerId = ctx.state.me?.playerId;
-  const [index, setIndex] = useState(() =>
-    wasFinished(playerId) ? STEPS.length : 0,
-  );
+  const [index, setIndex] = useState(() => savedStep(playerId));
 
   // Skip action steps the team has already done.
   let current = index;
   while (current < STEPS.length && STEPS[current]?.done?.(ctx)) current++;
   const step = STEPS[current] ?? null;
 
-  const finish = () => {
-    markFinished(playerId);
-    setIndex(STEPS.length);
+  const go = (step: number) => {
+    saveStep(playerId, step);
+    setIndex(step);
   };
-  const next = () => {
-    if (current + 1 >= STEPS.length) finish();
-    else setIndex(current + 1);
-  };
+  const finish = () => go(STEPS.length);
+  const next = () => go(current + 1);
 
   return { step, number: current + 1, total: STEPS.length, next, skip: finish };
 }

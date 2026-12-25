@@ -33,7 +33,7 @@ import {
 import {
   CityPanel,
   MeetingModal,
-  PhaseOverlay,
+  PhaseCard,
   SeasonReportModal,
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
@@ -356,10 +356,13 @@ function PlayView({
       : null;
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
+    // The map beside the panels; on a screen taller than wide (an iPad held
+    // upright) the panels sit under the map instead, so the map keeps its
+    // full width.
+    <main className="flex h-dvh w-full overflow-hidden bg-[#e4ede7] portrait:flex-col">
       <div
         className={cn(
-          "absolute inset-y-0 left-0 right-[19rem] lg:right-[22rem]",
+          "relative min-h-0 min-w-0 flex-1 overflow-hidden",
           placing && "cursor-crosshair",
         )}
       >
@@ -394,7 +397,7 @@ function PlayView({
         </WebGLBoundary>
         <SeasonCard season={state.season} results={state.meetingResults} />
 
-        <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-2 p-3">
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-start gap-2 p-3">
           <div
             className={cn(
               panel,
@@ -434,7 +437,7 @@ function PlayView({
                   setMuted(!muted);
                   setMutedState(!muted);
                 }}
-                className="-my-1 ml-auto rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="-my-1 ml-auto grid place-items-center rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
                 aria-label={muted ? "Turn sound on" : "Turn sound off"}
                 aria-pressed={!muted}
               >
@@ -500,7 +503,7 @@ function PlayView({
               />
             </div>
           </div>
-          {tutorial.step ? (
+          {tutorial.step && state.phase !== "ended" ? (
             <TutorialCard
               step={tutorial.step}
               number={tutorial.number}
@@ -514,6 +517,7 @@ function PlayView({
           ) : state.phase === "running" && !placing ? (
             <AdvisorCard tips={tips} onAction={handleTip} />
           ) : null}
+          <PhaseCard game={state} city={city} />
         </header>
 
         {hint ? (
@@ -546,12 +550,14 @@ function PlayView({
           </Button>
         </div>
 
-        <PhaseOverlay game={state} city={city} />
+        {/* Under the Town Meeting and season report (z-40), so a message
+            never covers what a student is reading there. */}
+        <Toasts toasts={toasts} className="absolute inset-x-0 bottom-28 z-30" />
       </div>
 
-      <aside className="absolute inset-y-0 right-0 flex w-[19rem] flex-col border-l bg-card lg:w-[22rem]">
+      <aside className="flex w-[19rem] shrink-0 flex-col border-l bg-card landscape:lg:w-[22rem] portrait:h-[42%] portrait:w-full portrait:border-t portrait:border-l-0">
         {selected ? (
-          <div className="overflow-y-auto p-4">
+          <div className="overflow-y-auto overscroll-contain p-4">
             <TileDetails
               tile={selected}
               game={state}
@@ -615,7 +621,7 @@ function PlayView({
             </div>
             <div
               id="side-panel"
-              className="flex-1 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              className="flex-1 overflow-y-auto overscroll-contain p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               role="tabpanel"
               aria-labelledby={`panel-tab-${tab}`}
               tabIndex={0}
@@ -672,10 +678,6 @@ function PlayView({
           onClose={() => setReportSeen(report.season)}
         />
       ) : null}
-      <Toasts
-        toasts={toasts}
-        className="left-0 right-[19rem] lg:right-[22rem]"
-      />
       {burst ? <Confetti key={burst} /> : null}
     </main>
   );
