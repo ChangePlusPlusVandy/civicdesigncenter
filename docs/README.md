@@ -11,6 +11,7 @@ changing behavior. Authoring and maintenance rules are in
 | [`ARCHITECTURE.md`](ARCHITECTURE.md)       | Server, sockets, auth, database, deployment, repository layout |
 | [`EVENTS.md`](EVENTS.md)                   | The event log, payload schemas, data export                    |
 | [`INTERACTIONS.md`](INTERACTIONS.md)       | How components, screens and phases connect (diagrams)          |
+| [`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)   | The City Settlers sandbox: `packages/idle`, `/sandbox/*`       |
 | [`SPEC-GUIDELINES.md`](SPEC-GUIDELINES.md) | Writing or changing any of the above                           |
 
 An interactive version of the diagrams is in

@@ -1,10 +1,18 @@
 # Idle-builder prototype
 
-Status: **proposal**. A full, playable version of City Settlers as an idle
-city builder with a shared commons, built to try the idea in a real class and
-to give the team something concrete to react to. It lives beside the planned
-architecture without replacing anyone's pieces (see
-[Adopting it](#adopting-it)).
+| Field         | Value                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| Status        | Draft                                                                                                  |
+| Applies to    | `packages/idle`, `apps/server/src/sandbox`, `apps/web/src/sandbox`, `apps/web/src/world`, `/sandbox/*` |
+| Last reviewed | 2026-12-24                                                                                             |
+| Related       | #26, #38, #48, [`ARCHITECTURE.md`](ARCHITECTURE.md) §11, [`EVENTS.md`](EVENTS.md) §7                   |
+
+## Scope
+
+A full, playable version of City Settlers as an idle city builder with a
+shared commons, built to try the idea in a real class and to give the team
+something concrete to react to. It lives beside the planned architecture
+without replacing anyone's pieces (see [Adopting it](#adopting-it)).
 
 ## Why
 
