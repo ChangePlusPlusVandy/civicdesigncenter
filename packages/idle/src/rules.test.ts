@@ -631,6 +631,9 @@ describe("reflections", () => {
     }
     const kept = apply(state, ana, say("One.\n\tTwo."));
     expect(kept.reflections[0]?.text).toBe("One.\n\tTwo.");
+    // Emoji joined with a zero-width joiner stay.
+    const emoji = "Our team 👨\u200D👩\u200D👧 🏳️\u200D🌈";
+    expect(apply(state, ana, say(emoji)).reflections[0]?.text).toBe(emoji);
   });
 
   it("shows answers to the team and teacher, not other cities or the projector", () => {
