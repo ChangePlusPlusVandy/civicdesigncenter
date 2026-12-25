@@ -47,6 +47,9 @@ export interface SandboxLimits {
   joinsPerMinute: number;
   // Games held at once on this server, ended ones included (ARCH-098).
   maxRooms: number;
+  // Games one IP address may hold at once, so one client can't fill the
+  // server (ARCH-098).
+  maxRoomsPerClient: number;
   // Students in one game (ARCH-099).
   maxPlayersPerRoom: number;
 }
@@ -55,6 +58,7 @@ export const SANDBOX_LIMITS: SandboxLimits = {
   createsPerMinute: 10,
   joinsPerMinute: 120,
   maxRooms: 200,
+  maxRoomsPerClient: 20,
   maxPlayersPerRoom: 60,
 };
 
@@ -85,6 +89,10 @@ export class Sandbox {
   readonly limits: SandboxLimits;
   private readonly creates: RateLimit;
   private readonly joins: RateLimit;
+  // Who created each game this process made: join code -> client key. Kept
+  // in memory only, never saved with the game, so games restored after a
+  // restart count against nobody.
+  private readonly creators = new Map<string, string>();
 
   constructor(private readonly options: SandboxOptions = {}) {
     this.store = options.store ?? new MemoryStore();
@@ -184,6 +192,16 @@ export class Sandbox {
     return this.rooms.size >= this.limits.maxRooms;
   }
 
+  // How many games this client created that the server still holds, after
+  // sweeping out idle ones (ARCH-098).
+  private heldBy(client: string): number {
+    this.sweep();
+    let held = 0;
+    for (const creator of this.creators.values())
+      if (creator === client) held += 1;
+    return held;
+  }
+
   // Ends rooms nobody has touched in 12 hours.
   private sweep() {
     const cutoff = Date.now() - IDLE_ROOM_MS;
@@ -191,6 +209,7 @@ export class Sandbox {
       if (room.lastActivity < cutoff) {
         room.stop();
         this.rooms.delete(code);
+        this.creators.delete(code);
       }
     }
   }
@@ -210,7 +229,8 @@ export class Sandbox {
     const router = express.Router();
 
     router.post("/games", (req, res) => {
-      if (!this.creates.take(clientKey(req.ip ?? ""))) {
+      const client = clientKey(req.ip ?? "");
+      if (!this.creates.take(client)) {
         res.status(429).json(TOO_MANY);
         return;
       }
@@ -233,7 +253,12 @@ export class Sandbox {
         });
         return;
       }
+      if (this.heldBy(client) >= this.limits.maxRoomsPerClient) {
+        res.status(429).json(TOO_MANY);
+        return;
+      }
       const room = this.create(cityCount, mapId);
+      this.creators.set(room.code, client);
       const body: CreateGameResponse = {
         code: room.code,
         teacherToken: room.teacherToken ?? "",
@@ -425,7 +450,7 @@ export class Sandbox {
           const message = parseAdmin(raw);
           return message
             ? room.admin(message)
-            : { ok: false, code: "BAD_REQUEST", message: "Malformed change." };
+            : room.reject(identity, "Malformed change.");
         });
         if (typeof ack === "function") ack(reply);
       });

@@ -317,20 +317,42 @@ export function targetHappiness(state: IdleState, city: CityState): number {
   return Math.min(Math.max(total, 0), 100);
 }
 
-// Today's buy and sell prices for a good. Scarce goods cost more; the fee
-// between buy and sell goes away under Free Trade.
+// Per-unit buy and sell prices for an order of `amount` when the market holds
+// `stock`. Scarce goods cost more; the fee between buy and sell goes away
+// under Free Trade. A buy is priced at the stock it leaves behind and a sale
+// at the stock it makes, so buying and then selling straight back (or the
+// other way round) never earns coins. Whole units of stock only, so the
+// browser, which sees the stock rounded down, quotes what the server charges.
+export function marketQuote(
+  stock: number,
+  good: Good,
+  amount: number,
+  freeTrade: boolean,
+): { buy: number; sell: number } {
+  const whole = Math.floor(stock);
+  const unitPrice = (level: number) =>
+    MARKET.base[good] *
+    Math.min(Math.max(Math.sqrt(MARKET.target / Math.max(level, 1)), 0.4), 3);
+  const fee = freeTrade ? 0 : MARKET.fee;
+  return {
+    buy: Math.max(Math.ceil(unitPrice(whole - amount) * (1 + fee)), 1),
+    sell: Math.max(Math.floor(unitPrice(whole + amount) * (1 - fee)), 1),
+  };
+}
+
+// Today's per-unit buy and sell prices for an order of `amount` (one unit by
+// default) of a good.
 export function marketPrice(
   state: IdleState,
   good: Good,
+  amount = 1,
 ): { buy: number; sell: number } {
-  const stock = Math.max(state.market[good], 1);
-  const scarcity = Math.min(Math.max(Math.sqrt(MARKET.target / stock), 0.4), 3);
-  const price = MARKET.base[good] * scarcity;
-  const fee = state.policies.includes("free-trade") ? 0 : MARKET.fee;
-  return {
-    buy: Math.max(Math.ceil(price * (1 + fee)), 1),
-    sell: Math.max(Math.floor(price * (1 - fee)), 1),
-  };
+  return marketQuote(
+    state.market[good],
+    good,
+    amount,
+    state.policies.includes("free-trade"),
+  );
 }
 
 // How healthy the river or a woods is, from 0 to 100: how full its stocks are,

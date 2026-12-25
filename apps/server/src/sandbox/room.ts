@@ -245,9 +245,7 @@ export class GameRoom {
     const actor = actorOf(identity);
     const participantId =
       identity.kind === "player" ? identity.player.id : undefined;
-    const result = reduce(this.state, actor, intent);
-
-    if (!result.ok) {
+    const attempt = (errorCode: string) =>
       this.record(
         [
           {
@@ -258,8 +256,24 @@ export class GameRoom {
         ],
         actor.kind,
         participantId,
-        result.error.code,
+        errorCode,
       );
+    const internal = (why: unknown): Ack => {
+      console.error(`Action failed in game ${this.code}:`, why);
+      // Logged like any refusal (EVT-003); the state is untouched (ARCH-093).
+      attempt("INTERNAL");
+      return { ok: false, code: "INTERNAL", message: "Something went wrong." };
+    };
+
+    let result: ReturnType<typeof reduce>;
+    try {
+      result = reduce(this.state, actor, intent);
+    } catch (error) {
+      return internal(error);
+    }
+
+    if (!result.ok) {
+      attempt(result.error.code);
       return {
         ok: false,
         code: result.error.code,
@@ -268,14 +282,9 @@ export class GameRoom {
     }
 
     // The engine's events must match the catalog before anything is kept
-    // (EVT-010). A mismatch is a bug: fail the action, change nothing.
+    // (EVT-040). A mismatch is a bug: fail the action, change nothing.
     const problem = firstProblem(result.events, "accepted");
-    if (problem) {
-      console.error(
-        `Event outside the catalog in game ${this.code}: ${problem}`,
-      );
-      return { ok: false, code: "INTERNAL", message: "Something went wrong." };
-    }
+    if (problem) return internal(`event outside the catalog: ${problem}`);
 
     this.state = result.state;
     this.version += 1;
@@ -286,14 +295,11 @@ export class GameRoom {
     return { ok: true, version: this.version };
   }
 
-  // A message that didn't parse (ARCH-081). Logged as an attempt (EVT-003)
-  // without anything the client sent, so junk can't fill the log.
-  reject(identity: Identity): Ack {
-    const reply: Ack = {
-      ok: false,
-      code: "BAD_REQUEST",
-      message: "Malformed action.",
-    };
+  // A message that didn't parse (ARCH-081), an action or a teacher's roster
+  // change. Logged as an attempt (EVT-003, EVT-042) without anything the
+  // client sent, so junk can't fill the log.
+  reject(identity: Identity, message = "Malformed action."): Ack {
+    const reply: Ack = { ok: false, code: "BAD_REQUEST", message };
     if (identity.kind === "projector") return reply;
     this.lastActivity = Date.now();
     const actor = actorOf(identity);

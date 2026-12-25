@@ -14,6 +14,7 @@ import {
 import { createRetry } from "@/lib/retry";
 import { ActionIds } from "./actionIds";
 import { API_URL } from "./api";
+import { addEvents, nextState } from "./sync";
 
 export type ConnectionStatus =
   "connecting" | "connected" | "reconnecting" | "removed" | "error";
@@ -75,6 +76,10 @@ export function useGame(auth: SocketAuth | null): GameConnection {
     });
     socketRef.current = socket;
     const retry = createRetry(() => socket.connect());
+    // The server sends the full state and its recent rows on every new
+    // connection; these mark the first of each since the last connect.
+    let freshState = true;
+    let freshEvents = true;
     const update = (change: (current: Live) => Partial<Live>) =>
       setLive((previous) => {
         const current: Live =
@@ -91,6 +96,8 @@ export function useGame(auth: SocketAuth | null): GameConnection {
       });
 
     socket.on("connect", () => {
+      freshState = true;
+      freshEvents = true;
       retry.connected();
       update(() => ({ status: "connected", error: null }));
     });
@@ -112,16 +119,15 @@ export function useGame(auth: SocketAuth | null): GameConnection {
       );
     });
     socket.on(SERVER_EVENTS.state, (next: Projection) => {
-      update((current) => ({
-        state:
-          current.state && current.state.version > next.version
-            ? current.state
-            : next,
-      }));
+      const first = freshState;
+      freshState = false;
+      update((current) => ({ state: nextState(current.state, next, first) }));
     });
     socket.on(SERVER_EVENTS.events, (rows: LoggedEvent[]) => {
+      const backlog = freshEvents;
+      freshEvents = false;
       update((current) => ({
-        events: [...current.events, ...rows].slice(-MAX_EVENTS),
+        events: addEvents(current.events, rows, backlog, MAX_EVENTS),
       }));
     });
 

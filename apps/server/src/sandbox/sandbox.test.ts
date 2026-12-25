@@ -564,8 +564,11 @@ describe("sandbox over sockets", () => {
       })
     ).json()) as LoggedEvent[];
     const invalid = rows.filter((row) => row.type === "action.invalid");
-    expect(invalid).toHaveLength(6);
+    // Five bad intents, the null message and the teacher's typo'd change
+    // (EVT-042).
+    expect(invalid).toHaveLength(7);
     expect(invalid.every((row) => row.errorCode === "BAD_REQUEST")).toBe(true);
+    expect(invalid.filter((row) => row.actor === "teacher")).toHaveLength(1);
     const dump = JSON.stringify(rows);
     expect(dump).not.toContain("junk");
     expect(dump).not.toContain("__proto__");
@@ -762,6 +765,32 @@ describe("sandbox limits", () => {
     expect(h.sandbox.rooms.size).toBe(2);
   });
 
+  it("caps the games one address holds at once (ARCH-098)", async () => {
+    const h = await start(0, { limits: { maxRoomsPerClient: 2 } });
+    const codes: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const made = await post<CreateGameResponse>(h, "/games", {
+        cityCount: 2,
+      });
+      expect(made.status).toBe(201);
+      codes.push(made.body.code);
+    }
+    // Under the per-minute limit, but holding its share of the server.
+    const refused = await post<{ error: string }>(h, "/games", {
+      cityCount: 2,
+    });
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toBe("TOO_MANY_TRIES");
+    expect(h.sandbox.rooms.size).toBe(2);
+
+    // A game swept out after 12 idle hours frees a slot.
+    const old = h.sandbox.rooms.get(codes[0] ?? "");
+    if (!old) throw new Error("no room");
+    old.lastActivity = Date.now() - 13 * 60 * 60 * 1000;
+    expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    expect(h.sandbox.rooms.has(codes[0] ?? "")).toBe(false);
+  });
+
   it("caps the students in one game (ARCH-099)", async () => {
     const h = await start(0, { limits: { maxPlayersPerRoom: 2 } });
     const { body } = await post<CreateGameResponse>(h, "/games", {
@@ -784,6 +813,7 @@ describe("sandbox limits", () => {
       createsPerMinute: 10,
       joinsPerMinute: 120,
       maxRooms: 200,
+      maxRoomsPerClient: 20,
       maxPlayersPerRoom: 60,
     });
     const { teacher, joined } = await classroom(

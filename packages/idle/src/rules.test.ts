@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
 import { BUILDINGS, MARKET, START, TRADE } from "./content.ts";
-import { marketPrice, upgradeCost } from "./economy.ts";
+import { mapOf, marketPrice, marketQuote, upgradeCost } from "./economy.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { Actor, CityState, IdleState, Intent } from "./types.ts";
@@ -237,14 +237,14 @@ describe("market", () => {
   it("prices rise as the market runs low", () => {
     let state = rich(running());
     const before = marketPrice(state, "copper").buy;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       state = apply(state, green, {
         type: "marketBuy",
         payload: { good: "copper", amount: MARKET.maxPerOrder },
       });
     }
     expect(marketPrice(state, "copper").buy).toBeGreaterThan(before);
-    expect(state.market.copper).toBe(MARKET.target - 4 * MARKET.maxPerOrder);
+    expect(state.market.copper).toBe(MARKET.target - 3 * MARKET.maxPerOrder);
   });
 
   it("sells for coins and rejects bad orders", () => {
@@ -254,7 +254,7 @@ describe("market", () => {
       payload: { good: "wood", amount: 5 },
     });
     expect(city(sold).coins).toBe(
-      START.coins + 5 * marketPrice(state, "wood").sell,
+      START.coins + 5 * marketPrice(state, "wood", 5).sell,
     );
     expect(
       errorOf(state, green, {
@@ -274,6 +274,68 @@ describe("market", () => {
         payload: { good: "copper", amount: 20 },
       }),
     ).toBe("CANT_AFFORD");
+  });
+
+  it("never pays out more than it took for buying and selling straight back", () => {
+    // Buying moves the price up; selling back at that higher price used to
+    // print coins once a good ran low, or almost any time under Free Trade.
+    for (const policies of [[], ["free-trade"]] as IdleState["policies"][]) {
+      for (const good of ["food", "clay", "copper"] as const) {
+        for (let stock = 20; stock <= 100; stock += 1) {
+          for (const amount of [1, 5, 10, MARKET.maxPerOrder]) {
+            if (amount > stock) continue;
+            const start = {
+              ...rich(running()),
+              policies,
+              market: { ...running().market, [good]: stock },
+            };
+            const bought = apply(start, green, {
+              type: "marketBuy",
+              payload: { good, amount },
+            });
+            const back = apply(bought, green, {
+              type: "marketSell",
+              payload: { good, amount },
+            });
+            expect(back.market[good]).toBe(stock);
+            expect(city(back).coins).toBeLessThanOrEqual(city(start).coins);
+
+            const sold = apply(start, green, {
+              type: "marketSell",
+              payload: { good: "wood", amount },
+            });
+            const rebought = apply(sold, green, {
+              type: "marketBuy",
+              payload: { good: "wood", amount },
+            });
+            expect(city(rebought).coins).toBeLessThanOrEqual(city(start).coins);
+          }
+        }
+      }
+    }
+  });
+
+  it("charges what marketPrice quotes for the order's size", () => {
+    const state = {
+      ...rich(running()),
+      market: { ...running().market, copper: 40 },
+    };
+    const quote = marketPrice(state, "copper", 10);
+    const bought = apply(state, green, {
+      type: "marketBuy",
+      payload: { good: "copper", amount: 10 },
+    });
+    expect(city(bought).coins).toBe(1000 - 10 * quote.buy);
+    // A bigger order moves the price further.
+    expect(quote.buy).toBeGreaterThan(marketPrice(state, "copper", 1).buy);
+
+    // Restocking leaves fractions; the browser sees the stock rounded down
+    // and must still quote exactly what the server charges.
+    const restocked = { ...state, market: { ...state.market, copper: 40.7 } };
+    const view = project(restocked, { kind: "projector" }, 1, []);
+    expect(marketQuote(view.market.copper.stock, "copper", 10, false)).toEqual(
+      marketPrice(restocked, "copper", 10),
+    );
   });
 });
 
@@ -336,12 +398,19 @@ describe("trades", () => {
       payload: { to: "blue", give: { coins: 1 }, get: { wood: 50 } },
     });
     offerId = state.offers[0]?.id ?? "";
-    expect(
-      errorOf(withWood(state, "blue", 100), blue, {
-        type: "acceptTrade",
-        payload: { offerId },
-      }),
-    ).toBe("STORAGE_FULL");
+    const giverFull = reduce(withWood(state, "blue", 100), blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(giverFull.ok).toBe(false);
+    if (!giverFull.ok) {
+      expect(giverFull.error.code).toBe("STORAGE_FULL");
+      // Blue can't see green's goods, so the refusal mustn't hint at them
+      // (ARCH-024): no good, no city name.
+      expect(giverFull.error.message).not.toMatch(/wood|storage|green/i);
+      const greenName = mapOf(state).cityInfo("green").name;
+      expect(giverFull.error.message).not.toContain(greenName);
+    }
     // Giving wood back in the same swap makes room.
     state = apply(withWood(running(), "green", 140), green, {
       type: "proposeTrade",
@@ -422,6 +491,20 @@ describe("town meeting", () => {
         payload: { policyIds: ["park-fund"] },
       }),
     ).toBe("BAD_REQUEST");
+  });
+
+  it("closes an open meeting when the teacher ends the game", () => {
+    const meeting = apply(running(), teacher, {
+      type: "startMeeting",
+      payload: { policyIds: ["park-fund"] },
+    });
+    const ended = apply(meeting, teacher, { type: "end" });
+    expect(ended.phase).toBe("ended");
+    // Otherwise the teacher's console keeps a "Close voting" button that can
+    // never work, and the projector shows voting forever.
+    expect(ended.meeting).toBeNull();
+    expect(project(ended, { kind: "projector" }, 1, []).meeting).toBeNull();
+    expect(ended.policies).toEqual([]);
   });
 });
 

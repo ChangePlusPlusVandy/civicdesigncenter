@@ -358,6 +358,8 @@ without sharing its engine, tables or routes. The design is in
   minute. An IPv6 /64 counts as one address.
 - ARCH-098: The server MUST refuse a new game with HTTP 503 and
   `SERVER_FULL` while it holds 200 games, ended games included, after
-  removing games idle for 12 hours.
+  removing games idle for 12 hours. It MUST refuse a new game with HTTP 429
+  and `TOO_MANY_TRIES` while the requesting IP address created 20 of the
+  games it holds. Games restored after a restart count against no address.
 - ARCH-099: The server MUST refuse a join with HTTP 409 and `GAME_FULL` once
   a game has 60 players.

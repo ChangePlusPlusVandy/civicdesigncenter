@@ -30,7 +30,12 @@ This prototype keeps the commons lesson and changes the rest:
   "−6 Pollution", never a formula.
 - **Teacher-run seasons.** A season ends with a **Town Meeting**: each city
   votes on rules (River Protection, Clean Air Act, Forest Reserve, Shared Park
-  Fund, Free Trade), and passed rules change the game for everyone.
+  Fund, Free Trade), and passed rules change the game for everyone. Ending
+  the game during a meeting closes it without a result.
+- **A class market.** Cities buy and sell goods for coins. Prices rise as
+  the market runs low. A buy is priced at the stock it leaves behind and a
+  sale at the stock it makes, so buying and selling straight back always
+  costs coins.
 - **Several ways to win.** Biggest, Happiest, Greenest and Best Trader, plus a
   shared Region Health bar.
 
@@ -126,9 +131,10 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 1. A client sends `{ clientActionId, intent }` and gets an ack. The server
    validates every message with zod before the engine sees it (ARCH-081):
    anything malformed is rejected as `BAD_REQUEST` and logged as
-   `action.invalid` without what was sent. Messages over 16 KB close the
-   connection. An error inside the engine fails that action with `INTERNAL`
-   instead of stopping the server.
+   `action.invalid` without what was sent; this includes a teacher's roster
+   change. Messages over 16 KB close the connection. An error inside the
+   engine fails that action with `INTERNAL` instead of stopping the server,
+   and the attempt is logged as rejected with `INTERNAL`.
 2. Every change broadcasts a full, versioned projection per audience:
    - **Player:** their own city in full, other cities' public faces only.
      A trade's event reaches them without the other city's coins and goods.
@@ -190,11 +196,13 @@ ARCH-097 – ARCH-099):
 | New games per IP per minute   | 10    | 429 `TOO_MANY_TRIES` |
 | Join requests per IP per min. | 120   | 429 `TOO_MANY_TRIES` |
 | Games on the server           | 200   | 503 `SERVER_FULL`    |
+| Games one IP holds at once    | 20    | 429 `TOO_MANY_TRIES` |
 | Students in one game          | 60    | 409 `GAME_FULL`      |
 
 A school is often one IP address, so the join limit allows several classes
-joining at once. Games idle for 12 hours are removed before the game limit
-is checked.
+joining at once. Games idle for 12 hours are removed before the game
+limits are checked. Who created a game is kept in memory only, never saved,
+so games restored after a restart count against no address.
 
 ## Running and testing
 

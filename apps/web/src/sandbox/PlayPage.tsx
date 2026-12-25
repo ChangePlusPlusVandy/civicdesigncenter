@@ -54,6 +54,7 @@ import { advise, type Tip } from "@/sandbox/game/advisor";
 import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/sandbox/game/play/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
+import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
@@ -275,17 +276,13 @@ function PlayView({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLSelectElement
-      )
-        return;
-      if (event.key === "Escape") {
+      const shortcut = mapShortcut(event);
+      if (shortcut === "cancel") {
         setPlacing(null);
         setSelected(null);
-      } else if (event.key === "q" || event.key === "Q") {
+      } else if (shortcut === "turn-left") {
         setQuarterTurns((turns) => turns - 1);
-      } else if (event.key === "e" || event.key === "E") {
+      } else if (shortcut === "turn-right") {
         setQuarterTurns((turns) => turns + 1);
       }
     }

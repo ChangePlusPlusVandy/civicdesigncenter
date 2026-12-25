@@ -1,0 +1,105 @@
+// GameRoom on its own, without sockets: what gets logged when an action
+// can't be completed.
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CityState, ClientIntent } from "@cs/idle";
+import { GameRoom, type Identity } from "./room.ts";
+
+const teacher: Identity = { kind: "teacher" };
+
+function startedRoom() {
+  const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+  const joined = room.join("Ana");
+  if ("error" in joined) throw new Error(joined.message);
+  const ana: Identity = { kind: "player", player: joined.player };
+  expect(room.act(teacher, "t1", { type: "start" }).ok).toBe(true);
+  return { room, ana, cityId: joined.player.cityId };
+}
+
+// Swaps the student's city for a broken copy, as a bug elsewhere might.
+function breakCity(
+  room: GameRoom,
+  cityId: string,
+  change: (city: CityState) => CityState,
+) {
+  const city = room.state.cities[cityId as keyof typeof room.state.cities];
+  if (!city) throw new Error("no city");
+  room.state = {
+    ...room.state,
+    cities: { ...room.state.cities, [cityId]: change(city) },
+  };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("GameRoom failures (ARCH-093, EVT-003, EVT-040)", () => {
+  it("logs an action the engine threw on as rejected with INTERNAL", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { room, ana, cityId } = startedRoom();
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      buildings: null as unknown as CityState["buildings"],
+    }));
+    const intent: ClientIntent = {
+      type: "demolish",
+      payload: { buildingId: "b1" },
+    };
+    const version = room.version;
+
+    expect(room.act(ana, "a1", intent)).toMatchObject({
+      ok: false,
+      code: "INTERNAL",
+    });
+    expect(room.version).toBe(version);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "demolish",
+      actor: "player",
+      city: cityId,
+      outcome: "rejected",
+      errorCode: "INTERNAL",
+      payload: { intent },
+    });
+  });
+
+  it("logs an action whose events fail the catalog as rejected with INTERNAL", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { room, ana, cityId } = startedRoom();
+    // Level 0 is outside the catalog, so building.demolished won't match it.
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      buildings: [
+        ...city.buildings,
+        {
+          id: "b99",
+          kind: "farm",
+          x: 0,
+          y: 0,
+          level: 0,
+          running: true,
+          status: "ok",
+          lastOutput: {},
+        },
+      ],
+    }));
+    const before = room.state;
+    const intent: ClientIntent = {
+      type: "demolish",
+      payload: { buildingId: "b99" },
+    };
+
+    expect(room.act(ana, "a1", intent)).toMatchObject({
+      ok: false,
+      code: "INTERNAL",
+    });
+    expect(room.state).toBe(before);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "demolish",
+      outcome: "rejected",
+      errorCode: "INTERNAL",
+      payload: { intent },
+    });
+    expect(room.log.some((row) => row.type === "building.demolished")).toBe(
+      false,
+    );
+  });
+});

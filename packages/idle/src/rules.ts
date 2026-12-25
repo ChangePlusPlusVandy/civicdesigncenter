@@ -405,7 +405,7 @@ function marketOrder(
       `Trade between 1 and ${MARKET.maxPerOrder} at a time.`,
     );
   }
-  const price = marketPrice(state, good);
+  const price = marketPrice(state, good, amount);
   const stock = state.market[good];
 
   if (side === "buy") {
@@ -536,11 +536,12 @@ function acceptTrade(
       `Your storage can't hold that much ${takerFull}. Use or sell some first.`,
     );
   }
-  const giverFull = overfilled(giver, offer.give, offer.get);
-  if (giverFull) {
+  // Naming the good or the city here would tell the accepter what the other
+  // city holds (ARCH-024), so this refusal stays neutral.
+  if (overfilled(giver, offer.give, offer.get)) {
     return fail(
       "STORAGE_FULL",
-      `${mapOf(state).cityInfo(giver.id).name} can't store that much ${giverFull} right now.`,
+      "This trade can't go through right now. Try a different offer.",
     );
   }
 
@@ -738,7 +739,10 @@ function teacherAction(state: IdleState, intent: Intent): ReduceResult {
     case "end":
       if (state.phase === "ended")
         return fail("WRONG_PHASE", "The game already ended.");
-      return ok(phase("ended"), [event("game.ended", { reason: "teacher" })]);
+      // Ending during a Town Meeting closes it without a vote result.
+      return ok({ ...phase("ended"), meeting: null }, [
+        event("game.ended", { reason: "teacher" }),
+      ]);
     default:
       return fail("NOT_ALLOWED", `Teachers can't ${intent.type}.`);
   }
