@@ -1,4 +1,4 @@
-import type { NewsItem } from "@cs/idle";
+import type { CityId, NewsItem } from "@cs/idle";
 
 // Timing and helpers for the Town Crier feed (play/NewsFeed.tsx).
 
@@ -31,6 +31,29 @@ export function newsIcon(item: NewsItem): string {
 // The newest stories first.
 export function newestFirst(news: readonly NewsItem[], limit: number) {
   return news.slice(-limit).reverse();
+}
+
+// Stories about these come with a toast on a student's screen
+// (describeEvent), which a screen reader already reads out.
+const TOASTED = [
+  "game-started",
+  "event:",
+  "passed:",
+  "collapsed:",
+  "recovered:",
+];
+
+// The stories the live region may read out on this student's screen: those
+// without a toast. A goal has one only in the city that reached it.
+export function withoutToasts(
+  news: readonly NewsItem[],
+  myCity: CityId,
+): NewsItem[] {
+  return news.filter(
+    (item) =>
+      !TOASTED.some((start) => item.key.startsWith(start)) &&
+      !(item.topic === "goal" && item.city === myCity),
+  );
 }
 
 // What the live region should say next: the newest story not yet

@@ -137,8 +137,9 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
   those to rest the commons; and a city's 3rd, 5th and 10th trade.
 - **True, with the cause.** Every number in a story is read from the game
   at that moment: how many docks are fishing, how many fish a day they take,
-  how many the river can regrow at best, which buildings make a city's
-  smoke, the biggest reason a city is unhappy. A story whose real cause
+  how many the river can regrow at best under the rules in force, which
+  buildings make a city's smoke (a building without workers counts for
+  nothing), the biggest reason a city is unhappy. A story whose real cause
   can't be told publicly isn't written: a city unhappy mostly from hunger
   gets no story, since that would tell other cities what it holds.
 - **Public facts only, no names.** Stories use only what the projector may
@@ -158,11 +159,13 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
 - **On screen.** Students see a one-line strip at the bottom of the map
   with the newest headline; tapping it opens the 6 newest stories. The
   projector shows a large ticker that steps through the 5 newest stories
-  every 8 s, with a pause button. With reduced motion nothing moves: the
+  every 8 s, with a pause button, until the game ends. Each screen is sent
+  the 6 newest. With reduced motion nothing moves: the
   strip only changes text, and the projector shows a still list of the 3
-  newest. Screen readers hear new stories through a polite live region, at
+  newest, or only the newest on an upright screen or a narrow map. Screen readers hear new stories through a polite live region, at
   most one every 15 s (the newest, if several arrived), and not the backlog
-  when the page opens.
+  when the page opens. On a student's screen a story that comes with a toast
+  isn't read out again.
 - Stories aren't logged: they are written from events that are logged and
   from the state, and kept in the game state.
 

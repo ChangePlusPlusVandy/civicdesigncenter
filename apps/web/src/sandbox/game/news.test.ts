@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NewsItem } from "@cs/idle";
-import { newestFirst, newsIcon, nextAnnouncement } from "./news";
+import { newestFirst, newsIcon, nextAnnouncement, withoutToasts } from "./news";
 
 function story(id: string, extra: Partial<NewsItem> = {}): NewsItem {
   return {
@@ -28,6 +28,21 @@ describe("the Town Crier feed", () => {
     expect(nextAnnouncement(news, "a")?.id).toBe("c");
     expect(nextAnnouncement(news, "c")).toBeNull();
     expect(nextAnnouncement([], null)).toBeNull();
+  });
+
+  it("doesn't read out what a toast already says", () => {
+    const news = [
+      story("event:drought:4"),
+      story("passed:1:park-fund"),
+      story("collapsed:river"),
+      story("goal:red:first-farm", { city: "red" }),
+      story("goal:blue:first-farm", { city: "blue" }),
+      story("low:river:fish:0.5", { topic: "nature" }),
+    ];
+    expect(withoutToasts(news, "red").map((n) => n.id)).toEqual([
+      "goal:blue:first-farm",
+      "low:river:fish:0.5",
+    ]);
   });
 
   it("shows fish for river stories about nature", () => {

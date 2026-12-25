@@ -30,6 +30,7 @@ import {
   mapOf,
   parkCleaning,
   regionHealth,
+  regrowth,
   round3,
   targetHappiness,
 } from "./economy.ts";
@@ -99,19 +100,16 @@ export function runTick(state: IdleState): ReduceResult {
         (sum, cityId) => sum + (cities[cityId]?.pollution ?? 0),
         0,
       ) / Math.max(neighbors.length, 1);
-    const health =
+    const clean =
       id === "river"
         ? Math.max(1 - current.pollution / 40, 0)
-        : Math.max(1 - avgPollution / 60, 0) *
-          (state.policies.includes("forest-reserve") ? 2 : 1);
+        : Math.max(1 - avgPollution / 60, 0);
 
     let collapsed = false;
     let recovered = true;
     for (const [stock, def] of Object.entries(COMMONS[id].stocks)) {
       const s = current.stocks[stock] ?? 0;
-      // Logistic regrowth, plus a trickle so an emptied stock can come back.
-      const regrown =
-        s + def.regrowth * s * (1 - s / def.cap) * health + def.cap * 0.002;
+      const regrown = s + regrowth(state, id, stock, s, clean);
       const next = round3(Math.min(Math.max(regrown, 0), def.cap));
       current.stocks[stock] = next;
       if (next < def.cap * COLLAPSED) collapsed = true;

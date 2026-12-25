@@ -106,9 +106,28 @@ test("a teacher and two students play one game together", async ({
   const projector = await openPage(browser);
   await projector.goto(`/sandbox/projector/${code}`);
   await expect(
-    projector.getByRole("listitem").filter({ hasText: "River Protection" }),
+    // The Town Crier reports the vote too, so look in the results.
+    projector
+      .locator("section")
+      .filter({
+        has: projector.getByRole("heading", { name: "Season 1 vote" }),
+      })
+      .getByRole("listitem")
+      .filter({ hasText: "River Protection" }),
     // Headless Chromium renders WebGL in software, so the first load is slow.
   ).toContainText("✅", { timeout: 20_000 });
+
+  // On an upright screen the news sits under the title instead of over it.
+  await projector.setViewportSize({ width: 768, height: 1024 });
+  const crier = projector.getByRole("region", { name: "Town Crier news" });
+  await expect(crier.getByRole("listitem")).toHaveCount(1);
+  const news = await crier.boundingBox();
+  const title = await projector
+    .getByRole("heading", { name: "City Settlers" })
+    .locator("..")
+    .boundingBox();
+  if (!news || !title) throw new Error("the news or the title isn't shown");
+  expect(news.y).toBeGreaterThanOrEqual(title.y + title.height);
 });
 
 test.describe("devices", () => {

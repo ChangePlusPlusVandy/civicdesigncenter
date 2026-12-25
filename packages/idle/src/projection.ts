@@ -20,7 +20,7 @@ import {
   type Factor,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
-import type { NewsItem } from "./news.ts";
+import { NEWS, type NewsItem } from "./news.ts";
 import type {
   ActiveEvent,
   Building,
@@ -157,7 +157,7 @@ export interface Projection {
   availablePolicies: PolicyId[];
   events: ActiveEvent[];
   leaderboards: Leaderboard[];
-  // The Town Crier, oldest first. The same for every audience: stories use
+  // The Town Crier's newest stories, oldest first. The same for every audience: stories use
   // only public facts and no names (news.ts).
   news: NewsItem[];
 }
@@ -371,6 +371,6 @@ export function project(
     ),
     events: state.events,
     leaderboards: leaderboards(cities),
-    news: state.news ?? [],
+    news: (state.news ?? []).slice(-NEWS.send),
   };
 }

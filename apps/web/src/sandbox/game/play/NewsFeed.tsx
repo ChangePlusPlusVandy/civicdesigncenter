@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Pause, Play } from "lucide-react";
-import type { NewsItem, PublicCity } from "@cs/idle";
+import type { CityId, NewsItem, PublicCity } from "@cs/idle";
 import { panel } from "@/sandbox/game/format";
 import { cn } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/world/scene";
@@ -11,6 +11,7 @@ import {
   newestFirst,
   newsIcon,
   nextAnnouncement,
+  withoutToasts,
 } from "../news";
 
 function spoken(item: NewsItem): string {
@@ -109,15 +110,23 @@ export function NewsFeed({
   news,
   cities,
   variant,
+  myCityId,
   className,
 }: {
   news: readonly NewsItem[];
   cities: PublicCity[];
   variant: "compact" | "projector";
+  // A student's city. Their screen shows toasts, so stories with one aren't
+  // read out again.
+  myCityId?: CityId;
   className?: string;
 }) {
   const reduced = usePrefersReducedMotion();
-  const announcement = useAnnouncer(news);
+  const aloud = useMemo(
+    () => (myCityId ? withoutToasts(news, myCityId) : news),
+    [news, myCityId],
+  );
+  const announcement = useAnnouncer(aloud);
   const live = (
     <output className="sr-only" aria-live="polite">
       {announcement}
@@ -251,7 +260,11 @@ function ProjectorFeed({
         {heading}
         <ol className="space-y-3">
           {stories.slice(0, 3).map((item) => (
-            <li key={item.id}>
+            // Only the newest where three would cover the map.
+            <li
+              key={item.id}
+              className="not-first:hidden landscape:@2xl:not-first:block"
+            >
               <Story item={item} cities={cities} large />
             </li>
           ))}
