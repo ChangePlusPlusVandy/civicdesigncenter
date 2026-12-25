@@ -12,7 +12,7 @@ import type { TabProps } from "./types";
 
 const joinUrl = (code: string) => `${window.location.origin}/join?code=${code}`;
 
-export function CopyJoinLink({ code }: { code: string }) {
+function CopyJoinLink({ code }: { code: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
     try {
@@ -50,7 +50,7 @@ export function CopyJoinLink({ code }: { code: string }) {
   );
 }
 
-export function OpenProjector({ game }: { game: GameDetails }) {
+function OpenProjector({ game }: { game: GameDetails }) {
   return (
     <Button asChild variant="outline">
       {/* REQ-044. The key stays in the fragment, which is never sent. */}

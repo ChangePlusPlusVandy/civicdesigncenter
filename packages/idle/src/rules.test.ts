@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
 import { BUILDINGS, MARKET, START, TRADE } from "./content.ts";
-import { marketPrice, upgradeCost } from "./economy.ts";
+import { mapOf, marketPrice, marketQuote, upgradeCost } from "./economy.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { Actor, CityState, IdleState, Intent } from "./types.ts";
@@ -237,14 +237,14 @@ describe("market", () => {
   it("prices rise as the market runs low", () => {
     let state = rich(running());
     const before = marketPrice(state, "copper").buy;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       state = apply(state, green, {
         type: "marketBuy",
         payload: { good: "copper", amount: MARKET.maxPerOrder },
       });
     }
     expect(marketPrice(state, "copper").buy).toBeGreaterThan(before);
-    expect(state.market.copper).toBe(MARKET.target - 4 * MARKET.maxPerOrder);
+    expect(state.market.copper).toBe(MARKET.target - 3 * MARKET.maxPerOrder);
   });
 
   it("sells for coins and rejects bad orders", () => {
@@ -254,7 +254,7 @@ describe("market", () => {
       payload: { good: "wood", amount: 5 },
     });
     expect(city(sold).coins).toBe(
-      START.coins + 5 * marketPrice(state, "wood").sell,
+      START.coins + 5 * marketPrice(state, "wood", 5).sell,
     );
     expect(
       errorOf(state, green, {
@@ -275,6 +275,68 @@ describe("market", () => {
       }),
     ).toBe("CANT_AFFORD");
   });
+
+  it("never pays out more than it took for buying and selling straight back", () => {
+    // Buying moves the price up; selling back at that higher price used to
+    // print coins once a good ran low, or almost any time under Free Trade.
+    for (const policies of [[], ["free-trade"]] as IdleState["policies"][]) {
+      for (const good of ["food", "clay", "copper"] as const) {
+        for (let stock = 20; stock <= 100; stock += 1) {
+          for (const amount of [1, 5, 10, MARKET.maxPerOrder]) {
+            if (amount > stock) continue;
+            const start = {
+              ...rich(running()),
+              policies,
+              market: { ...running().market, [good]: stock },
+            };
+            const bought = apply(start, green, {
+              type: "marketBuy",
+              payload: { good, amount },
+            });
+            const back = apply(bought, green, {
+              type: "marketSell",
+              payload: { good, amount },
+            });
+            expect(back.market[good]).toBe(stock);
+            expect(city(back).coins).toBeLessThanOrEqual(city(start).coins);
+
+            const sold = apply(start, green, {
+              type: "marketSell",
+              payload: { good: "wood", amount },
+            });
+            const rebought = apply(sold, green, {
+              type: "marketBuy",
+              payload: { good: "wood", amount },
+            });
+            expect(city(rebought).coins).toBeLessThanOrEqual(city(start).coins);
+          }
+        }
+      }
+    }
+  });
+
+  it("charges what marketPrice quotes for the order's size", () => {
+    const state = {
+      ...rich(running()),
+      market: { ...running().market, copper: 40 },
+    };
+    const quote = marketPrice(state, "copper", 10);
+    const bought = apply(state, green, {
+      type: "marketBuy",
+      payload: { good: "copper", amount: 10 },
+    });
+    expect(city(bought).coins).toBe(1000 - 10 * quote.buy);
+    // A bigger order moves the price further.
+    expect(quote.buy).toBeGreaterThan(marketPrice(state, "copper", 1).buy);
+
+    // Restocking leaves fractions; the browser sees the stock rounded down
+    // and must still quote exactly what the server charges.
+    const restocked = { ...state, market: { ...state.market, copper: 40.7 } };
+    const view = project(restocked, { kind: "projector" }, 1, []);
+    expect(marketQuote(view.market.copper.stock, "copper", 10, false)).toEqual(
+      marketPrice(restocked, "copper", 10),
+    );
+  });
 });
 
 describe("trades", () => {
@@ -292,6 +354,75 @@ describe("trades", () => {
     expect(city(state, "blue").coins).toBe(START.coins - 10);
     expect(city(state).goals).toContain("first-trade");
     expect(state.offers[0]?.status).toBe("accepted");
+  });
+
+  it("refuses a swap that would overfill either city's storage", () => {
+    const withWood = (
+      state: IdleState,
+      id: "green" | "blue",
+      wood: number,
+    ) => ({
+      ...state,
+      cities: {
+        ...state.cities,
+        [id]: { ...city(state, id), goods: { ...city(state, id).goods, wood } },
+      },
+    });
+    // Green gives 50 wood to blue, which already holds 140.
+    let state = apply(withWood(running(), "green", 100), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { wood: 50 }, get: { coins: 1 } },
+    });
+    let offerId = state.offers[0]?.id ?? "";
+    const full = withWood(state, "blue", 140);
+    const refused = reduce(full, blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.error.code).toBe("STORAGE_FULL");
+      expect(refused.error.message).toContain("wood");
+    }
+    // Room for it: everything arrives.
+    const accepted = apply(withWood(state, "blue", 100), blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(city(accepted, "blue").goods.wood).toBe(150);
+    expect(city(accepted).goods.wood).toBe(50);
+
+    // The other way: blue pays 50 wood into green's nearly full storage.
+    state = apply(withWood(running(), "green", 140), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { coins: 1 }, get: { wood: 50 } },
+    });
+    offerId = state.offers[0]?.id ?? "";
+    const giverFull = reduce(withWood(state, "blue", 100), blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(giverFull.ok).toBe(false);
+    if (!giverFull.ok) {
+      expect(giverFull.error.code).toBe("STORAGE_FULL");
+      // Blue can't see green's goods, so the refusal mustn't hint at them
+      // (REQ-108): no good, no city name.
+      expect(giverFull.error.message).not.toMatch(/wood|storage|green/i);
+      const greenName = mapOf(state).cityInfo("green").name;
+      expect(giverFull.error.message).not.toContain(greenName);
+    }
+    // Giving wood back in the same swap makes room.
+    state = apply(withWood(running(), "green", 140), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { wood: 40 }, get: { wood: 50 } },
+    });
+    offerId = state.offers[0]?.id ?? "";
+    const swapped = apply(withWood(state, "blue", 100), blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(city(swapped).goods.wood).toBe(150);
+    expect(city(swapped, "blue").goods.wood).toBe(90);
   });
 
   it("can be declined or cancelled, and checks what you have", () => {
@@ -361,6 +492,20 @@ describe("town meeting", () => {
       }),
     ).toBe("BAD_REQUEST");
   });
+
+  it("closes an open meeting when the teacher ends the game", () => {
+    const meeting = apply(running(), teacher, {
+      type: "startMeeting",
+      payload: { policyIds: ["park-fund"] },
+    });
+    const ended = apply(meeting, teacher, { type: "end" });
+    expect(ended.phase).toBe("ended");
+    // Otherwise the teacher's console keeps a "Close voting" button that can
+    // never work, and the projector shows voting forever.
+    expect(ended.meeting).toBeNull();
+    expect(project(ended, { kind: "projector" }, 1, []).meeting).toBeNull();
+    expect(ended.policies).toEqual([]);
+  });
 });
 
 describe("projection", () => {
@@ -380,6 +525,36 @@ describe("projection", () => {
 
     const teacherView = project(state, { kind: "teacher" }, 7, []);
     expect(teacherView.allCities).toHaveLength(5);
+  });
+
+  it("shows students' names only to teammates and the teacher", () => {
+    const state = running();
+    const roster = [
+      { playerId: "p1", name: "Ana", cityId: "green" as const },
+      { playerId: "p2", name: "Ben", cityId: "blue" as const },
+    ];
+    const names = (view: ReturnType<typeof project>) =>
+      Object.fromEntries(view.cities.map((c) => [c.id, c.players]));
+
+    const ana = project(
+      state,
+      { kind: "player", cityId: "green", playerId: "p1", name: "Ana" },
+      1,
+      roster,
+    );
+    expect(names(ana)).toMatchObject({ green: ["Ana"], blue: [] });
+    expect(ana.myCity?.players).toEqual(["Ana"]);
+    expect(JSON.stringify(ana)).not.toContain("Ben");
+
+    const projector = project(state, { kind: "projector" }, 1, roster);
+    expect(projector.cities.every((c) => c.players.length === 0)).toBe(true);
+    expect(JSON.stringify(projector)).not.toMatch(/Ana|Ben/);
+
+    const teacherView = project(state, { kind: "teacher" }, 1, roster);
+    expect(names(teacherView)).toMatchObject({
+      green: ["Ana"],
+      blue: ["Ben"],
+    });
   });
 });
 
@@ -435,6 +610,30 @@ describe("reflections", () => {
     expect(errorOf(state, ana, say("x".repeat(401)))).toBe("BAD_REQUEST");
     expect(errorOf(state, ana, say("hi", 2))).toBe("BAD_REQUEST");
     expect(errorOf(createGame(5), ana, say("hi"))).toBe("WRONG_PHASE");
+  });
+
+  // Postgres jsonb refuses NUL and lone surrogates, so one such answer would
+  // stop the game from ever saving again.
+  it("rejects control, format and broken characters but keeps line breaks", () => {
+    const state = running();
+    const say = (text: string) => ({
+      type: "reflect" as const,
+      payload: { season: 1, text },
+    });
+    for (const text of [
+      "hi\u0000",
+      "a\u0007b",
+      "a\u202Eb",
+      "a\u200Bb",
+      "\uD800",
+    ]) {
+      expect(errorOf(state, ana, say(text))).toBe("BAD_REQUEST");
+    }
+    const kept = apply(state, ana, say("One.\n\tTwo."));
+    expect(kept.reflections[0]?.text).toBe("One.\n\tTwo.");
+    // Emoji joined with a zero-width joiner stay.
+    const emoji = "Our team 👨\u200D👩\u200D👧 🏳️\u200D🌈";
+    expect(apply(state, ana, say(emoji)).reflections[0]?.text).toBe(emoji);
   });
 
   it("shows answers to the team and teacher, not other cities or the projector", () => {
@@ -547,5 +746,142 @@ describe("trade offers", () => {
     }
     expect(state.offers[0]).toMatchObject({ id: offerId, status: "expired" });
     expect(expired).toEqual(["green"]);
+  });
+});
+
+describe("trade offers over a long game", () => {
+  // Plays `rounds` offers between green and blue, closing each one in turn
+  // by declining, cancelling, accepting or letting it expire.
+  function longGame(rounds: number): IdleState {
+    let state = rich(rich(running()), "blue");
+    for (let i = 0; i < rounds; i++) {
+      state = apply(state, green, {
+        type: "proposeTrade",
+        payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+      });
+      const offerId = state.offers.at(-1)?.id ?? "";
+      const close = i % 4;
+      if (close === 0)
+        state = apply(state, blue, {
+          type: "declineTrade",
+          payload: { offerId },
+        });
+      else if (close === 1)
+        state = apply(state, green, {
+          type: "cancelTrade",
+          payload: { offerId },
+        });
+      else if (close === 2) {
+        state = apply(state, blue, {
+          type: "acceptTrade",
+          payload: { offerId },
+        });
+        // Keep both cities stocked so every round can trade.
+        state = rich(rich(state), "blue");
+      } else {
+        for (let t = 0; t < TRADE.expiresAfterTicks; t++)
+          state = apply(state, system, { type: "tick" });
+        state = rich(rich(state), "blue");
+      }
+    }
+    return state;
+  }
+
+  it("keeps only recent closed offers, so the state stops growing", () => {
+    const short = longGame(40);
+    const long = longGame(400);
+    const size = (state: IdleState) => JSON.stringify(state).length;
+    const teacherView = (state: IdleState) =>
+      JSON.stringify(project(state, { kind: "teacher" }, 1, [])).length;
+    // Ten times the trades costs no more offers, and the state (the saved
+    // snapshot) and projection grow only by longer numbers. Without pruning
+    // they were 2.6 and 2.4 times bigger (68 KB against 26 KB).
+    expect(long.offers.length).toBe(short.offers.length);
+    expect(size(long)).toBeLessThan(size(short) * 1.05);
+    expect(teacherView(long)).toBeLessThan(teacherView(short) * 1.05);
+    expect(long.offers.length).toBeLessThanOrEqual(TRADE.keepClosedPerCity * 2);
+    // The newest closed offers stay, for each city's Trade tab.
+    const closed = long.offers.filter((o) => o.status !== "open");
+    expect(closed.map((o) => o.status)).toEqual([
+      "declined",
+      "cancelled",
+      "accepted",
+      "expired",
+    ]);
+  });
+
+  it("keeps a just-closed offer so the proposing city sees the answer", () => {
+    let state = longGame(20);
+    state = apply(state, green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+    });
+    const offerId = state.offers.at(-1)?.id ?? "";
+    // Newer offers close before this one does.
+    for (let i = 0; i < 6; i++) {
+      state = apply(state, green, {
+        type: "proposeTrade",
+        payload: { to: "blue", give: { food: 1 }, get: {} },
+      });
+      const newer = state.offers.at(-1)?.id ?? "";
+      state = apply(state, blue, {
+        type: "declineTrade",
+        payload: { offerId: newer },
+      });
+    }
+    state = apply(state, blue, { type: "acceptTrade", payload: { offerId } });
+    expect(state.offers.at(-1)).toMatchObject({
+      id: offerId,
+      status: "accepted",
+    });
+  });
+
+  it("keeps open offers however old the closed ones are", () => {
+    let state = longGame(20);
+    state = apply(state, green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+    });
+    const open = state.offers.at(-1)?.id ?? "";
+    // Other cities trading among themselves don't push it out.
+    state = rich(rich(state, "blue"), "green");
+    for (let i = 0; i < 10; i++) {
+      state = apply(state, blue, {
+        type: "proposeTrade",
+        payload: { to: "green", give: { food: 1 }, get: {} },
+      });
+      const offerId = state.offers.at(-1)?.id ?? "";
+      state = apply(state, green, {
+        type: "declineTrade",
+        payload: { offerId },
+      });
+    }
+    expect(state.offers.find((o) => o.id === open)?.status).toBe("open");
+  });
+
+  it("doesn't tell the accepting city that the other one can't pay (REQ-108)", () => {
+    let state = apply(rich(running()), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { wood: 50 }, get: {} },
+    });
+    const offerId = state.offers[0]?.id ?? "";
+    // Green spends its wood after offering it.
+    state = {
+      ...state,
+      cities: {
+        ...state.cities,
+        green: { ...city(state), goods: { ...city(state).goods, wood: 0 } },
+      },
+    };
+    const refused = reduce(state, blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      const greenName = mapOf(state).cityInfo("green").name;
+      expect(refused.error.message).not.toContain(greenName);
+      expect(refused.error.message).not.toMatch(/pay|afford|wood|green/i);
+    }
   });
 });
