@@ -54,8 +54,10 @@ export function ProjectorPage() {
   const joinHost = `${window.location.host}/sandbox/join`;
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
-      <div className="absolute inset-y-0 left-0 right-[26rem]">
+    // An upright screen (an iPad mirrored to the board) puts the panel under
+    // the map.
+    <main className="flex h-dvh w-full overflow-hidden bg-[#e4ede7] portrait:flex-col">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         <WebGLBoundary>
           <Suspense fallback={null}>
             <WorldCanvas
@@ -131,7 +133,7 @@ export function ProjectorPage() {
         ) : null}
       </div>
 
-      <aside className="absolute inset-y-0 right-0 flex w-[26rem] flex-col gap-4 overflow-y-auto border-l bg-card p-5">
+      <aside className="flex w-[26rem] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-5 portrait:h-[45%] portrait:w-full portrait:border-t portrait:border-l-0">
         {state.phase === "lobby" || state.phase === "running" ? (
           <section className="rounded-2xl bg-primary p-4 text-primary-foreground">
             <p className="text-base font-medium">Join at {joinHost}</p>
