@@ -187,9 +187,8 @@ export function toneMapped(color: Color, exposure: number): Color {
   return color.setRGB(rgb.x, rgb.y, rgb.z);
 }
 
-// How brightly lit windows glow, 0 to 1, shared by every map on the page.
-// Shaped like a shader uniform, so a material can use it directly
-// (`shader.uniforms.uNight = nightGlow`) or read `nightGlow.value` in a
-// frame callback. Lights in WorldCanvas.tsx sets it every frame; it stays 0
-// with reduced motion, where the map keeps to daylight.
+// How dark it is, 0 to 1, for the lit windows (WindowGlow in
+// Settlements.tsx), shared by every map on the page. Lights in
+// WorldCanvas.tsx sets it every frame; it stays 0 with reduced motion, where
+// the map keeps to daylight.
 export const nightGlow = { value: 0 };

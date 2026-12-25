@@ -12,11 +12,18 @@ import type { Group, Mesh, MeshStandardMaterial } from "three";
 import { BUILDINGS, type PublicCity } from "@cs/idle";
 import { BuildingModel, type Look } from "./Buildings";
 import { LIGHT_FADE_SECONDS, easeInOutCubic } from "./cinematic";
+import { nightGlow } from "./daylight";
 import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
 import { Box } from "./parts";
 import { MapContext, MotionContext, toWorld } from "./scene";
-import { cityStory, homeFill, variantOf, windowGlow } from "./storyCues";
-import { getWindowGlow, setWindowGlow } from "./storyLight";
+import {
+  cityStory,
+  glowAfterDark,
+  homeFill,
+  variantOf,
+  windowGlow,
+} from "./storyCues";
+import { setWindowGlow } from "./storyLight";
 import { CitySmoke } from "./storySmoke";
 
 function Fence({ city }: { city: PublicCity }) {
@@ -155,31 +162,34 @@ function PausedSign() {
 
 // Lit windows glow brighter in the golden and cool seasons' light
 // (windowGlow), turning with the light's own fade (LIGHT_FADE_SECONDS), at
-// once with reduced motion.
+// once with reduced motion. They glow more at night (nightGlow).
 function WindowGlow({ season }: { season?: number }) {
   const animate = useContext(MotionContext);
   const invalidate = useThree((state) => state.invalidate);
   const fade = useRef<{ from: number; to: number; t: number } | null>(null);
-  const first = useRef(true);
+  // The season's glow, before the night's is added.
+  const glow = useRef<number | null>(null);
 
   useEffect(() => {
     const to = windowGlow(season);
-    if (first.current || !animate) {
-      first.current = false;
+    if (glow.current === null || !animate) {
       fade.current = null;
-      setWindowGlow(to);
+      glow.current = to;
       invalidate();
       return;
     }
-    fade.current = { from: getWindowGlow(), to, t: 0 };
+    fade.current = { from: glow.current, to, t: 0 };
   }, [season, animate, invalidate]);
 
   useFrame((_, delta) => {
     const f = fade.current;
-    if (!f) return;
-    f.t = Math.min(f.t + delta / LIGHT_FADE_SECONDS, 1);
-    setWindowGlow(f.from + (f.to - f.from) * easeInOutCubic(f.t));
-    if (f.t >= 1) fade.current = null;
+    if (f) {
+      f.t = Math.min(f.t + delta / LIGHT_FADE_SECONDS, 1);
+      glow.current = f.from + (f.to - f.from) * easeInOutCubic(f.t);
+      if (f.t >= 1) fade.current = null;
+    }
+    if (glow.current !== null)
+      setWindowGlow(glowAfterDark(glow.current, nightGlow.value));
   });
   return null;
 }
