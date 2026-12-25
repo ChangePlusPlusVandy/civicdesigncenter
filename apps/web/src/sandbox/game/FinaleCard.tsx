@@ -17,7 +17,7 @@ export function FinaleCard({
   return (
     <section
       aria-labelledby="finale-title"
-      className="animate-finale-in pointer-events-none absolute inset-x-0 bottom-8 mx-auto w-fit max-w-[90%] rounded-3xl bg-card/90 px-10 py-7 text-center shadow-[0_12px_40px_rgb(22_36_27/0.2)] backdrop-blur-sm"
+      className="animate-finale-in pointer-events-none absolute inset-x-0 bottom-8 mx-auto w-fit max-w-[90%] rounded-3xl border bg-card px-10 py-7 text-center shadow-[0_12px_40px_rgb(22_36_27/0.2)]"
     >
       <p className="text-sm font-semibold tracking-[0.3em] text-muted-foreground uppercase">
         The end

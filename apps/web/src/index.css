@@ -138,20 +138,19 @@ html {
   animation: season-card 3.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The closing card rises in after the camera starts to pull back. */
+/* The closing card rises in after the camera starts to pull back. It never
+   fades, so its text keeps full contrast. */
 @keyframes finale-in {
   from {
-    opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(40px) scale(0.96);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
 
 @utility animate-finale-in {
-  animation: finale-in 1.2s ease-out 1.4s both;
+  animation: finale-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
