@@ -132,7 +132,12 @@ const stateAt = (socket: Socket, version: number) =>
     socket.on(GAME_SOCKET_EVENTS.state, check);
   });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+// Resolves once everything the server sent this socket before now has
+// arrived: one connection delivers in order, so the ack comes after any
+// earlier state message. Used to show that a message was not sent, without
+// guessing how long to wait for it.
+const drained = (socket: Socket) =>
+  socket.emitWithAck(GAME_SOCKET_EVENTS.action, { type: "ping" });
 
 describe("auth middleware (ARCH-080)", () => {
   it.each([
@@ -212,7 +217,7 @@ describe("broadcast (ARCH-020, ARCH-021)", () => {
     expect(JSON.stringify(g!.state)).not.toContain("99");
     expect(t!.state).toMatchObject({ audience: "teacher" });
 
-    await settle();
+    await drained(otherGame.socket);
     expect(otherGame.received).toHaveLength(1); // only its connect message
   });
 
