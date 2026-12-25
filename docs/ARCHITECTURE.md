@@ -175,7 +175,7 @@ socket contract (`Audience`, event names, connect error codes) is
   server hashes it and reads the session's `gameId`, `participantId`, `teamId`
   and `role` from the `players` row. `role` defaults to `seat`.
 - ARCH-032: The client keeps the token in `localStorage` and sends it in the
-  Socket.IO `auth` payload and the `Authorization` header.
+  Socket.IO `auth` payload. No player HTTP route takes the token.
 - ARCH-033: Re-join: the same username and PIN issue a new token for the same
   `participantId`. The server overwrites `players.token_hash` with the new
   token's hash, so the previous token no longer authenticates. The PIN check
