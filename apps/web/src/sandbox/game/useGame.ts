@@ -11,8 +11,10 @@ import {
   type Projection,
   type SocketAuth,
 } from "@cs/idle";
+import { createRetry } from "@/lib/retry";
 import { ActionIds } from "./actionIds";
 import { API_URL } from "./api";
+import { addEvents, nextState } from "./sync";
 
 export type ConnectionStatus =
   "connecting" | "connected" | "reconnecting" | "removed" | "error";
@@ -56,7 +58,7 @@ interface Live {
   events: LoggedEvent[];
 }
 
-// The live game for one device (#26). Holds the newest projection (older
+// The live game for one device. Holds the newest projection (older
 // versions are ignored), reconnects on its own, and re-syncs on reconnect
 // because the server sends the full state to every new connection.
 export function useGame(auth: SocketAuth | null): GameConnection {
@@ -73,6 +75,11 @@ export function useGame(auth: SocketAuth | null): GameConnection {
       transports: ["websocket", "polling"],
     });
     socketRef.current = socket;
+    const retry = createRetry(() => socket.connect());
+    // The server sends the full state and its recent rows on every new
+    // connection; these mark the first of each since the last connect.
+    let freshState = true;
+    let freshEvents = true;
     const update = (change: (current: Live) => Partial<Live>) =>
       setLive((previous) => {
         const current: Live =
@@ -88,9 +95,12 @@ export function useGame(auth: SocketAuth | null): GameConnection {
         return { ...current, ...change(current) };
       });
 
-    socket.on("connect", () =>
-      update(() => ({ status: "connected", error: null })),
-    );
+    socket.on("connect", () => {
+      freshState = true;
+      freshEvents = true;
+      retry.connected();
+      update(() => ({ status: "connected", error: null }));
+    });
     socket.on("disconnect", (reason) => {
       // The server only hangs up on purpose when a teacher removes a player.
       update(() => ({
@@ -100,6 +110,8 @@ export function useGame(auth: SocketAuth | null): GameConnection {
     socket.on("connect_error", (err) => {
       const message = CONNECT_ERRORS[err.message];
       if (message) socket.disconnect();
+      // Any other refusal may pass, but socket.io won't retry it (REQ-105).
+      else if (!socket.active) retry.refused();
       update(() =>
         message
           ? { status: "error", error: message }
@@ -107,20 +119,20 @@ export function useGame(auth: SocketAuth | null): GameConnection {
       );
     });
     socket.on(SERVER_EVENTS.state, (next: Projection) => {
-      update((current) => ({
-        state:
-          current.state && current.state.version > next.version
-            ? current.state
-            : next,
-      }));
+      const first = freshState;
+      freshState = false;
+      update((current) => ({ state: nextState(current.state, next, first) }));
     });
     socket.on(SERVER_EVENTS.events, (rows: LoggedEvent[]) => {
+      const backlog = freshEvents;
+      freshEvents = false;
       update((current) => ({
-        events: [...current.events, ...rows].slice(-MAX_EVENTS),
+        events: addEvents(current.events, rows, backlog, MAX_EVENTS),
       }));
     });
 
     return () => {
+      retry.stop();
       socket.disconnect();
       socketRef.current = null;
     };

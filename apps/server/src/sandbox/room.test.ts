@@ -1,0 +1,148 @@
+// GameRoom on its own, without sockets: what gets logged when an action
+// can't be completed.
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CityState, ClientIntent } from "@cs/idle";
+import { GameRoom, type Identity } from "./room.ts";
+
+const teacher: Identity = { kind: "teacher" };
+
+function startedRoom() {
+  const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+  const joined = room.join("Ana");
+  if ("error" in joined) throw new Error(joined.message);
+  const ana: Identity = { kind: "player", player: joined.player };
+  expect(room.act(teacher, "t1", { type: "start" }).ok).toBe(true);
+  return { room, ana, cityId: joined.player.cityId };
+}
+
+// Swaps the student's city for a broken copy, as a bug elsewhere might.
+function breakCity(
+  room: GameRoom,
+  cityId: string,
+  change: (city: CityState) => CityState,
+) {
+  const city = room.state.cities[cityId as keyof typeof room.state.cities];
+  if (!city) throw new Error("no city");
+  room.state = {
+    ...room.state,
+    cities: { ...room.state.cities, [cityId]: change(city) },
+  };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("GameRoom failures (ARCH-093, EVT-003, EVT-030)", () => {
+  it("logs an action the engine threw on as rejected with INTERNAL", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { room, ana, cityId } = startedRoom();
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      buildings: null as unknown as CityState["buildings"],
+    }));
+    const intent: ClientIntent = {
+      type: "demolish",
+      payload: { buildingId: "b1" },
+    };
+    const version = room.version;
+
+    expect(room.act(ana, "a1", intent)).toMatchObject({
+      ok: false,
+      code: "INTERNAL",
+    });
+    expect(room.version).toBe(version);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "demolish",
+      actor: "player",
+      city: cityId,
+      outcome: "rejected",
+      errorCode: "INTERNAL",
+      payload: { intent },
+    });
+  });
+
+  it("logs an action whose events fail the catalog as rejected with INTERNAL", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { room, ana, cityId } = startedRoom();
+    // Level 0 is outside the catalog, so building.demolished won't match it.
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      buildings: [
+        ...city.buildings,
+        {
+          id: "b99",
+          kind: "farm",
+          x: 0,
+          y: 0,
+          level: 0,
+          running: true,
+          status: "ok",
+          lastOutput: {},
+        },
+      ],
+    }));
+    const before = room.state;
+    const intent: ClientIntent = {
+      type: "demolish",
+      payload: { buildingId: "b99" },
+    };
+
+    expect(room.act(ana, "a1", intent)).toMatchObject({
+      ok: false,
+      code: "INTERNAL",
+    });
+    expect(room.state).toBe(before);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "demolish",
+      outcome: "rejected",
+      errorCode: "INTERNAL",
+      payload: { intent },
+    });
+    expect(room.log.some((row) => row.type === "building.demolished")).toBe(
+      false,
+    );
+  });
+});
+
+describe("GameRoom saved data", () => {
+  it("forgets a removed student's activity counts", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    const reflect: ClientIntent = {
+      type: "reflect",
+      payload: { season: 1, text: "We shared the river." },
+    };
+    expect(room.act(ana, "r1", reflect).ok).toBe(true);
+    expect(room.snapshot().contributions[ana.player.id]?.reflections).toBe(1);
+    expect(
+      room.admin({ type: "removePlayer", playerId: ana.player.id }).ok,
+    ).toBe(true);
+    // Nobody can see them once the student is gone, so the save drops them.
+    expect(room.snapshot().contributions).toEqual({});
+  });
+});
+
+describe("GameRoom names (REQ-011)", () => {
+  it("treats look-alike Unicode forms of a name as the same name", () => {
+    const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+    expect("error" in room.join("Ana")).toBe(false);
+    // Math bold, full-width and a different case all fold to "ana".
+    for (const name of [
+      "\u{1D400}\u{1D427}\u{1D41A}",
+      "\uFF21\uFF4E\uFF41",
+      "ANA",
+    ]) {
+      expect(room.join(name)).toMatchObject({ error: "NAME_TAKEN" });
+    }
+    const bo = room.join("\uFF22\uFF4F");
+    if ("error" in bo) throw new Error(bo.message);
+    expect(bo.player.name).toBe("Bo");
+  });
+
+  it("refuses control and format characters", () => {
+    const room = new GameRoom("ABCDE", { tickMs: 0, cityCount: 2 });
+    for (const name of ["An\u0000a", "An\u200Ba", "Ana\u202E"]) {
+      expect(room.join(name)).toMatchObject({ error: "BAD_NAME" });
+    }
+  });
+});

@@ -1,7 +1,7 @@
-// TEMPORARY projector sign-in until #24 (ARCH-036). A game's projector key is
-// an HMAC of the game's id and room code under SESSION_SECRET (prefixed
-// `projector:`, so it signs nothing else), so it needs no table. A projector session receives only the `projector`
-// projection (Realtime's audienceOf) and every action it sends is refused
+// Projector sign-in (ARCH-036). A game's projector key is an HMAC of the game's
+// id and room code under SESSION_SECRET (prefixed `projector:`, so it signs
+// nothing else), so it needs no table. A projector session receives only the
+// `projector` projection (Realtime's audienceOf) and every action it sends is refused
 // (pipeline.ts).
 
 import { createHmac, timingSafeEqual } from "node:crypto";

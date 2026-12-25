@@ -19,6 +19,7 @@ import {
   type Projection,
   type RosterEntry,
 } from "@cs/idle";
+import { cleanName } from "../game/player-names.ts";
 import type { SavedGame, SavedPlayer } from "./store.ts";
 
 // A student in a game, as the room keeps them.
@@ -37,6 +38,8 @@ export interface RoomOptions {
   // Milliseconds per tick at speed ×1. 0 turns the timer off (tests tick by hand).
   tickMs?: number;
   onChange?: (room: GameRoom, events: LoggedEvent[]) => void;
+  // Most students the game takes (ARCH-099). Unlimited when unset.
+  maxPlayers?: number;
   // Picks up a saved game instead of starting a new one.
   restore?: { game: SavedGame; log: LoggedEvent[] };
 }
@@ -64,13 +67,15 @@ function emptyContribution(): Contribution {
 }
 
 // SHA-256 of a join token, as hex. Only hashes are stored.
-export function hashToken(token: string): string {
+function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
 const newToken = () => randomBytes(18).toString("base64url");
 
 const NAME_PATTERN = /^[\p{L}\p{N} _'-]{2,24}$/u;
+// What two names are compared on. Older saves may hold names from before NFKC.
+const foldName = (name: string) => name.normalize("NFKC").toLowerCase();
 const MAX_LOG = 5000;
 const MAX_SEEN = 2000;
 
@@ -96,6 +101,7 @@ export class GameRoom {
   private timerInterval = 0;
   private readonly tickMs: number;
   private readonly onChange: RoomOptions["onChange"];
+  private readonly maxPlayers: number;
   // Waiting to be saved.
   private dirty = true;
   private unsaved: LoggedEvent[] = [];
@@ -106,13 +112,17 @@ export class GameRoom {
   ) {
     this.tickMs = options.tickMs ?? TICK_MS;
     this.onChange = options.onChange;
+    this.maxPlayers = options.maxPlayers ?? Infinity;
     const saved = options.restore?.game;
     if (saved) {
       this.teacherToken = null;
       this.teacherTokenHash = saved.teacherTokenHash;
       this.state = saved.state;
       this.version = saved.version;
-      this.seq = saved.seq;
+      // Rows are logged before the game is saved, so the log can be ahead
+      // of a game whose last save was lost. Carry on after its last row so
+      // seq stays gapless and new rows aren't dropped as duplicates (EVT-001).
+      this.seq = Math.max(saved.seq, options.restore?.log.at(-1)?.seq ?? 0);
       this.lastActivity = saved.lastActivity;
       for (const player of saved.players)
         this.players.set(player.tokenHash, player);
@@ -124,7 +134,8 @@ export class GameRoom {
         this.seen.set(key, version);
       this.log.push(...(options.restore?.log ?? []));
       this.dirty = false;
-      this.resumeAfterRestart();
+      // An ended game comes back as it was: no new rows, no timer.
+      if (this.state.phase !== "ended") this.resumeAfterRestart();
     } else {
       this.teacherToken = newToken();
       this.teacherTokenHash = hashToken(this.teacherToken);
@@ -155,15 +166,17 @@ export class GameRoom {
   join(
     rawName: string,
   ): { player: Player; token: string } | { error: string; message: string } {
-    const name = rawName.trim().replace(/\s+/g, " ");
-    if (!NAME_PATTERN.test(name)) {
+    // NFKC, as in the main game, so "𝐀𝐧𝐚" and "Ａｎａ" become "Ana".
+    const name = cleanName(rawName);
+    if (!name || !NAME_PATTERN.test(name)) {
       return {
         error: "BAD_NAME",
         message: "Use 2–24 letters, numbers or spaces.",
       };
     }
+    const folded = foldName(name);
     const taken = [...this.players.values()].some(
-      (player) => player.name.toLowerCase() === name.toLowerCase(),
+      (player) => foldName(player.name) === folded,
     );
     if (taken) {
       return {
@@ -173,6 +186,12 @@ export class GameRoom {
     }
     if (this.state.phase === "ended") {
       return { error: "GAME_ENDED", message: "This game has ended." };
+    }
+    if (this.players.size >= this.maxPlayers) {
+      return {
+        error: "GAME_FULL",
+        message: "This game is full. Check with your teacher.",
+      };
     }
     const token = newToken();
     const player: Player = {
@@ -234,9 +253,7 @@ export class GameRoom {
     const actor = actorOf(identity);
     const participantId =
       identity.kind === "player" ? identity.player.id : undefined;
-    const result = reduce(this.state, actor, intent);
-
-    if (!result.ok) {
+    const attempt = (errorCode: string) =>
       this.record(
         [
           {
@@ -247,8 +264,24 @@ export class GameRoom {
         ],
         actor.kind,
         participantId,
-        result.error.code,
+        errorCode,
       );
+    const internal = (why: unknown): Ack => {
+      console.error(`Action failed in game ${this.code}:`, why);
+      // Logged like any refusal (EVT-003); the state is untouched (ARCH-093).
+      attempt("INTERNAL");
+      return { ok: false, code: "INTERNAL", message: "Something went wrong." };
+    };
+
+    let result: ReturnType<typeof reduce>;
+    try {
+      result = reduce(this.state, actor, intent);
+    } catch (error) {
+      return internal(error);
+    }
+
+    if (!result.ok) {
+      attempt(result.error.code);
       return {
         ok: false,
         code: result.error.code,
@@ -257,14 +290,9 @@ export class GameRoom {
     }
 
     // The engine's events must match the catalog before anything is kept
-    // (EVT-010). A mismatch is a bug: fail the action, change nothing.
+    // (EVT-030). A mismatch is a bug: fail the action, change nothing.
     const problem = firstProblem(result.events, "accepted");
-    if (problem) {
-      console.error(
-        `Event outside the catalog in game ${this.code}: ${problem}`,
-      );
-      return { ok: false, code: "INTERNAL", message: "Something went wrong." };
-    }
+    if (problem) return internal(`event outside the catalog: ${problem}`);
 
     this.state = result.state;
     this.version += 1;
@@ -275,14 +303,11 @@ export class GameRoom {
     return { ok: true, version: this.version };
   }
 
-  // A message that didn't parse (ARCH-081). Logged as an attempt (EVT-003)
-  // without anything the client sent, so junk can't fill the log.
-  reject(identity: Identity): Ack {
-    const reply: Ack = {
-      ok: false,
-      code: "BAD_REQUEST",
-      message: "Malformed action.",
-    };
+  // A message that didn't parse (ARCH-081), an action or a teacher's roster
+  // change. Logged as an attempt (EVT-003, EVT-032) without anything the
+  // client sent, so junk can't fill the log.
+  reject(identity: Identity, message = "Malformed action."): Ack {
+    const reply: Ack = { ok: false, code: "BAD_REQUEST", message };
     if (identity.kind === "projector") return reply;
     this.lastActivity = Date.now();
     const actor = actorOf(identity);
@@ -329,6 +354,9 @@ export class GameRoom {
         payload: { playerId: player.id, city: player.cityId },
       };
       this.players.delete(player.tokenHash);
+      // Only the roster shows activity counts, so a removed student's go
+      // too; the log keeps what they did.
+      this.contributions.delete(player.id);
     } else {
       return { ok: false, code: "BAD_REQUEST", message: "Unknown change." };
     }
@@ -393,13 +421,6 @@ export class GameRoom {
     }));
   }
 
-  // Who did something, for teammates' activity feeds. Names never go into the
-  // research log; they're added only on the way out to the same team.
-  nameOf(participantId: string | undefined): string | undefined {
-    if (!participantId) return undefined;
-    return this.playerById(participantId)?.name;
-  }
-
   private count(participantId: string, type: string) {
     const key = CONTRIBUTION_KEYS[type];
     if (!key) return;
@@ -409,7 +430,7 @@ export class GameRoom {
   }
 
   // The full state this viewer may see, at the current version (ARCH-021,
-  // ARCH-024).
+  // REQ-108).
   projectionFor(identity: Identity): Projection {
     const audience =
       identity.kind === "player"
@@ -423,19 +444,37 @@ export class GameRoom {
     return project(this.state, audience, this.version, this.roster());
   }
 
-  // Events a given audience may see: their own city's and game-wide ones.
+  // Events a given audience may see: their own city's and game-wide ones,
+  // as eventFor() shapes them.
   visibleLog(identity: Identity, limit = 50): LoggedEvent[] {
-    const rows =
-      identity.kind === "teacher"
-        ? this.log
-        : this.log.filter(
-            (row) =>
-              row.outcome === "accepted" &&
-              (!row.city ||
-                (identity.kind === "player" &&
-                  row.city === identity.player.cityId)),
-          );
-    return rows.slice(-limit);
+    return this.log
+      .filter((row) => canSee(identity, row))
+      .slice(-limit)
+      .map((row) => this.eventFor(identity, row));
+  }
+
+  // A log row as one viewer receives it. The stored row keeps everything
+  // (EVT-004); other cities' holdings go only to the teacher (REQ-108), and
+  // the actor's name only to the teacher or the actor's own team (EVT-033).
+  eventFor(identity: Identity, event: LoggedEvent): LoggedEvent {
+    let shaped = event;
+    if (identity.kind !== "teacher" && event.type === "trade.accepted") {
+      const { fromBefore: _from, toBefore: _to, ...payload } = event.payload;
+      shaped = { ...event, payload };
+    }
+    const actor = event.participantId
+      ? this.playerById(event.participantId)
+      : undefined;
+    const named =
+      actor &&
+      (identity.kind === "teacher" ||
+        (event.city !== undefined && actor.cityId === event.city));
+    return named ? { ...shaped, actorName: actor.name } : shaped;
+  }
+
+  // The seq of the newest row logged, 0 before any.
+  get lastSeq(): number {
+    return this.seq;
   }
 
   // Everything needed to bring this game back after a restart.
@@ -508,6 +547,17 @@ export class GameRoom {
     this.dirty = true;
     this.onChange?.(this, events);
   }
+}
+
+// Whether a viewer may receive an event: the teacher gets every row; others
+// get accepted rows for their own city or the whole game.
+export function canSee(identity: Identity, event: LoggedEvent): boolean {
+  if (identity.kind === "teacher") return true;
+  if (event.outcome === "rejected") return false;
+  return (
+    !event.city ||
+    (identity.kind === "player" && event.city === identity.player.cityId)
+  );
 }
 
 function actorOf(identity: Identity & { kind: "teacher" | "player" }): Actor {

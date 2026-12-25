@@ -13,10 +13,7 @@ describe("ActionIntentSchema", () => {
 
   it("uses the scenario id format, so inherited keys never get through", () => {
     for (const bad of ["__proto__", "constructor", "Green", "", "a b", "1x"]) {
-      const ok = ActionIntentSchema.safeParse(gift(bad)).success;
-      // "constructor" is a valid id shape; the engine rejects it as an
-      // unknown city (see reduce.test.ts).
-      expect(ok).toBe(bad === "constructor");
+      expect(ActionIntentSchema.safeParse(gift(bad)).success, bad).toBe(false);
     }
     expect(
       ActionIntentSchema.safeParse(gift("green", "__proto__")).success,
@@ -39,6 +36,14 @@ describe("parseActionMessage (ARCH-081)", () => {
     ["a non-object", "giftResource"],
     ["an array", [gift("green")]],
     ["null", null],
+    [
+      "an id too long to log",
+      {
+        clientActionId: "a1",
+        type: "placeBid",
+        payload: { lot: "b".repeat(900_000), amount: 1 },
+      },
+    ],
   ])("rejects %s", (_name, raw) => {
     expect(parseActionMessage(raw)).toBeNull();
   });

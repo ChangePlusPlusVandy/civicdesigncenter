@@ -25,6 +25,7 @@ import {
 } from "./content.ts";
 import {
   buildingRates,
+  closeOffer,
   housing,
   mapOf,
   parkCleaning,
@@ -156,19 +157,20 @@ export function runTick(state: IdleState): ReduceResult {
       { tick, health: regionHealth({ ...state, commons }) },
     ].slice(-HISTORY_LENGTH);
   }
-  const offers = state.offers.map((offer) => {
+  let offers = state.offers;
+  for (const offer of state.offers) {
     if (
       offer.status !== "open" ||
       tick - offer.createdTick < TRADE.expiresAfterTicks
     )
-      return offer;
+      continue;
     events.push({
       type: "trade.expired",
       city: offer.from,
       payload: { offerId: offer.id },
     });
-    return { ...offer, status: "expired" as const };
-  });
+    offers = closeOffer(offers, offer.id, "expired");
+  }
 
   return {
     ok: true,

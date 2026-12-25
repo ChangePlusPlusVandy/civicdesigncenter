@@ -30,7 +30,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 // From apps/server/{src,dist}/index.* to apps/web/dist.
 const webDist =
-  process.env.WEB_DIST ??
+  process.env.WEB_DIST ||
   fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 // Games are saved to Postgres when DATABASE_URL is set (Neon in staging),
