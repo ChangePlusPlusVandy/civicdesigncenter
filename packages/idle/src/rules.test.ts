@@ -885,3 +885,74 @@ describe("trade offers over a long game", () => {
     }
   });
 });
+
+describe("locking the game (REQ-109)", () => {
+  it("lets the teacher lock and unlock, and logs before and after", () => {
+    const game = createGame(2);
+    expect(game.locked).toBe(false);
+    const result = reduce(game, teacher, {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.state.locked).toBe(true);
+    expect(result.events).toEqual([
+      {
+        type: "teacher.room_locked",
+        payload: { before: false, after: true },
+      },
+    ]);
+    expect(catalogProblem(result.events[0]!, "accepted")).toBeNull();
+    const unlocked = apply(result.state, teacher, {
+      type: "lockRoom",
+      payload: { locked: false },
+    });
+    expect(unlocked.locked).toBe(false);
+  });
+
+  it("counts a game saved before the lock existed as unlocked", () => {
+    const { locked: _locked, ...old } = running();
+    const result = reduce(old, teacher, {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    expect(result.ok && result.events[0]?.payload).toEqual({
+      before: false,
+      after: true,
+    });
+    expect(project(old, { kind: "teacher" }, 1, []).locked).toBe(false);
+  });
+
+  it("is the teacher's alone, needs a yes or no, and ends with the game", () => {
+    const game = running();
+    const lock: Intent = { type: "lockRoom", payload: { locked: true } };
+    expect(errorOf(game, green, lock)).toBe("NOT_ALLOWED");
+    expect(
+      errorOf(game, teacher, {
+        type: "lockRoom",
+        payload: { locked: "yes" },
+      } as unknown as Intent),
+    ).toBe("BAD_REQUEST");
+    const ended = apply(game, teacher, { type: "end" });
+    expect(errorOf(ended, teacher, lock)).toBe("WRONG_PHASE");
+  });
+
+  it("shows whether the game is locked in every projection", () => {
+    const locked = apply(running(), teacher, {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    for (const audience of [
+      { kind: "teacher" as const },
+      { kind: "projector" as const },
+      {
+        kind: "player" as const,
+        cityId: "green" as const,
+        playerId: "p",
+        name: "Ana",
+      },
+    ]) {
+      expect(project(locked, audience, 1, []).locked).toBe(true);
+    }
+  });
+});

@@ -371,8 +371,13 @@ export class Sandbox {
       }
       const joined = room.join(String(req.body?.name ?? ""));
       if ("error" in joined) {
-        const conflict = ["NAME_TAKEN", "GAME_FULL"].includes(joined.error);
-        res.status(conflict ? 409 : 400).json(joined);
+        const status =
+          joined.error === "ROOM_LOCKED"
+            ? 403
+            : ["NAME_TAKEN", "GAME_FULL"].includes(joined.error)
+              ? 409
+              : 400;
+        res.status(status).json(joined);
         return;
       }
       const body: JoinResponse = {

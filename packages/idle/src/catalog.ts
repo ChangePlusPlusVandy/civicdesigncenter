@@ -133,6 +133,26 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     z.strictObject({ policyIds: z.array(policyId).min(1).max(3) }),
   ),
   intent("triggerEvent", z.strictObject({ kind: eventKind })),
+  intent("lockRoom", z.strictObject({ locked: z.boolean() })),
+]);
+
+const movePlayer = z.strictObject({
+  type: z.literal("movePlayer"),
+  playerId: id,
+  cityId,
+});
+const removePlayer = z.strictObject({
+  type: z.literal("removePlayer"),
+  playerId: id,
+});
+const renameRef = { type: z.literal("renamePlayer"), playerId: id };
+
+// Every roster change the teacher may send (ARCH-081). The new name is only
+// checked for length here; the server applies the join rules to it.
+export const adminMessageSchema = z.discriminatedUnion("type", [
+  movePlayer,
+  removePlayer,
+  z.strictObject({ ...renameRef, name: z.string().max(64) }),
 ]);
 
 const market = z.strictObject({
@@ -214,25 +234,52 @@ export const EVENT_SCHEMAS = {
     after: cityId,
   }),
   "teacher.player_removed": z.strictObject({ playerId: id, city: cityId }),
+  // EVT-008: never the old or new name.
+  "teacher.player_renamed": z.strictObject({ playerId: id }),
+  "teacher.room_locked": z.strictObject({
+    before: z.boolean(),
+    after: z.boolean(),
+  }),
   "action.invalid": empty,
 } as const;
 
 export type EventType = keyof typeof EVENT_SCHEMAS;
 
 // A rejected attempt is logged under the intent's type with the intent that
-// was refused, already validated (EVT-003).
+// was refused, already validated (EVT-003, EVT-031).
 const rejectedAttempt = z.strictObject({ intent: clientIntentSchema });
 
+// A refused roster change, under the change's type, without the typed name
+// (EVT-039).
+const rejectedChange = z.strictObject({
+  change: z.discriminatedUnion("type", [
+    movePlayer,
+    removePlayer,
+    z.strictObject(renameRef),
+  ]),
+});
+const ROSTER_CHANGES = new Set(["movePlayer", "removePlayer", "renamePlayer"]);
+
+// The schema a rejected row's payload must match.
+function rejectedSchema(type: string): z.ZodType {
+  if (type === "action.invalid") return EVENT_SCHEMAS[type];
+  // A refused join holds nothing the student typed (EVT-040).
+  if (type === "player.joined") return empty;
+  return ROSTER_CHANGES.has(type) ? rejectedChange : rejectedAttempt;
+}
+
 // Why an event doesn't match the catalog, or null if it does. Rejected
-// attempts use the intent's type and carry `{ intent }`; everything else
-// must be a known event type with a matching payload.
+// attempts use the intent's type and carry `{ intent }`, refused roster
+// changes carry `{ change }`, and a refused join is `player.joined` with
+// nothing; everything else must be a known event type with a matching
+// payload.
 export function catalogProblem(
   event: { type: string; payload: unknown },
   outcome: "accepted" | "rejected",
 ): string | null {
   const schema =
-    outcome === "rejected" && event.type !== "action.invalid"
-      ? rejectedAttempt
+    outcome === "rejected"
+      ? rejectedSchema(event.type)
       : Object.hasOwn(EVENT_SCHEMAS, event.type)
         ? EVENT_SCHEMAS[event.type as EventType]
         : null;

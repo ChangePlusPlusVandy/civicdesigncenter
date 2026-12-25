@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import {
-  CITY_IDS,
+  adminMessageSchema,
   clientIntentSchema,
   isPlainText,
   type ActionMessage,
@@ -24,15 +24,6 @@ const actionMessage = z.strictObject({
   intent: clientIntentSchema,
 });
 
-const adminMessage = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("movePlayer"),
-    playerId: id,
-    cityId: z.enum(CITY_IDS),
-  }),
-  z.strictObject({ type: z.literal("removePlayer"), playerId: id }),
-]);
-
 // The action message if it matches a known intent and its payload exactly,
 // otherwise null.
 export function parseAction(value: unknown): ActionMessage | null {
@@ -43,6 +34,6 @@ export function parseAction(value: unknown): ActionMessage | null {
 // The teacher's roster change if it is a known type with valid fields,
 // otherwise null.
 export function parseAdmin(value: unknown): AdminMessage | null {
-  const parsed = adminMessage.safeParse(value);
+  const parsed = adminMessageSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
