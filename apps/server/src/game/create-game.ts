@@ -87,7 +87,7 @@ export async function insertGame(
 
 // Whether a query failed on this unique constraint. Drizzle wraps the
 // driver's error.
-export function violates(error: unknown, constraint: string): boolean {
+function violates(error: unknown, constraint: string): boolean {
   const cause = (error as { cause?: { constraint?: unknown } } | null)?.cause;
   return cause?.constraint === constraint;
 }

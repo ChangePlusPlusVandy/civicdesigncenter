@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogProblem } from "./catalog.ts";
+import { catalogProblem, clientIntentSchema } from "./catalog.ts";
 
 describe("event catalog", () => {
   it("accepts a well-formed event and refuses anything else", () => {
@@ -49,5 +49,27 @@ describe("event catalog", () => {
     expect(
       catalogProblem({ type: "action.invalid", payload: {} }, "rejected"),
     ).toBeNull();
+  });
+
+  // Anything a client types can end up in the saved game or the log, where
+  // Postgres jsonb refuses NUL and lone surrogates.
+  it("refuses control and format characters in client text", () => {
+    const ok = (intent: unknown) =>
+      clientIntentSchema.safeParse(intent).success;
+    expect(ok({ type: "reflect", payload: { season: 1, text: "hi" } })).toBe(
+      true,
+    );
+    expect(
+      ok({ type: "reflect", payload: { season: 1, text: "a\nb\tc" } }),
+    ).toBe(true);
+    for (const text of ["hi\u0000", "a\u202Eb", "\uDC00"]) {
+      expect(ok({ type: "reflect", payload: { season: 1, text } })).toBe(false);
+    }
+    expect(ok({ type: "upgrade", payload: { buildingId: "b\u0000" } })).toBe(
+      false,
+    );
+    expect(ok({ type: "acceptTrade", payload: { offerId: "o\n1" } })).toBe(
+      false,
+    );
   });
 });

@@ -6,11 +6,18 @@ import { z } from "zod";
 import {
   CITY_IDS,
   clientIntentSchema,
+  isPlainText,
   type ActionMessage,
   type AdminMessage,
 } from "@cs/idle";
 
-const id = z.string().min(1).max(64);
+// Retry keys are kept in the saved game, so they get the same check as any
+// other text a client sends.
+const id = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((value) => isPlainText(value));
 
 const actionMessage = z.strictObject({
   clientActionId: id,

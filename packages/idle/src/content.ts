@@ -286,7 +286,13 @@ export const MARKET = {
 };
 
 // Limits on trade offers between cities.
-export const TRADE = { maxOpenPerCity: 5, expiresAfterTicks: 90 };
+// keepClosedPerCity: closed offers the game keeps for each city's Trade
+// tab; older ones are only in the research log.
+export const TRADE = {
+  maxOpenPerCity: 5,
+  expiresAfterTicks: 90,
+  keepClosedPerCity: 4,
+};
 
 // The policies a Town Meeting can vote on.
 export type PolicyId =

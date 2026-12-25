@@ -32,7 +32,7 @@ import type {
   TradeOffer,
 } from "./types.ts";
 
-// Who a projection is for. Decides what it may include (ARCH-024).
+// Who a projection is for. Decides what it may include (REQ-108).
 export type Audience =
   | { kind: "player"; cityId: CityId; playerId: string; name: string }
   | { kind: "teacher" }
@@ -49,6 +49,8 @@ export interface PublicCity {
   buildings: Building[];
   tradesCompleted: number;
   goalCount: number;
+  // Students' names: only for the viewer's own city, or every city for the
+  // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
 }
 
@@ -238,7 +240,7 @@ function leaderboards(cities: PublicCity[]): Leaderboard[] {
 
 // Builds the projection of the state for one audience at the given version.
 // Players and the projector never get other cities' coins or goods, or offers
-// between other cities (ARCH-024).
+// between other cities (REQ-108).
 export function project(
   state: IdleState,
   audience: Audience,
@@ -253,8 +255,14 @@ export function project(
   const cityStates = state.cityIds
     .map((id) => state.cities[id])
     .filter((city): city is CityState => city !== undefined);
+  // Names on public cities reach only teammates and the teacher (REQ-108).
+  const namesFor = (id: CityId): string[] =>
+    audience.kind === "teacher" ||
+    (audience.kind === "player" && audience.cityId === id)
+      ? (playersByCity[id] ?? [])
+      : [];
   const cities = cityStates.map((city) =>
-    publicCity(map, city, playersByCity[city.id] ?? []),
+    publicCity(map, city, namesFor(city.id)),
   );
 
   const mine =

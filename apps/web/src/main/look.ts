@@ -2,7 +2,7 @@
 // its own resources and buildings, so every lookup has a fallback.
 
 import type { BuildingDef, Scenario } from "@cs/shared";
-import type { Phase, SkipReason } from "@cs/engine";
+import type { Phase, RuleErrorCode, SkipReason } from "@cs/engine";
 
 const ICONS: Record<string, string> = {
   // resources and nature stocks
@@ -122,10 +122,26 @@ export const SKIP_REASONS: Record<SkipReason, string> = {
   feature_depleted: "nature nearby has run out",
 };
 
+// Codes an action's ack can carry besides the engine's (ARCH-016, ARCH-019,
+// ARCH-042), and the two useRoom makes up when no ack arrives.
+type AckCode =
+  | RuleErrorCode
+  | "INVALID"
+  | "INTERNAL"
+  | "UNKNOWN_PLAYER"
+  | "INVALID_NAME"
+  | "NAME_TAKEN"
+  | "OFFLINE"
+  | "TIMEOUT";
+
 // Error codes (GAME-RULES RULE-006, ARCHITECTURE ARCH-016) in plain words.
-const ERRORS: Record<string, string> = {
+// Typed by code, so a new engine code without words fails the typecheck.
+const ERRORS: Record<AckCode | "ROOM_LOCKED", string> = {
   OFFLINE: "You're offline. Wait until you're connected again.",
   TIMEOUT: "The server didn't answer. Check that it worked, then try again.",
+  INTERNAL: "Something went wrong on the server. Try again.",
+  UNKNOWN_ACTION: "That isn't a valid action.",
+  WRONG_SCENARIO: "Something went wrong on the server. Try again.",
   WRONG_PHASE: "You can't do that in this part of the round.",
   GAME_PAUSED: "The game is paused.",
   NOT_PAUSED: "The game isn't paused.",
@@ -133,22 +149,29 @@ const ERRORS: Record<string, string> = {
   FORBIDDEN: "You're not allowed to do that.",
   INVALID: "That isn't a valid action.",
   INVALID_AMOUNT: "Pick a whole number of at least 1.",
+  INVALID_TARGET: "You can't give to your own city.",
+  UNKNOWN_CITY: "That city isn't in this game.",
+  UNKNOWN_RESOURCE: "That resource isn't in this game.",
+  UNKNOWN_FEATURE: "That kind of nature isn't in this game.",
   NOT_ENOUGH_RESOURCES: "You don't have enough of that.",
   NOT_ENOUGH_WORKERS:
     "Everyone is already working. Switch a building off first.",
   INVALID_CELL: "You can only build on your own land.",
   CELL_OCCUPIED: "There's already a building there.",
   NEEDS_FEATURE: "That building must touch the right kind of nature.",
+  NOT_YOUR_BUILDING: "That building belongs to another city.",
   ALREADY_PLACED: "That building is already on the map.",
+  NOT_PLACED: "That building is still in storage. Place it first.",
   UNKNOWN_LOT: "That building is no longer in the auction.",
   UNKNOWN_BUILDING: "That building is gone.",
   NAME_TAKEN: "Someone in this game already has that name.",
   INVALID_NAME: "That name can't be used. Pick another one.",
   UNKNOWN_PLAYER: "That player is no longer in the game.",
+  ROOM_LOCKED: "Your teacher has locked this game. Ask them to let you in.",
 };
 
 export const errorText = (code: string): string =>
-  ERRORS[code] ?? "That didn't work. Try again.";
+  (ERRORS as Record<string, string>)[code] ?? "That didn't work. Try again.";
 
 export const signed = (n: number): string =>
   n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";

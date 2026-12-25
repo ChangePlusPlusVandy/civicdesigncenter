@@ -1,9 +1,10 @@
 import { useContext, useRef, useState, type ReactNode } from "react";
 import { Billboard } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import type { Group } from "three";
+import type { Group, Mesh, MeshStandardMaterial } from "three";
 import { BUILDINGS, type PublicCity } from "@cs/idle";
 import { BuildingModel } from "./Buildings";
+import { PUFF_COUNT, PUFF_SECONDS, puffPart } from "./dust";
 import { Ball, Box } from "./parts";
 import { MapContext, MotionContext, hash, toWorld } from "./scene";
 
@@ -52,6 +53,8 @@ function Fence({ city }: { city: PublicCity }) {
 }
 
 // Citizens strolling along their city's fence. More people, more walkers.
+// They cast no shadow, so the game map's shadows need no redraw every frame
+// (shadowsFollowMotion).
 function Walkers({ city }: { city: PublicCity }) {
   const animate = useContext(MotionContext);
   const walkers = useRef<(Group | null)[]>([]);
@@ -101,12 +104,14 @@ function Walkers({ city }: { city: PublicCity }) {
             size={[0.06, 0.1, 0.05]}
             position={[0, 0.02, 0]}
             color={city.color}
+            shadow={false}
           />
           <Ball
             radius={0.032}
             detail={0}
             position={[0, 0.16, 0]}
             color="#f0c9a0"
+            shadow={false}
           />
         </group>
       ))}
@@ -164,7 +169,8 @@ function easeOutBack(t: number) {
   return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
 }
 
-// Pops a newly built building up out of the ground.
+// Pops a newly built building up out of the ground, redrawing its shadow as
+// it grows.
 function Appear({
   enabled,
   children,
@@ -174,15 +180,65 @@ function Appear({
 }) {
   const group = useRef<Group>(null);
   const start = useRef<number | null>(null);
-  useFrame(({ clock }) => {
-    if (!enabled || !group.current) return;
-    start.current ??= clock.elapsedTime;
+  const done = useRef(false);
+  useFrame(({ clock, gl }) => {
+    if (!enabled || done.current || !group.current) return;
+    // The clock restarts when the map comes back on screen.
+    if (start.current === null || clock.elapsedTime < start.current)
+      start.current = clock.elapsedTime;
     const t = Math.min((clock.elapsedTime - start.current) / 0.5, 1);
     group.current.scale.setScalar(Math.max(easeOutBack(t), 0.001));
+    gl.shadowMap.needsUpdate = true;
+    done.current = t >= 1;
   });
   return (
     <group ref={group} scale={enabled ? 0.001 : 1}>
       {children}
+    </group>
+  );
+}
+
+// The dust thrown up as a new building lands; gone after PUFF_SECONDS.
+function DustPuff() {
+  const parts = useRef<(Mesh | null)[]>([]);
+  const start = useRef<number | null>(null);
+  const [done, setDone] = useState(false);
+  useFrame(({ clock }) => {
+    if (done) return;
+    start.current ??= clock.elapsedTime;
+    const t = clock.elapsedTime - start.current;
+    if (t >= PUFF_SECONDS) {
+      setDone(true);
+      return;
+    }
+    parts.current.forEach((mesh, i) => {
+      const part = puffPart(t, i);
+      if (!mesh || !part) return;
+      mesh.position.set(part.x, part.y, part.z);
+      mesh.scale.setScalar(part.scale);
+      (mesh.material as MeshStandardMaterial).opacity = part.opacity;
+    });
+  });
+  if (done) return null;
+  return (
+    <group>
+      {Array.from({ length: PUFF_COUNT }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(mesh) => {
+            parts.current[i] = mesh;
+          }}
+          scale={0.001}
+        >
+          <sphereGeometry args={[1, 8, 6]} />
+          <meshStandardMaterial
+            color="#e9dcc3"
+            transparent
+            opacity={0}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -228,6 +284,7 @@ export function Settlements({ cities }: { cities: PublicCity[] }) {
                     pollution={city.pollution}
                   />
                 </Appear>
+                {animate && !known.has(building.id) ? <DustPuff /> : null}
                 {hasWorkers && !building.running ? <PausedSign /> : null}
               </group>
             );

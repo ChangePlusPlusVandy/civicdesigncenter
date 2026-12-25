@@ -129,6 +129,9 @@ export const players = pgTable(
       sql`lower(${t.username})`,
     ),
     index("players_team_idx").on(t.team_id),
+    // Every socket handshake looks a player up by token (realtime/auth.ts). Tokens are 18 random
+    //   bytes (newToken), so two players never share a hash
+    uniqueIndex("players_token_hash_idx").on(t.token_hash),
     foreignKey({
       name: "players_team_same_game_fk",
       columns: [t.team_id, t.game_id],
@@ -150,7 +153,11 @@ export const game_roles = pgTable(
     role: roleEnum().default("owner").notNull(),
     created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.game_id, t.user_id] })],
+  (t) => [
+    primaryKey({ columns: [t.game_id, t.user_id] }),
+    // The teacher's game list filters by user_id alone (game/http.ts); the primary key leads with game_id
+    index("game_roles_user_idx").on(t.user_id),
+  ],
 );
 
 //REQUIRED COLUMNS: game_id, version, state, updated_at
