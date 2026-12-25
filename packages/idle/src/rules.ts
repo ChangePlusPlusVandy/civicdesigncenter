@@ -239,7 +239,7 @@ export function reduce(
     case "upgrade":
       return upgrade(state, city, intent.payload.buildingId);
     case "upgradeAll":
-      return upgradeAll(state, city, intent.payload.kind);
+      return upgradeAll(state, city, intent.payload);
     case "demolish":
       return demolish(state, city, intent.payload.buildingId);
     case "toggle":
@@ -362,24 +362,33 @@ function upgrade(state: IdleState, city: CityState, id: string): ReduceResult {
 }
 
 // Raises every building of one kind the city can pay for by one level, in one
-// action, lowest level first (upgradeAllPlan). Logged once, with the count.
+// action, lowest level first (upgradeAllPlan). Only buildings still at the
+// level the student saw go up, so two teammates pressing it together don't
+// pay twice. Logged once, with the count.
 function upgradeAll(
   state: IdleState,
   city: CityState,
-  kind: BuildableKind,
+  payload: Extract<PlayerIntent, { type: "upgradeAll" }>["payload"],
 ): ReduceResult {
-  if (!BUILDABLE.includes(kind)) return fail("BAD_REQUEST", "Pick a building.");
+  const { kind, expected } = payload;
+  if (!BUILDABLE.includes(kind) || !Array.isArray(expected))
+    return fail("BAD_REQUEST", "Pick a building.");
   const def = BUILDINGS[kind];
   const owned = city.buildings.filter((b) => b.kind === kind);
   if (!owned.length) return fail("NOT_FOUND", `You have no ${def.plural}.`);
   const below = owned.filter((b) => b.level < MAX_LEVEL);
   if (!below.length)
     return fail("MAX_LEVEL", `All your ${def.plural} are at the top level.`);
-  const plan = upgradeAllPlan(city, kind);
+  const seen = (b: Building) =>
+    expected.some((e) => e?.buildingId === b.id && e.level === b.level);
+  const current = below.filter(seen);
+  if (!current.length)
+    return fail("ALREADY_DONE", `Someone just upgraded your ${def.plural}.`);
+  const plan = upgradeAllPlan(city, kind, seen);
   if (!plan.buildings.length) {
     const cheapest = upgradeCost(
       kind,
-      Math.min(...below.map((b) => b.level)) + 1,
+      Math.min(...current.map((b) => b.level)) + 1,
     );
     return fail("CANT_AFFORD", `You need more ${missing(city, cheapest)}.`);
   }

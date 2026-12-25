@@ -103,7 +103,17 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     z.strictObject({ kind: z.enum(BUILDABLE), x: z.int(), y: z.int() }),
   ),
   intent("upgrade", buildingRef),
-  intent("upgradeAll", z.strictObject({ kind: z.enum(BUILDABLE) })),
+  intent(
+    "upgradeAll",
+    z.strictObject({
+      kind: z.enum(BUILDABLE),
+      // No plot has more cells than this.
+      expected: z
+        .array(z.strictObject({ buildingId: id, level }))
+        .min(1)
+        .max(64),
+    }),
+  ),
   intent("demolish", buildingRef),
   intent("toggle", buildingRef),
   intent("marketBuy", order),
@@ -212,8 +222,10 @@ export const EVENT_SCHEMAS = {
   "commons.recovered": commonsChange,
   "goal.achieved": z.strictObject({
     goal: z.enum(Object.keys(GOALS) as GoalId[]),
-    // Absent on rows written before schema version 2.
-    reward: bundle.optional(),
+    // What was added, so less than the goal's reward when storage is full
+    // (then maybe not a whole amount). Absent on rows written before schema
+    // version 2.
+    reward: z.partialRecord(z.enum(["coins", ...GOODS]), amount).optional(),
   }),
   "reflection.submitted": z.strictObject({
     season: z.int().positive(),

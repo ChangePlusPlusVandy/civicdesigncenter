@@ -267,15 +267,34 @@ describe("milestone rewards", () => {
     expect(city(again.state).goods.food).toBe(city(built.state).goods.food);
   });
 
-  it("never fills storage past the cap", () => {
+  it("never fills storage past the cap, and logs only what fit", () => {
     const state = withGreen(running(), {
-      goods: { food: STORAGE_CAP - 2, wood: 20, clay: 10, copper: 0 },
+      goods: { food: STORAGE_CAP - 2.5, wood: 20, clay: 10, copper: 0 },
       buildings: [...city(running()).buildings, farm(0)],
     });
     const checked = checkGoals(city(state));
     expect(checked.city.goods.food).toBe(STORAGE_CAP);
+    expect(checked.events[0]?.payload).toEqual({
+      goal: "first-farm",
+      reward: { food: 2.5 },
+    });
+    for (const event of checked.events)
+      expect(catalogProblem(event, "accepted")).toBeNull();
   });
 });
+
+// The intent a student sends: every farm at the level they see now.
+function upgradeAll(state: IdleState): Intent {
+  return {
+    type: "upgradeAll",
+    payload: {
+      kind: "farm",
+      expected: city(state)
+        .buildings.filter((b) => b.kind === "farm")
+        .map((b) => ({ buildingId: b.id, level: b.level })),
+    },
+  };
+}
 
 describe("upgrade all", () => {
   it("previews the lowest levels first and only what the city can pay", () => {
@@ -305,7 +324,7 @@ describe("upgrade all", () => {
       coins: 1000,
       goods: { food: 20, wood: 100, clay: 100, copper: 100 },
     });
-    const intent: Intent = { type: "upgradeAll", payload: { kind: "farm" } };
+    const intent = upgradeAll(state);
     expect(clientIntentSchema.safeParse(intent).success).toBe(true);
     const { state: after, events } = step(state, green, intent);
     expect(
@@ -321,16 +340,39 @@ describe("upgrade all", () => {
     expect(city(after).goods.copper).toBe(100 - (cost.copper ?? 0) * 3);
   });
 
+  it("pays once when two teammates press it together", () => {
+    const state = withGreen(withFarms(running(), [farm(0), farm(1), farm(2)]), {
+      coins: 1000,
+      goods: { food: 20, wood: 100, clay: 100, copper: 100 },
+    });
+    // Both screens show three level 1 farms.
+    const both = upgradeAll(state);
+    const first = step(state, green, both).state;
+    expect(errorOf(first, both)).toBe("ALREADY_DONE");
+    // A teammate raised only one of them: the other two still go up.
+    const one = step(state, green, {
+      type: "upgrade",
+      payload: { buildingId: "f0" },
+    }).state;
+    const rest = step(one, green, both);
+    expect(rest.events[0]?.payload).toMatchObject({ count: 2 });
+    expect(
+      city(rest.state)
+        .buildings.filter((b) => b.kind === "farm")
+        .map((b) => b.level),
+    ).toEqual([2, 2, 2]);
+  });
+
   it("says why nothing can be upgraded", () => {
     const base = running();
-    const all: Intent = { type: "upgradeAll", payload: { kind: "farm" } };
+    const all = upgradeAll(withFarms(base, [farm(0)]));
     expect(errorOf(base, all)).toBe("NOT_FOUND");
     expect(errorOf(withFarms(base, [farm(0, 3)]), all)).toBe("MAX_LEVEL");
     expect(errorOf(withFarms(base, [farm(0)]), all)).toBe("CANT_AFFORD");
     expect(
       errorOf(base, {
         type: "upgradeAll",
-        payload: { kind: "hall" as never },
+        payload: { kind: "hall" as never, expected: [] },
       }),
     ).toBe("BAD_REQUEST");
     const paused = step(withFarms(base, [farm(0)]), teacher, {

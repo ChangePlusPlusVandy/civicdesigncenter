@@ -23,6 +23,7 @@ import {
   isCovered,
   placementPreview,
   COVERAGE,
+  workingCopyNumber,
   type BuildableKind,
   type Building,
   type GameMap,
@@ -160,7 +161,11 @@ export function BuildPanel({
         const active = placing === kind;
         const owned = copiesOf(city, kind);
         // Diminishing returns for the copy this would be, if it works.
-        const share = def.workers && def.output ? softCapFactor(owned + 1) : 1;
+        // No building has the id "", so this counts every one switched on.
+        const share =
+          def.workers && def.output
+            ? softCapFactor(workingCopyNumber(city, { id: "", kind }))
+            : 1;
         return (
           <li key={kind}>
             <button
@@ -282,8 +287,8 @@ export function TileDetails({
     building && building.kind !== "hall" && building.level < MAX_LEVEL
       ? upgradeCost(building.kind, building.level + 1)
       : null;
-  const softCap =
-    building && ownerCity ? softCapEffect(ownerCity, building) : null;
+  // "You have many farms" is only true of the student's own city.
+  const softCap = building && mine ? softCapEffect(city, building) : null;
   // "Upgrade all": worth showing once two or more of this kind can go up.
   const kind = building && building.kind !== "hall" ? building.kind : null;
   const belowTop = kind
@@ -437,8 +442,18 @@ export function TileDetails({
               disabled={game.phase !== "running" || !allPlan.buildings.length}
               onClick={() =>
                 run(
-                  { type: "upgradeAll", payload: { kind } },
-                  `${allPlan.buildings.length} ${BUILDINGS[kind].plural} upgraded!`,
+                  {
+                    type: "upgradeAll",
+                    payload: {
+                      kind,
+                      expected: allPlan.buildings.map((b) => ({
+                        buildingId: b.id,
+                        level: b.level,
+                      })),
+                    },
+                  },
+                  // No count: a teammate may have changed it on the way.
+                  `Your ${BUILDINGS[kind].plural} were upgraded!`,
                 )
               }
             >
