@@ -52,7 +52,7 @@ import { useCelebration, useToasts } from "@/sandbox/game/hooks";
 import { Stat, Toasts } from "@/sandbox/game/ui";
 import { advise, type Tip } from "@/sandbox/game/advisor";
 import { AdvisorCard } from "@/sandbox/game/play/Advisor";
-import { Confetti } from "@/sandbox/game/play/Confetti";
+import { Confetti } from "@/components/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
