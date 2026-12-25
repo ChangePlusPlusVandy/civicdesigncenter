@@ -181,8 +181,11 @@ Games are saved to `sandbox_games` (one snapshot per game) and
 (`./.pglite-sandbox`, relative to where the server starts). Production
 needs `DATABASE_URL` or an explicit `SANDBOX_PGLITE_DIR`; without either, the
 server exits with a message. Saves happen at most once a second per changed
-game and on shutdown, in batches of 1,000 log rows. A failed save keeps its
-rows and retries them on the next save. On startup, every game touched in the
+game and on shutdown, in batches of 1,000 log rows. Each save writes the log
+rows first and the game snapshot after them, so a saved game is never ahead
+of its log; a game restored after a lost snapshot carries on after the last
+logged row (EVT-001). A failed save keeps its rows and retries them on the
+next save. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
 teacher to resume. An ended game comes back as it was, so the teacher can
 still read its log and download its data; it doesn't tick and nobody can

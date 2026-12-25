@@ -119,7 +119,10 @@ export class GameRoom {
       this.teacherTokenHash = saved.teacherTokenHash;
       this.state = saved.state;
       this.version = saved.version;
-      this.seq = saved.seq;
+      // Rows are logged before the game is saved, so the log can be ahead
+      // of a game whose last save was lost. Carry on after its last row so
+      // seq stays gapless and new rows aren't dropped as duplicates (EVT-001).
+      this.seq = Math.max(saved.seq, options.restore?.log.at(-1)?.seq ?? 0);
       this.lastActivity = saved.lastActivity;
       for (const player of saved.players)
         this.players.set(player.tokenHash, player);

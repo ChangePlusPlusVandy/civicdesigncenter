@@ -145,13 +145,17 @@ export class Sandbox {
           continue;
         }
         try {
-          await this.store.saveGame(unsaved.game);
+          // Log rows first, then the game: a game saved ahead of its log
+          // would come back after a crash with a gap in seq (EVT-001) and
+          // skip retries of actions whose rows were lost (ARCH-094). Rows
+          // already written are ignored on a retry.
           for (let i = 0; i < unsaved.events.length; i += SAVE_BATCH) {
             await this.store.appendEvents(
               room.code,
               unsaved.events.slice(i, i + SAVE_BATCH),
             );
           }
+          await this.store.saveGame(unsaved.game);
           this.sweptUnsaved.delete(room);
         } catch (error) {
           // Retried on the next save. Rows already written are skipped then

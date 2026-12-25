@@ -123,6 +123,95 @@ describe("saving", () => {
   });
 });
 
+// Fails one kind of write a given number of times, then works.
+class FailingStore extends MemoryStore {
+  constructor(
+    private readonly failing: "saveGame" | "appendEvents",
+    private failures: number,
+  ) {
+    super();
+  }
+
+  private trip(kind: "saveGame" | "appendEvents") {
+    if (kind === this.failing && this.failures > 0) {
+      this.failures -= 1;
+      throw new Error("connection reset");
+    }
+  }
+
+  override async saveGame(game: SavedGame) {
+    this.trip("saveGame");
+    await super.saveGame(game);
+  }
+
+  override async appendEvents(code: string, rows: LoggedEvent[]) {
+    this.trip("appendEvents");
+    await super.appendEvents(code, rows);
+  }
+}
+
+describe("save order (EVT-001)", () => {
+  for (const failing of ["saveGame", "appendEvents"] as const) {
+    it(`never stores a game ahead of its log when ${failing} fails`, async () => {
+      const store = new FailingStore(failing, 1);
+      const sandbox = new Sandbox({ store, tickMs: 0 });
+      cleanup.push(() => sandbox.close());
+      const room = sandbox.create(2);
+      for (let i = 0; i < 1500; i++) room.reject({ kind: "teacher" });
+
+      const behind = async () => {
+        const [game] = await store.loadGames(0);
+        const events = await store.loadEvents(room.code);
+        const last = events.at(-1)?.seq ?? 0;
+        // The log has no gaps, and the game is never ahead of it.
+        expect(events.map((row) => row.seq)).toEqual(
+          Array.from({ length: last }, (_, i) => i + 1),
+        );
+        expect(game?.seq ?? 0).toBeLessThanOrEqual(last);
+      };
+
+      const quiet = console.error;
+      console.error = () => {};
+      try {
+        await sandbox.save();
+      } finally {
+        console.error = quiet;
+      }
+      await behind();
+      await sandbox.save();
+      await behind();
+      expect((await store.loadGames(0))[0]?.seq).toBe(1500);
+    });
+  }
+
+  it("carries on after the last logged row when the game save was lost", async () => {
+    const store = new MemoryStore();
+    const first = new Sandbox({ store, tickMs: 0 });
+    const room = first.create(2);
+    room.reject({ kind: "teacher" });
+    await first.save();
+    // Logged, then the server stops before the game itself is saved again.
+    room.reject({ kind: "teacher" });
+    const unsaved = room.takeUnsaved();
+    if (!unsaved) throw new Error("nothing to save");
+    await store.appendEvents(room.code, unsaved.events);
+    await first.close();
+
+    const second = await Sandbox.open({ store, tickMs: 0 });
+    cleanup.push(() => second.close());
+    second.get(room.code)?.reject({ kind: "teacher" });
+    await second.save();
+    const rows = await store.loadEvents(room.code);
+    expect(rows.map((row) => row.seq)).toEqual([1, 2, 3, 4]);
+    expect(rows.map((row) => row.type)).toEqual([
+      "action.invalid",
+      "action.invalid",
+      "game.restored",
+      "action.invalid",
+    ]);
+  });
+});
+
 // Postgres jsonb refuses NUL (and lone surrogates): one such string in a game
 // stopped it from ever saving again, and its log with it.
 describe("text Postgres can't store", () => {
