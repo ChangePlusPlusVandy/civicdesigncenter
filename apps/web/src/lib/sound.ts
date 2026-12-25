@@ -145,21 +145,22 @@ export function play(sound: Sound): void {
 
 // A page with no controls, like the projector, still gets clicked or typed
 // on at the start. Starting audio inside that first gesture lets later sounds
-// play straight away, in browsers that only allow audio during one. Returns a
-// function that stops listening.
+// play straight away, in browsers that only allow audio during one. On a touch
+// screen the start of a tap does not count and its end does, so it listens
+// until audio runs. Returns a function that stops listening.
 export function unlockOnGesture(target: EventTarget): () => void {
-  const events = ["pointerdown", "keydown"];
+  const events = ["pointerdown", "pointerup", "click", "keydown"];
   const stop = () => {
     for (const event of events) target.removeEventListener(event, unlock);
   };
   function unlock() {
-    stop();
-    if (mutedNow || typeof AudioContext === "undefined") return;
+    if (mutedNow || typeof AudioContext === "undefined") return stop();
     try {
       context ??= new AudioContext();
-      if (context.state === "suspended") context.resume().catch(() => {});
+      if (context.state === "running") return stop();
+      context.resume().then(stop, () => {});
     } catch {
-      // No audio on this device.
+      stop(); // No audio on this device.
     }
   }
   for (const event of events) target.addEventListener(event, unlock);

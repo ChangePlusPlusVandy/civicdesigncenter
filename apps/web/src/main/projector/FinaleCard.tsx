@@ -48,7 +48,7 @@ export function FinaleCard({
         id="finale-title"
         className="text-[2em] leading-[1.15] font-semibold tracking-tight"
       >
-        {finaleTitle(state.round)}
+        {finaleTitle(state)}
       </h2>
       {reason ? <p className="mt-[0.2em] text-[1.1em]">{reason}</p> : null}
       <dl className="mt-[0.6em] grid grid-cols-2 gap-x-[1.6em] gap-y-[0.4em] tabular-nums @min-[34em]:grid-cols-4">

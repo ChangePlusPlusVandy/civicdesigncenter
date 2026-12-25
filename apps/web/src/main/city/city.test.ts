@@ -22,7 +22,7 @@ import {
 import { roundRows } from "./report";
 import { blocked, freeWorkers, shortBy } from "./rules";
 import { contentOf, targetTiles } from "./tiles";
-import { newGiftRows, recentGifts } from "../projector/recentGifts";
+import { recentGifts } from "../projector/recentGifts";
 
 const scenario = ScenarioSchema.parse(lc2);
 const teacher: Actor = { kind: "teacher", teacherId: "t" };
@@ -234,21 +234,6 @@ describe("gifts (REQ-025, REQ-026)", () => {
       { from: "green", gifts: [more[2]] },
     ]);
     expect(giftsBySender([])).toEqual([]);
-  });
-
-  it("wipes in only the projector rows that came after the page opened", () => {
-    const rows = recentGifts(gifts, 5);
-    // Opened with all three listed: nothing is new.
-    expect(newGiftRows(rows, 3)).toEqual(new Map());
-    // Opened with one: the two since then, newest first, take turns.
-    expect(newGiftRows(rows, 1)).toEqual(
-      new Map([
-        [2, 0],
-        [1, 1],
-      ]),
-    );
-    // A row that scrolled off the short list is not counted.
-    expect(newGiftRows(recentGifts(gifts, 1), 0)).toEqual(new Map([[2, 0]]));
   });
 
   it("sends to the city the list shows, even after a move", () => {

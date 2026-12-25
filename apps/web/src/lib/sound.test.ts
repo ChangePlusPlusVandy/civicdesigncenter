@@ -62,7 +62,18 @@ describe("unlockOnGesture", () => {
       getItem: () => (muted ? "1" : null),
       setItem() {},
     });
-    const resume = vi.fn(() => Promise.resolve());
+    // As in a browser on a touch screen: only the end of a tap, or a key,
+    // lets audio start.
+    let allowed = false;
+    const waiting: (() => void)[] = [];
+    const resume = vi.fn(
+      () =>
+        new Promise<void>((done) => {
+          waiting.push(done);
+          if (allowed) waiting.splice(0).forEach((go) => go());
+        }),
+    );
+    const allow = () => (allowed = true);
     const made = vi.fn();
     vi.stubGlobal(
       "AudioContext",
@@ -74,17 +85,33 @@ describe("unlockOnGesture", () => {
         }
       },
     );
-    return { ...(await import("./sound")), resume, made };
+    return { ...(await import("./sound")), resume, made, allow };
   }
 
   it("starts audio on the first click or key, once", async () => {
-    const { unlockOnGesture, resume } = await load();
+    const { unlockOnGesture, resume, allow } = await load();
     const page = new EventTarget();
     unlockOnGesture(page);
     expect(resume).not.toHaveBeenCalled();
+    allow();
     page.dispatchEvent(new Event("keydown"));
+    await Promise.resolve();
     page.dispatchEvent(new Event("pointerdown"));
     expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps trying until the browser lets audio start, at the end of a tap", async () => {
+    const { unlockOnGesture, resume, allow } = await load();
+    const page = new EventTarget();
+    unlockOnGesture(page);
+    page.dispatchEvent(new Event("pointerdown"));
+    await Promise.resolve();
+    allow();
+    page.dispatchEvent(new Event("pointerup"));
+    expect(resume).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    page.dispatchEvent(new Event("click"));
+    expect(resume).toHaveBeenCalledTimes(2);
   });
 
   it("stops listening when the page goes away", async () => {

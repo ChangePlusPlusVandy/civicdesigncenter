@@ -33,37 +33,64 @@ describe("cityChanges", () => {
 
 describe("nextCue", () => {
   it("shows the changes when the phase moves into resolve", () => {
-    const build = firstCue({ phase: "build", cities: before });
-    const resolve = nextCue(build, { phase: "resolve", cities: after });
+    const build = firstCue({ round: 1, phase: "build", cities: before });
+    const resolve = nextCue(build, {
+      round: 1,
+      phase: "resolve",
+      cities: after,
+    });
     expect(resolve.changes).toEqual(cityChanges(before, after));
   });
 
   it("shows nothing when the page opens mid-resolve", () => {
-    const cue = firstCue({ phase: "resolve", cities: after });
+    const cue = firstCue({ round: 1, phase: "resolve", cities: after });
     expect(cue.changes).toBeNull();
-    expect(nextCue(cue, { phase: "resolve", cities: before }).changes).toBe(
-      null,
-    );
+    expect(
+      nextCue(cue, { round: 1, phase: "resolve", cities: before }).changes,
+    ).toBe(null);
   });
 
   it("keeps the chips through resolve and clears them at the next phase", () => {
-    const resolve = nextCue(firstCue({ phase: "build", cities: before }), {
-      phase: "resolve",
-      cities: after,
-    });
+    const resolve = nextCue(
+      firstCue({ round: 1, phase: "build", cities: before }),
+      {
+        round: 1,
+        phase: "resolve",
+        cities: after,
+      },
+    );
     const gift = nextCue(resolve, {
+      round: 1,
       phase: "resolve",
       cities: { ...after, red: city(8, 1, 0) },
     });
     expect(gift.changes).toBe(resolve.changes);
-    expect(nextCue(gift, { phase: "auction", cities: after }).changes).toBe(
-      null,
-    );
+    expect(
+      nextCue(gift, { round: 1, phase: "auction", cities: after }).changes,
+    ).toBe(null);
+  });
+
+  it("shows nothing when the page was offline and missed this round's build", () => {
+    const auction = firstCue({ round: 1, phase: "auction", cities: before });
+    const build = firstCue({ round: 1, phase: "build", cities: before });
+    const resolve = nextCue(build, {
+      round: 1,
+      phase: "resolve",
+      cities: after,
+    });
+    expect(resolve.changes).not.toBeNull();
+    const seen = { round: 1, phase: "resolve", cities: after } as const;
+    expect(nextCue(auction, seen).changes).toBeNull();
+    for (const cue of [build, resolve]) {
+      expect(nextCue(cue, { ...seen, round: 2 }).changes).toBeNull();
+    }
   });
 
   it("returns the same cue when nothing new was seen", () => {
-    const cue = firstCue({ phase: "build", cities: before });
-    expect(nextCue(cue, { phase: "build", cities: before })).toBe(cue);
+    const cue = firstCue({ round: 1, phase: "build", cities: before });
+    expect(nextCue(cue, { round: 1, phase: "build", cities: before })).toBe(
+      cue,
+    );
   });
 });
 

@@ -294,9 +294,10 @@ socket contract (`Audience`, event names, connect error codes) is
   domain, such as `https://*.vercel.app`.
 - ARCH-063: Withdrawn (#91).
 - ARCH-064: Bodies are JSON types in `packages/shared/src/api.ts`. An error is
-  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`. The one
-  exception is the ARCH-060 body for an unknown `/api/*` path, which has no
-  `message`.
+  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`. There are
+  two exceptions. The ARCH-060 body for an unknown `/api/*` path has no
+  `message`. Better Auth's own answers under `/api/auth/*` are
+  `{ message, code }`, and its 404 for an unknown path has no body.
 - ARCH-065: Every HTTP response carries the headers below. Status:
   Implemented (`apps/server/src/security-headers.ts`).
 
@@ -327,9 +328,10 @@ socket contract (`Audience`, event names, connect error codes) is
 | Staging    | Served by the server (same origin)          | Droplet    | Neon                                       |
 | Production | Served by the server (same origin)          | Droplet    | Neon                                       |
 
-- ARCH-070: Local development (`npm run dev`, tests) and CI MUST NOT connect
-  to Neon. The local demo in ARCH-073 is the one exception: it runs the
-  production build and MAY set `DATABASE_URL` to Neon.
+- ARCH-070: Local development (`npm run dev`, tests) and the CI workflow
+  (`ci.yml`) MUST NOT connect to Neon. The deploy workflow's migration
+  (ARCH-075) does, and the local demo (ARCH-073), which runs the production
+  build, MAY set `DATABASE_URL` to Neon.
 - ARCH-071: On push to `main`, GitHub Actions builds the server image to
   GHCR (`image.yml`) and then redeploys the droplet through the `droplet`
   environment (`deploy-droplet.yml`). Status: Implemented. See

@@ -65,6 +65,24 @@ describe("LotResults", () => {
     expect(html).toContain("No bids");
   });
 
+  it("separates the thousands in every amount (REQ-101)", () => {
+    const base = { ...lot, buildingType: "farm" } as const;
+    const html = render([
+      { ...base, id: "1", result: "won", city: "red", amount: 1250 },
+      { ...base, id: "2", result: "won", city: "blue", amount: 2400 },
+      {
+        ...base,
+        id: "3",
+        result: "tie",
+        tiedCities: ["red", "blue"],
+        cost: 1100,
+      },
+    ]);
+    expect(html).toContain("You won it for 1,250 lumber");
+    expect(html).toContain("Blue City won it for 2,400 lumber");
+    expect(html).toContain("Each paid 1,100 lumber");
+  });
+
   it("marks nothing for a team that won nothing", () => {
     const html = render([
       {

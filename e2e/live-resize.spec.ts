@@ -29,6 +29,8 @@ const SIZES: Size[] = [
   { name: "ipad-mini", width: 768, height: 1024 },
   { name: "chromebook-1280", width: 1280, height: 800 },
   { name: "phone-390", width: 390, height: 844, phone: true },
+  // A Chromebook's window under the browser's own bars.
+  { name: "chromebook-short", width: 1366, height: 650 },
   { name: "back-1366", width: 1366, height: 768 },
 ];
 
@@ -139,6 +141,26 @@ async function problems(page: Page, kind: Kind): Promise<string[]> {
       }
     }
     found.push(...seen);
+
+    // The projector drops a row that does not fit whole; six lots and
+    // their results must fit at these sizes. Once the round resolves, the
+    // cities' changes take some of that room, and the title's count tells
+    // the class how many there are.
+    const resolved = [...document.querySelectorAll("th")].some(
+      (th) => th.textContent === "This round",
+    );
+    for (const row of document.querySelectorAll(
+      "section[aria-label='Up for auction'] li, section[aria-label='Auction results'] li",
+    )) {
+      if (kind !== "projector" || resolved) break;
+      const list = row.parentElement!.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      if (!inside(r, list)) {
+        found.push(
+          `row hidden: ${quote((row as HTMLElement).innerText)} ${box(r)} in ${box(list)}`,
+        );
+      }
+    }
 
     // Controls and cells whose content is wider than they are.
     for (const el of document.querySelectorAll(
@@ -422,7 +444,10 @@ test("every main-game screen reflows live as the window is resized and turned (R
     .getAttribute("href"))!;
   const code = /projector\/([A-Z0-9]+)/.exec(projectorUrl)![1]!;
 
-  const projector = await (await touchContext(browser)).newPage();
+  // A laptop, not a touch screen, whose larger smallest text fits fewer rows.
+  const projector = await (
+    await browser.newContext({ viewport: SIZES[0]! })
+  ).newPage();
   await projector.goto(projectorUrl);
   await expect(projector.getByText(code).first()).toBeVisible();
 
@@ -488,16 +513,27 @@ test("every main-game screen reflows live as the window is resized and turned (R
   ).toBeVisible();
   await expect(projector.getByRole("cell", { name: "12,450" })).toBeVisible();
 
-  // Every player bids 1 on a lot.
+  // Six lots, the most the projector lists by name. How many a round opens
+  // is random.
+  await teacher.getByRole("tab", { name: "Auction" }).click();
+  const title = teacher.getByText(/^Up for auction \(\d+\)$/);
+  const opened = Number(/\d+/.exec((await title.textContent())!)![0]);
+  for (let lots = opened + 1; lots <= 6; lots++) {
+    await teacher.getByRole("button", { name: "Add to auction" }).click();
+    await expect(title).toHaveText(`Up for auction (${lots})`);
+  }
+  await expect(projector.getByText("6 lots")).toBeVisible();
+
+  // Every player bids 1 on a lot, if any suits the city: the lots are random.
   for (const page of players) {
     // A lot the city can pay for: the watched city has no copper now.
-    await page
+    const more = page
       .getByRole("article")
       .filter({ hasNotText: "no free place" })
       .getByRole("button", { name: "More" })
       .and(page.locator(":enabled"))
-      .first()
-      .click();
+      .first();
+    if (await more.count()) await more.click();
   }
   await sweep("2-auction", watched);
 

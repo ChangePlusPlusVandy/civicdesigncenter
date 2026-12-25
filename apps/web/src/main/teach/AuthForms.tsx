@@ -147,9 +147,10 @@ function HostingFacts() {
         <div>
           <dt className="text-lg font-semibold">During the game</dt>
           <dd className="mt-1">
-            You put each student on a team and move the class through every
-            round: auction, build, results. Pause, lock the room, rename or
-            remove a player at any time.
+            Students are spread over the teams as they join, and you can move
+            them. You take the class through every round: auction, build,
+            results. Pause, lock the room, rename or remove a player at any
+            time.
           </dd>
         </div>
         <div>

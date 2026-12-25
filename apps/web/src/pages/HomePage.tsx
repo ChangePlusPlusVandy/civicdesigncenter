@@ -47,7 +47,7 @@ export function HomePage() {
             </Button>
             <Link
               to="/teach"
-              className="rounded-md text-base font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center rounded-md text-base font-semibold text-primary underline pointer-coarse:min-h-11 underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Host a game as a teacher
             </Link>
