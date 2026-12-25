@@ -62,7 +62,9 @@ export function createApp({
     app.use(express.static(webDist));
     // SPA fallback: client-side routes get index.html; /api and /socket.io are left alone.
     app.get(/^(?!\/(?:api|socket\.io)(?:\/|$)).*/, (_req, res) => {
-      res.sendFile(indexHtml);
+      // With `root`, send checks only "index.html" for dotfiles, so a checkout
+      // under a dot-directory (such as ~/.cache/) is still served.
+      res.sendFile(path.basename(indexHtml), { root: webDist });
     });
   }
 

@@ -4,29 +4,18 @@
 | ------------- | -------------------------------------------------------------------------------------- |
 | Status        | Draft                                                                                  |
 | Applies to    | `packages/engine`, `packages/shared` (scenario and intent schemas), `scenarios/*.json` |
-| Last reviewed | 2026-12-02                                                                             |
-| Related       | #15, #20, #21, #22, #23, #27, #29, #38, PR #73, PR #74, [`EVENTS.md`](EVENTS.md)       |
+| Last reviewed | 2026-12-25                                                                             |
+| Related       | [`EVENTS.md`](EVENTS.md), [`scenarios/README.md`](../scenarios/README.md)              |
 
 ## 1. Scope
 
 This document specifies the game state machine and the rules the engine
 enforces. Rule **structure** is normative. Numeric **values** are scenario
-data: `scenarios/lc2-default.json` holds the LC2 baseline used for engine
-work, and `scenarios/nashville-v1.json` (#38) holds the MVP values. Values
-follow LC2 where LC2 defines one; otherwise the scenario sets a placeholder
-that can be tuned without code changes. How each LC2 value was ported is
-recorded in `scenarios/README.md`. Values written as "LC2: …" below are
-examples from `lc2-default`, not engine constants.
-
-| Area                                | Status            |
-| ----------------------------------- | ----------------- |
-| Engine contract, RNG, gifts         | Implemented       |
-| Lifecycle, permissions, end, replay | Implemented       |
-| Map adjacency and visibility        | Implemented (#20) |
-| Auction                             | Implemented (#22) |
-| Production                          | Implemented (#23) |
-| City stats and nature               | Implemented (#29) |
-| Teacher adjustments                 | Implemented       |
+data: `scenarios/lc2-default.json` holds LC2's values, except where §14 says
+otherwise, and `scenarios/nashville-v1.json` holds the MVP values.
+`scenarios/README.md` records how each LC2 value was ported. Values written as "LC2: …" below are
+examples from `lc2-default`, not engine constants. §14 lists where the rules
+differ from LC2. Every rule in this document is Implemented.
 
 ## 2. Engine contract
 
@@ -131,7 +120,7 @@ The running phases are `auction`, `build` and `resolve`.
 
 ## 5. Map
 
-- RULE-030: The map is a square grid (LC2: 16×16) with 4-neighbour
+- RULE-030: The map is a grid of tiles (LC2: 16×16) with 4-neighbour
   adjacency. Tile `(x, y)` is `map.tiles[y][x]`; characters map to features
   through `map.legend`.
 - RULE-031: Each city owns one rectangular plot (LC2: 4×4). A city may place
@@ -142,9 +131,10 @@ The running phases are `auction`, `build` and `resolve`.
   the full stocks of every feature that is at least partly in view and the
   city's own buildings. As in LC2, a city does not see other cities'
   buildings. The projector and the teacher see the whole map.
-- RULE-033: Features have a `kind` (`woods`, `water`, `clay-deposit`,
-  `copper-deposit`), finite `stocks` shared by all cities, and a per-stock
-  regrowth factor applied once per round (§9.3).
+- RULE-033: Features have a `kind` (LC2: `woods`, `water`, `clay-deposit`,
+  `copper-deposit`; a scenario may name others, RULE-008), finite `stocks`
+  shared by all cities, and a per-stock regrowth factor applied once per round
+  (§9.3).
 - RULE-034: After regrowth, each stock is `floor(stock × factor)`. There is
   no upper cap, and a stock never goes below 0.
 
@@ -158,8 +148,8 @@ The running phases are `auction`, `build` and `resolve`.
 
 - RULE-040: City resources (LC2): `lumber`, `clay`, `copper`, `food`. Nature
   resources: `fish`, `animals`. All amounts are integers ≥ 0.
-- RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number),
-  `pollution` (integer ≥ 0).
+- RULE-041: City stats: `population` (integer ≥ 0), `happiness` (number; a
+  scenario's starting value is a whole number), `pollution` (integer ≥ 0).
 - RULE-042: `wealth` is the sum of a city's resources except `food` (LC2:
   `clay + lumber + copper`).
 - RULE-043: Starting values come from `scenario.start` (LC2: 4 of each
@@ -167,10 +157,8 @@ The running phases are `auction`, `build` and `resolve`.
 
 ## 7. Auction phase
 
-Status: Implemented.
-
 - RULE-050: When the auction phase opens, the engine draws lots at random
-  from the scenario's buildings with the seeded RNG, as in LC2. Each lot is
+  from the scenario's buildings with the seeded RNG. Each lot is
   one building priced in one randomly drawn resource (`auction.lot_added`).
   A target is drawn from the scenario's `auction.lots` range (§13), and new
   lots fill the auction up to it. Unsold lots stay open and count towards the
@@ -198,8 +186,6 @@ Status: Implemented.
 
 ## 8. Build phase
 
-Status: Implemented.
-
 - RULE-060: A city places a building from storage on an empty tile of its plot
   (`building.placed`). A building whose `adjacency.required` is true MUST be
   4-adjacent to a feature of its `featureKind`. A placed building starts
@@ -214,8 +200,6 @@ Status: Implemented.
   longer fit are stopped.
 
 ## 9. Resolve phase
-
-Status: Implemented.
 
 Resolution runs once per round, in this order:
 
@@ -235,7 +219,8 @@ Resolution runs once per round, in this order:
   `affects` and `bonusOutput`. A building that cannot pay its upkeep is
   skipped. Every running building emits `production.building_ran` with
   inputs, outputs and either the result or a `skipReason` (`no_workers`,
-  `upkeep`, `feature_depleted`).
+  `upkeep`, `feature_depleted`). A negative output takes away at most what
+  the city holds after its upkeep, so no resource or stat goes below 0.
 
 | Building (LC2) | Upkeep           | Output                 | Adjacent feature | Required | Draws     | Affects      | Bonus output            |
 | -------------- | ---------------- | ---------------------- | ---------------- | :------: | --------- | ------------ | ----------------------- |
@@ -297,20 +282,7 @@ deplete shared nature (LC2 `replenish.resources`).
 | woods lumber    | 1.1  | `floor(P / 4) / 10` when `P > 4`                                     | 0.6     |
 | woods animals   | 1.2  | `floor(P / 3) / 10` when `P > 4`; set to minimum when lumber is < 30 | 0.5     |
 
-Deliberate differences from LC2:
-
-- LC2 regrows nature when the auction resolves, before buildings run. Here
-  it runs last in resolve (§9).
-- LC2 uses its starting factors (animals ×1.1, pollution ×0.8) for the first
-  regrowth only. Here every round uses the recomputed factors.
-- LC2's fish factor has no minimum and can turn the stock negative. Here it
-  stops at 0.
-- RULE-081's zero denominator: LC2 substitutes 1 for pollution when the
-  city's previous pollution was 0. Here `h` counts as greater than 1.
-
 ## 10. Gifts
-
-Status: Implemented.
 
 - RULE-100: A player may gift resources from their city to another city at
   any time while the game is running, in every running phase. Gifts are
@@ -360,7 +332,7 @@ Moderation intents are not engine actions; ARCH-043 covers them.
 
 ### 12.1 Teacher adjustments
 
-Status: Implemented. These replicate LC2's admin panel.
+These replicate LC2's admin panel.
 
 - RULE-130: The teacher may adjust a running game at any phase, paused or
   not. Every adjustment is logged with its before and after values.
@@ -374,7 +346,8 @@ Status: Implemented. These replicate LC2's admin panel.
 - RULE-133: `grantBuilding { city, buildingType, cell? }` gives a city a
   building, on a tile that RULE-060 allows or, without `cell`, in storage.
 - RULE-134: `reset { what: "cities" }` gives every city the scenario's
-  starting resources and stats and keeps its buildings.
+  starting resources and stats and keeps its buildings. RULE-063 applies
+  after a population is lowered.
 - RULE-135: `reset { what: "features" }` restores every feature's starting
   stocks.
 - RULE-136: `reset { what: "buildings" }` destroys every owned building and
@@ -382,19 +355,39 @@ Status: Implemented. These replicate LC2's admin panel.
 
 ## 13. Scenario rule parameters
 
-Status: Implemented.
-
 - RULE-120: Rule parameters live in the scenario, next to its content, so a
   settings interface can edit them as data. The engine MUST read them from
   the scenario and MUST NOT hard-code them.
 - RULE-121: A game keeps its own copy of its scenario, taken when the game is
   created. Later edits to a scenario do not change existing games.
 
-| Parameter                                          | Used by             | LC2 baseline        |
+| Parameter                                          | Used by             | `lc2-default`       |
 | -------------------------------------------------- | ------------------- | ------------------- |
 | `auction.lots` (`min`, `max`)                      | RULE-050            | 3 to 6              |
 | `auction.minBid`                                   | RULE-051            | 1                   |
-| `auction.tieCost`                                  | RULE-055            | 1                   |
+| `auction.tieCost`                                  | RULE-055            | 1 (LC2: 0)          |
 | `stats.*` thresholds, factors                      | RULE-080 – RULE-085 | LC2 formulas (§9.2) |
 | `features[].regrowth` (`base`, `min`, `penalties`) | RULE-087 – RULE-089 | §9.3                |
 | `start`                                            | RULE-043            | §6                  |
+
+## 14. Differences from LC2
+
+The rules follow LC2's code, except for these known, deliberate differences:
+
+| Topic                         | LC2                                                                                                  | Here                                                                        | Rule               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
+| Lots                          | The teacher adds each lot by hand                                                                    | Drawn when the auction opens; the teacher can add more                      | RULE-050, RULE-131 |
+| Bid of 0                      | Accepted, but never wins                                                                             | Rejected; `clearBid` withdraws a bid                                        | RULE-051           |
+| Tied bid                      | Nobody pays                                                                                          | Each tied city pays `auction.tieCost`                                       | RULE-055           |
+| Too few workers               | Only the city page checks; from the teacher's map a building can be switched on, and is then skipped | The rules check, for the teacher too                                        | RULE-063           |
+| Order in which buildings run  | Unsorted, in practice the order the lots were created                                                | The order the buildings were acquired                                       | RULE-070           |
+| Mine beside a used-up deposit | Still pollutes 1 less                                                                                | Gets no bonus                                                               | RULE-070           |
+| Happiness, no pollution       | A city that starts the round's stats with pollution 0 counts as 1                                    | Uses the pollution after decay and crowding; 0 counts as `h` greater than 1 | RULE-081           |
+| City without people or food   | Stays empty while happiness is 0                                                                     | Happiness rises and one person moves in                                     | RULE-081, RULE-082 |
+| Crowded city, no pollution    | The fall of 1 cancels 1 crowding pollution                                                           | Pollution stops at 0 before crowding adds to it                             | RULE-083, RULE-084 |
+| When nature regrows           | When the auction resolves, before buildings run                                                      | Last in resolve                                                             | RULE-088           |
+| First regrowth                | Uses starting factors (animals ×1.1, pollution ×0.8)                                                 | Uses the recomputed factors, like every round                               | RULE-087           |
+| Pollution back from water     | From the level before the water recovers                                                             | From the level after                                                        | RULE-088           |
+| Fish factor                   | No minimum, so the stock can turn negative                                                           | Stops at 0                                                                  | RULE-089           |
+| Regrowth rounding             | Floating-point error can lose 1 of any stock (90 × 0.7 gives 62)                                     | Rounded before the floor (63)                                               | RULE-034           |
+| End of the game               | None; the teacher can only pause                                                                     | The teacher ends it, or every harvestable stock is 0                        | RULE-090, RULE-091 |

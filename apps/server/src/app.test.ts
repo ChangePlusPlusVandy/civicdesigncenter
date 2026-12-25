@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -58,6 +58,34 @@ describe("server app", () => {
   it("does not serve the SPA for socket.io paths", async () => {
     const res = await fetch(`${baseUrl}/socket.io/`);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("a web build under a dot-directory", () => {
+  // A checkout under ~/.cache used to answer every
+  // client-side route with "Not Found": send refused the absolute path.
+  it("still serves the SPA for client-side routes", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "web-dist-"));
+    const dist = path.join(root, ".hidden", "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(path.join(dist, "index.html"), "<title>dotted</title>");
+    const dotted = createApp({ webDist: dist }).listen(0);
+    await new Promise<void>((resolve) => dotted.once("listening", resolve));
+    const port = (dotted.address() as AddressInfo).port;
+    try {
+      for (const route of ["/", "/play/ABC123"]) {
+        const res = await fetch(`http://localhost:${port}${route}`);
+        expect(res.status).toBe(200);
+        expect(await res.text()).toContain("<title>dotted</title>");
+      }
+      // Dotfiles inside the build are still refused.
+      writeFileSync(path.join(dist, ".env"), "SECRET=1");
+      const env = await fetch(`http://localhost:${port}/.env`);
+      expect(await env.text()).not.toContain("SECRET");
+    } finally {
+      dotted.close();
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
