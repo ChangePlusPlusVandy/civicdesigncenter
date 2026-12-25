@@ -130,15 +130,20 @@ export function softCapEffect(
 
 // The buildings "Upgrade all" would raise one level, and what it costs in
 // total. Lowest level first, then build order; each is included only if the
-// city can still pay for it after the ones before it.
+// city can still pay for it after the ones before it. `include` narrows it,
+// to the buildings a student was shown.
 export function upgradeAllPlan(
   city: Pick<CityState, "coins" | "goods" | "buildings">,
   kind: BuildableKind,
+  include: (building: Building) => boolean = () => true,
 ): { buildings: Building[]; cost: Bundle } {
   const candidates = city.buildings
     .map((building, index) => ({ building, index }))
     .filter(
-      ({ building }) => building.kind === kind && building.level < MAX_LEVEL,
+      ({ building }) =>
+        building.kind === kind &&
+        building.level < MAX_LEVEL &&
+        include(building),
     )
     .sort((a, b) => a.building.level - b.building.level || a.index - b.index);
   let left: Pick<CityState, "coins" | "goods"> = {

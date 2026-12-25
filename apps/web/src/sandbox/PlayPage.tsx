@@ -47,6 +47,7 @@ import {
   describeEvent,
   happinessFace,
   panel,
+  refusalTone,
 } from "@/sandbox/game/format";
 import { useCelebration, useToasts } from "@/sandbox/game/hooks";
 import { Stat, Toasts } from "@/sandbox/game/ui";
@@ -168,6 +169,7 @@ function PlayerGame({
 const ACTION_SOUNDS: Partial<Record<ClientIntent["type"], Sound>> = {
   build: "build",
   upgrade: "upgrade",
+  upgradeAll: "upgrade",
   marketBuy: "coin",
   marketSell: "coin",
   proposeTrade: "trade",
@@ -193,8 +195,9 @@ function useRun(
     async (intent: ClientIntent, success?: string) => {
       const ack = await game.act(intent);
       if (!ack.ok) {
-        play("error");
-        push(ack.message, "bad");
+        const tone = refusalTone(ack.code);
+        if (tone === "bad") play("error");
+        push(ack.message, tone);
         return false;
       }
       const sound = ACTION_SOUNDS[intent.type];

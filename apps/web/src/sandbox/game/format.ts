@@ -36,8 +36,16 @@ export function bundleName(key: string): string {
 export function bundleText(bundle: Bundle): string {
   return Object.entries(bundle)
     .filter(([, amount]) => amount)
-    .map(([key, amount]) => `+${amount} ${bundleIcon(key)}`)
+    .map(
+      ([key, amount]) => `+${Math.round(amount * 10) / 10} ${bundleIcon(key)}`,
+    )
     .join(", ");
+}
+
+// A refusal is only bad news when the student has something to fix, not when
+// a teammate already did what they asked.
+export function refusalTone(code: string): Toast["tone"] {
+  return code === "ALREADY_DONE" ? "info" : "bad";
 }
 
 export function happinessFace(value: number): string {
@@ -62,9 +70,18 @@ export function describeEvent(
   const payload = event.payload as Record<string, unknown>;
   switch (event.type) {
     case "goal.achieved": {
-      const reward = payload.reward ? bundleText(payload.reward as Bundle) : "";
+      const paid = payload.reward as Bundle | undefined;
+      const full = GOALS[payload.goal as GoalId].reward;
+      const lost =
+        paid &&
+        (Object.keys(full) as (keyof Bundle)[]).some(
+          (key) => (paid[key] ?? 0) < (full[key] ?? 0),
+        );
+      const reward = paid
+        ? ` Reward: ${bundleText(paid) || "nothing"}${lost ? " (your storage is full)" : ""}`
+        : "";
       return {
-        text: `🏆 Goal reached: ${GOALS[payload.goal as GoalId].name}!${reward ? ` Reward: ${reward}` : ""}`,
+        text: `🏆 Goal reached: ${GOALS[payload.goal as GoalId].name}!${reward}`,
         tone: "good",
       };
     }
