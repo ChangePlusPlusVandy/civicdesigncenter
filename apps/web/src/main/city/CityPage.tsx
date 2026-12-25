@@ -114,6 +114,7 @@ function ConnectedCity({ seat, tradeOnly }: View & { seat: Seat }) {
         state={live.state}
         scenario={live.scenario}
         cityId={live.state.cityId}
+        tradeOnly={tradeOnly}
       />
     </>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { GameState } from "@cs/engine";
+import type { BuildingState, GameState } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
 import { Confetti } from "@/components/Confetti";
 import { TitleCard, type TitleCardText } from "@/components/TitleCard";
@@ -22,19 +22,25 @@ const BURST_MS = 3000;
 // of confetti when it won any. Neither blocks input, and reduced motion hides
 // the confetti.
 export function PhaseCard({
-  state: { phase, round, endReason, lotResults },
+  state: { phase, round, endReason, lotResults, buildings = [] },
   sound = false,
   scenario,
   cityId,
+  tradeOnly = false,
 }: {
-  state: Pick<GameState, "phase" | "round" | "endReason" | "lotResults">;
+  state: Pick<GameState, "phase" | "round" | "endReason" | "lotResults"> & {
+    buildings?: Pick<BuildingState, "city" | "cell">[];
+  };
   sound?: boolean;
   scenario?: Scenario;
   cityId?: string | null;
+  tradeOnly?: boolean;
 }) {
   const previous = useRef<GameState["phase"] | null>(null);
   const [card, show] = useTimed<TitleCardText>(PHASE_CARD_MS);
   const [burst, celebrate] = useTimed<number>(BURST_MS);
+
+  const stored = buildings.some((b) => b.city === cityId && !b.cell);
 
   useEffect(() => {
     const before = previous.current;
@@ -46,7 +52,12 @@ export function PhaseCard({
       scenario && cityId && phase === "build"
         ? wonNames(scenario, lotResults, cityId)
         : undefined;
-    show(phaseCardText({ phase, round, endReason }, won));
+    show(
+      phaseCardText(
+        { phase, round, endReason },
+        won && { won, stored, tradeOnly },
+      ),
+    );
     if (won?.length) celebrate(Date.now());
   }, [
     phase,
@@ -55,6 +66,8 @@ export function PhaseCard({
     lotResults,
     scenario,
     cityId,
+    stored,
+    tradeOnly,
     show,
     celebrate,
     sound,

@@ -107,13 +107,16 @@ LC2's player screen: only the trading, for a student's own device.
   SHOULD show the round and the new phase as a title card for about 2.6 s, with
   what to do now. The card MUST NOT block input, screen readers hear it once,
   and with reduced motion it shows without movement. Opening a page mid-phase
-  shows no card. The projector SHOULD play a short sound with each card, unless
-  the device is muted; the city and trade views and the console play none.
+  shows no card. The projector SHOULD play a short sound with each card; the
+  city and trade views and the console play none. The main game has no mute
+  control: the computer's own volume sets it. A browser that was muted in the
+  sandbox (REQ-008) stays silent on the projector too.
   Browsers allow sound only after a click or key press on the page, so the
   projector allows it on any, without adding a control (REQ-033). When the
   auction results first appear, the projector SHOULD reveal them one lot at a
   time, after the card has gone. On the city and trade views the build card
-  SHOULD name the lots the team won, or say kindly that it won none, and a win
+  SHOULD name the lots the team won, or say kindly that it won none, with what
+  to do next in that view (the trade view has no map), and a win
   SHOULD add a short burst of confetti, without sound and never with reduced
   motion. When the round resolves, the projector SHOULD show beside each city
   what resolving changed in its public stats and wealth, such as "+3 people" (on
@@ -121,9 +124,9 @@ LC2's player screen: only the trading, for a student's own device.
   a time after the card has gone, until the next phase. The reveal is a wipe,
   never a fade. Opening the projector mid-resolve shows no changes. Once the
   game has ended, the projector SHOULD show a closing card with whole-class
-  totals from its projection: the round reached, buildings running, gifts given,
-  people and pollution in all cities, what nature has left of each resource
-  against the start, and why the game ended if nature ran out. It MUST NOT rank
+  totals from its projection: the round reached (if a round was played),
+  buildings running, gifts given, people and pollution in all cities, what
+  nature has left of each resource against the start, and why the game ended if nature ran out. It MUST NOT rank
   or name cities (§1: no win state). It takes the place of the auction results
   and the nature box, so it covers no city's stats and no gift (REQ-032). The
   card rises in after the title card only when the game ended while the page was

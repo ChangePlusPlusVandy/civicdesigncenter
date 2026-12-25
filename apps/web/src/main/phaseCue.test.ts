@@ -64,21 +64,38 @@ describe("the build card on a team's page", () => {
   const build = { phase: "build" as const, round: 1, endReason: null };
 
   it("names what the team won", () => {
-    expect(phaseCardText(build, ["Factory"]).line).toBe(
+    expect(phaseCardText(build, { won: ["Factory"] }).line).toBe(
       "You won the Factory. Place it on your map.",
     );
-    expect(phaseCardText(build, ["Factory", "Farm"]).line).toBe(
+    expect(phaseCardText(build, { won: ["Factory", "Farm"] }).line).toBe(
       "You won the Factory and the Farm. Place them on your map.",
     );
-    expect(phaseCardText(build, ["Mill", "Farm", "Mill", "Mine"]).line).toBe(
+    expect(
+      phaseCardText(build, { won: ["Mill", "Farm", "Mill", "Mine"] }).line,
+    ).toBe(
       "You won the Mill ×2, the Farm and the Mine. Place them on your map.",
     );
   });
 
   it("is gentle when the team won nothing", () => {
-    expect(phaseCardText(build, []).line).toBe(
+    expect(phaseCardText(build, { won: [] }).line).toBe(
       "No new buildings this round. Switch on the ones you want to run.",
     );
+  });
+
+  it("points to the storage when buildings wait there", () => {
+    expect(phaseCardText(build, { won: [], stored: true }).line).toBe(
+      "No new buildings this round. Place the ones in storage, then switch on the ones you want to run.",
+    );
+  });
+
+  it("asks for nothing the trade view cannot do (REQ-004)", () => {
+    const line = (won: string[]) =>
+      phaseCardText(build, { won, stored: true, tradeOnly: true }).line;
+    expect(line(["Farm", "Mine"])).toBe(
+      "You won the Farm and the Mine. Your team can place them in the city view.",
+    );
+    expect(line([])).toBe("No new buildings this round.");
   });
 
   it("keeps the usual line for the projector and other phases", () => {
@@ -86,7 +103,7 @@ describe("the build card on a team's page", () => {
       "Place your buildings, then switch on the ones you want to run.",
     );
     expect(
-      phaseCardText({ ...build, phase: "resolve" }, ["Factory"]).line,
+      phaseCardText({ ...build, phase: "resolve" }, { won: ["Factory"] }).line,
     ).toBe("See what your buildings made and how nature changed.");
   });
 
