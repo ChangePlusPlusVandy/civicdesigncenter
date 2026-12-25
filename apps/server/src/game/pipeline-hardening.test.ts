@@ -263,6 +263,23 @@ describe("clientActionId de-duplication (ARCH-012)", () => {
     expect(await eventsOf(gameId)).toHaveLength(1);
   });
 
+  it("returns the original result when the retry's payload differs", async () => {
+    const { demo, gameId, send } = await setup();
+    const red = await sessionOf(demo, "red");
+    expect(await send(red, gift("d-5", 1))).toEqual({ ok: true, version: 1 });
+    // Same id, another amount and recipient: still the first action.
+    expect(await send(red, gift("d-5", 3, "blue"))).toEqual({
+      ok: true,
+      version: 1,
+    });
+    const rows = await eventsOf(gameId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.payload).toMatchObject({ toTeam: "green", amount: 1 });
+    const snap = await snapshotOf(gameId);
+    expect(snap.version).toBe(1);
+    expect(snap.state.cities.red?.resources.lumber).toBe(3);
+  });
+
   it("is per participant: another player may reuse the id", async () => {
     const { demo, send } = await setup();
     const red = await sessionOf(demo, "red");
@@ -464,6 +481,39 @@ describe("can() (ARCH-015) and rejected attempts (ARCH-014, EVT-003)", () => {
       attempts.map(([, , t]) => [t, "rejected"]),
     );
     expect(rows[0]!.payload).toMatchObject({ before: 0, requested: 3 });
+  });
+});
+
+describe("after the commit (ARCH-019, ARCH-021)", () => {
+  it("still broadcasts a moderation when the roster update fails", async () => {
+    const { gameId } = await setup();
+    await db
+      .insert(game_roles)
+      .values({ game_id: gameId, user_id: "owner-2", role: "owner" });
+    const broadcasts: number[] = [];
+    const handler = actionPipeline({
+      getDb,
+      broadcast: (_id, _state, version) => broadcasts.push(version),
+      live: () => ({
+        rosterChanged: () => Promise.reject(new Error("db down")),
+        movePlayer: () => {},
+        disconnectPlayer: () => 0,
+      }),
+    });
+    const teacher: SocketSession = {
+      kind: "teacher",
+      gameId,
+      teacherId: "owner-2",
+    };
+    const reply = await new Promise((resolve) =>
+      handler(
+        teacher,
+        { clientActionId: "l-1", type: "lockRoom", payload: { locked: true } },
+        resolve,
+      ),
+    );
+    expect(reply).toEqual({ ok: true, version: 1 });
+    expect(broadcasts).toEqual([1]);
   });
 });
 
