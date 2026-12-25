@@ -352,3 +352,13 @@ without sharing its engine, tables or routes. The design is in
   Rows are written at most 1,000 per statement.
 - ARCH-096: With `NODE_ENV=production`, the server MUST exit at startup with
   a message when neither `DATABASE_URL` nor `SANDBOX_PGLITE_DIR` is set.
+- ARCH-097: The server MUST refuse with HTTP 429 and `TOO_MANY_TRIES` more
+  than 10 game creations or more than 120 join requests per IP address per
+  minute. An IPv6 /64 counts as one address.
+- ARCH-098: The server MUST refuse a new game with HTTP 503 and
+  `SERVER_FULL` while it holds 200 games, ended games included, after
+  removing games idle for 12 hours. It MUST refuse a new game with HTTP 429
+  and `TOO_MANY_TRIES` while the requesting IP address created 20 of the
+  games it holds. Games restored after a restart count against no address.
+- ARCH-099: The server MUST refuse a join with HTTP 409 and `GAME_FULL` once
+  a game has 60 players.

@@ -49,6 +49,8 @@ export interface PublicCity {
   buildings: Building[];
   tradesCompleted: number;
   goalCount: number;
+  // Students' names: only for the viewer's own city, or every city for the
+  // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
 }
 
@@ -253,8 +255,14 @@ export function project(
   const cityStates = state.cityIds
     .map((id) => state.cities[id])
     .filter((city): city is CityState => city !== undefined);
+  // Names on public cities reach only teammates and the teacher (ARCH-024).
+  const namesFor = (id: CityId): string[] =>
+    audience.kind === "teacher" ||
+    (audience.kind === "player" && audience.cityId === id)
+      ? (playersByCity[id] ?? [])
+      : [];
   const cities = cityStates.map((city) =>
-    publicCity(map, city, playersByCity[city.id] ?? []),
+    publicCity(map, city, namesFor(city.id)),
   );
 
   const mine =

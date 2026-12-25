@@ -259,19 +259,24 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 
 ### 7.2 Rules
 
-- EVT-030: The server MUST check every event against the catalog before it
+- EVT-040: The server MUST check every event against the catalog before it
   changes the state or writes the row. An engine event that fails the check
   fails its action with `INTERNAL` and changes nothing.
-- EVT-031: A rejected attempt is logged under the intent's type with payload
+- EVT-041: A rejected attempt is logged under the intent's type with payload
   `{ intent }`, holding the intent as validated by ARCH-081.
-- EVT-032: A message that fails validation is logged as `action.invalid`
+- EVT-042: A message that fails validation is logged as `action.invalid`
   with an empty payload and `errorCode: BAD_REQUEST`. Nothing the client
   sent is stored.
-- EVT-033: Display names never appear in a row. The server adds the actor's
-  name only when sending an event to the actor's own team or the teacher.
-- EVT-034: Production, consumption and population changes on each tick are
+- EVT-043: Display names never appear in a row. The server adds the actor's
+  name to an event it sends only when the receiver is the teacher or the
+  actor's current city is the event's `city`.
+- EVT-044: Production, consumption and population changes on each tick are
   not logged per tick. City trends are kept in the game state
   (`history`) and exported with the season reports.
+- EVT-045: The stored `trade.accepted` row keeps `fromBefore` and
+  `toBefore`. The server MUST remove both fields from the event before
+  sending it to any receiver other than the teacher, in live updates and in
+  the recent events sent on connecting (ARCH-024).
 
 ### 7.3 Event types
 
@@ -293,7 +298,7 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `market.bought`          | player          | A city buys from the class market               | `good`, `amount`, `price` (per unit), `total`                                 |
 | `market.sold`            | player          | A city sells to the class market                | `good`, `amount`, `price` (per unit), `total`                                 |
 | `trade.proposed`         | player          | A city offers a swap to another city            | `offer` (full offer)                                                          |
-| `trade.accepted`         | player          | The receiving city accepts                      | `offer`, `fromBefore`, `toBefore` (each `{ coins, goods }`)                   |
+| `trade.accepted`         | player          | The receiving city accepts                      | `offer`, `fromBefore`, `toBefore` (each `{ coins, goods }`; EVT-045)          |
 | `trade.declined`         | player          | The receiving city declines                     | `offerId`                                                                     |
 | `trade.cancelled`        | player          | The offering city withdraws                     | `offerId`                                                                     |
 | `trade.expired`          | system          | An open offer runs out of time                  | `offerId`                                                                     |
@@ -309,4 +314,4 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                           |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                      |
 | `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                            |
-| `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                          |
+| `action.invalid`         | player, teacher | A message fails validation (EVT-042)            | none                                                                          |

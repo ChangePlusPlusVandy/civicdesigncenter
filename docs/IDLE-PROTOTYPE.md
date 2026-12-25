@@ -21,14 +21,21 @@ This prototype keeps the commons lesson and changes the rest:
 
 - **One money.** Coins come from taxes, which happy residents pay.
 - **Goods with jobs.** Food grows the population. Wood and clay build and
-  upgrade. Copper unlocks level 2 and 3.
+  upgrade. Copper unlocks level 2 and 3. A city stores up to 150 of each
+  good; a market buy or an accepted trade that would overfill either city
+  is refused, so no goods are lost.
 - **Idle production.** Buildings produce every tick (2 s at ×1) while students
   build, upgrade and trade, so nobody waits for a turn.
 - **Visible happiness.** It's a list of reasons, like "+10 Plenty of food" or
   "−6 Pollution", never a formula.
 - **Teacher-run seasons.** A season ends with a **Town Meeting**: each city
   votes on rules (River Protection, Clean Air Act, Forest Reserve, Shared Park
-  Fund, Free Trade), and passed rules change the game for everyone.
+  Fund, Free Trade), and passed rules change the game for everyone. Ending
+  the game during a meeting closes it without a result.
+- **A class market.** Cities buy and sell goods for coins. Prices rise as
+  the market runs low. A buy is priced at the stock it leaves behind and a
+  sale at the stock it makes, so buying and selling straight back always
+  costs coins.
 - **Several ways to win.** Biggest, Happiest, Greenest and Best Trader, plus a
   shared Region Health bar.
 
@@ -65,7 +72,9 @@ spec in `packages/idle/src/map.ts`.
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
   upgraded, traded, used the market, voted, reflected), and a feed like "Ana
-  built a Farm". Names reach only teammates and the teacher; the research log
+  built a Farm". Names reach only teammates and the teacher: other cities
+  and the projector see no names, and an event about a city carries a name
+  only when the student who caused it is on that city. The research log
   stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
@@ -122,11 +131,13 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 1. A client sends `{ clientActionId, intent }` and gets an ack. The server
    validates every message with zod before the engine sees it (ARCH-081):
    anything malformed is rejected as `BAD_REQUEST` and logged as
-   `action.invalid` without what was sent. Messages over 16 KB close the
-   connection. An error inside the engine fails that action with `INTERNAL`
-   instead of stopping the server.
+   `action.invalid` without what was sent; this includes a teacher's roster
+   change. Messages over 16 KB close the connection. An error inside the
+   engine fails that action with `INTERNAL` instead of stopping the server,
+   and the attempt is logged as rejected with `INTERNAL`.
 2. Every change broadcasts a full, versioned projection per audience:
    - **Player:** their own city in full, other cities' public faces only.
+     A trade's event reaches them without the other city's coins and goods.
    - **Teacher:** everything, plus the roster.
    - **Projector:** public information only.
 3. Retried actions are deduplicated. The client keeps one `clientActionId`
@@ -166,11 +177,32 @@ server exits with a message. Saves happen at most once a second per changed
 game and on shutdown, in batches of 1,000 log rows. A failed save keeps its
 rows and retries them on the next save. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
-teacher to resume. Tokens are stored only as SHA-256 hashes.
+teacher to resume. An ended game comes back as it was, so the teacher can
+still read its log and download its data; it doesn't tick and nobody can
+join it. Tokens are stored only as SHA-256 hashes.
 
 The drivers match the main schema PR (PR #80); the tables are prefixed
 `sandbox_` and created idempotently, so they don't touch that schema or its
 migrations. Folding them into Drizzle later is a table move.
+
+## Limits
+
+The sandbox shares the server process with the classroom game, so one
+client can't use it all up (`SANDBOX_LIMITS` in `sandbox/index.ts`,
+ARCH-097 – ARCH-099):
+
+| Limit                         | Value | Over it              |
+| ----------------------------- | ----- | -------------------- |
+| New games per IP per minute   | 10    | 429 `TOO_MANY_TRIES` |
+| Join requests per IP per min. | 120   | 429 `TOO_MANY_TRIES` |
+| Games on the server           | 200   | 503 `SERVER_FULL`    |
+| Games one IP holds at once    | 20    | 429 `TOO_MANY_TRIES` |
+| Students in one game          | 60    | 409 `GAME_FULL`      |
+
+A school is often one IP address, so the join limit allows several classes
+joining at once. Games idle for 12 hours are removed before the game
+limits are checked. Who created a game is kept in memory only, never saved,
+so games restored after a restart count against no address.
 
 ## Running and testing
 

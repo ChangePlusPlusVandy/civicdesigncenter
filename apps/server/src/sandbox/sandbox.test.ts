@@ -19,7 +19,7 @@ import {
   type SocketAuth,
 } from "@cs/idle";
 import { createApp } from "../app.ts";
-import { Sandbox } from "./index.ts";
+import { Sandbox, type SandboxOptions } from "./index.ts";
 
 interface Harness {
   sandbox: Sandbox;
@@ -39,8 +39,11 @@ afterEach(async () => {
   open.harness = undefined;
 });
 
-async function start(tickMs = 0): Promise<Harness> {
-  const sandbox = new Sandbox({ tickMs });
+async function start(
+  tickMs = 0,
+  options: Omit<SandboxOptions, "tickMs"> = {},
+): Promise<Harness> {
+  const sandbox = new Sandbox({ ...options, tickMs });
   const server = createServer(createApp({ sandbox }));
   sandbox.attach(server);
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -247,6 +250,88 @@ describe("sandbox over sockets", () => {
     }
     await ana.waitFor((p) => p.market.copper.stock === 97);
     expect(ana.state.market.copper.buy).toBeGreaterThanOrEqual(before);
+  });
+
+  it("keeps the proposing city's holdings and names away from the other team", async () => {
+    const h = await start();
+    const { code, teacherToken, teacher, students, joined } = await classroom(
+      h,
+      ["Ana", "Ben"],
+    );
+    await teacher.act({ type: "start" });
+    const [ana, ben] = students as [Client, Client];
+    await ben.waitFor((p) => p.phase === "running");
+    const anaCoins = ana.state.myCity?.coins;
+
+    await ana.act({
+      type: "proposeTrade",
+      payload: {
+        to: joined[1]?.cityId ?? "green",
+        give: { wood: 5 },
+        get: { coins: 8 },
+      },
+    });
+    const offer = (
+      await ben.waitFor((p) => p.offers.some((o) => o.status === "open"))
+    ).offers[0];
+    await ben.act({
+      type: "acceptTrade",
+      payload: { offerId: offer?.id ?? "" },
+    });
+
+    // The teacher gets the full row: both cities' holdings before the swap.
+    await teacher.waitFor(() =>
+      teacher.events.some((e) => e.type === "trade.accepted"),
+    );
+    const full = teacher.events.find((e) => e.type === "trade.accepted");
+    expect(full?.payload).toMatchObject({
+      fromBefore: { coins: anaCoins },
+      toBefore: expect.any(Object),
+    });
+    // Ana's city reached "first-trade" by Ben's action; the teacher sees who.
+    expect(
+      teacher.events.find(
+        (e) => e.type === "goal.achieved" && e.city === joined[0]?.cityId,
+      )?.actorName,
+    ).toBe("Ben");
+
+    // Ben's team gets the trade without Ana's coins and goods.
+    await ben.waitFor(() =>
+      ben.events.some((e) => e.type === "trade.accepted"),
+    );
+    const live = ben.events.find((e) => e.type === "trade.accepted");
+    expect(live?.payload).toHaveProperty("offer");
+    expect(live?.payload).not.toHaveProperty("fromBefore");
+    expect(live?.payload).not.toHaveProperty("toBefore");
+    expect(live?.actorName).toBe("Ben");
+
+    // Ana's team sees its goal, but not the name of the student who caused it.
+    await ana.waitFor(() => ana.events.some((e) => e.type === "goal.achieved"));
+    const goal = ana.events.find((e) => e.type === "goal.achieved");
+    expect(goal?.city).toBe(joined[0]?.cityId);
+    expect(goal?.actorName).toBeUndefined();
+    expect(JSON.stringify(ana.events)).not.toContain("Ben");
+
+    // The same holds for the recent events sent on connecting.
+    const benAgain = await connect(h, { code, token: joined[1]?.token ?? "" });
+    await benAgain.waitFor(() =>
+      benAgain.events.some((e) => e.type === "trade.accepted"),
+    );
+    expect(
+      benAgain.events.find((e) => e.type === "trade.accepted")?.payload,
+    ).not.toHaveProperty("fromBefore");
+    const anaAgain = await connect(h, { code, token: joined[0]?.token ?? "" });
+    await anaAgain.waitFor(() =>
+      anaAgain.events.some((e) => e.type === "goal.achieved"),
+    );
+    expect(JSON.stringify(anaAgain.events)).not.toContain("Ben");
+    const teacherAgain = await connect(h, { code, token: teacherToken });
+    await teacherAgain.waitFor(() =>
+      teacherAgain.events.some((e) => e.type === "trade.accepted"),
+    );
+    expect(
+      teacherAgain.events.find((e) => e.type === "trade.accepted")?.payload,
+    ).toHaveProperty("fromBefore");
   });
 
   it("holds a Town Meeting and everyone sees the result", async () => {
@@ -479,8 +564,11 @@ describe("sandbox over sockets", () => {
       })
     ).json()) as LoggedEvent[];
     const invalid = rows.filter((row) => row.type === "action.invalid");
-    expect(invalid).toHaveLength(6);
+    // Five bad intents, the null message and the teacher's typo'd change
+    // (EVT-042).
+    expect(invalid).toHaveLength(7);
     expect(invalid.every((row) => row.errorCode === "BAD_REQUEST")).toBe(true);
+    expect(invalid.filter((row) => row.actor === "teacher")).toHaveLength(1);
     const dump = JSON.stringify(rows);
     expect(dump).not.toContain("junk");
     expect(dump).not.toContain("__proto__");
@@ -616,5 +704,124 @@ describe("sandbox over sockets", () => {
     await teacher.act({ type: "setSpeed", payload: { speed: 4 } });
     await teacher.act({ type: "resume" });
     await ana.waitFor((p) => p.tick >= paused + 8, 1500);
+  });
+});
+
+describe("sandbox limits", () => {
+  it("limits new games per address per minute (ARCH-097)", async () => {
+    let now = 0;
+    const h = await start(0, {
+      limits: { createsPerMinute: 2 },
+      now: () => now,
+    });
+    for (let i = 0; i < 2; i++) {
+      expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    }
+    expect(await post(h, "/games", { cityCount: 2 })).toEqual({
+      status: 429,
+      body: {
+        error: "TOO_MANY_TRIES",
+        message: "Too many tries. Wait a minute, then try again.",
+      },
+    });
+    now += 60_000;
+    expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+  });
+
+  it("limits join requests per address per minute (ARCH-097)", async () => {
+    const h = await start(0, { limits: { joinsPerMinute: 3 } });
+    const { body } = await post<CreateGameResponse>(h, "/games", {
+      cityCount: 2,
+    });
+    for (const name of ["Ana", "Ben"]) {
+      const joined = await post(h, `/games/${body.code}/join`, { name });
+      expect(joined.status).toBe(201);
+    }
+    // Guessing codes counts too.
+    expect((await post(h, "/games/ZZZZZ/join", { name: "Cy" })).status).toBe(
+      404,
+    );
+    const limited = await post<{ error: string }>(
+      h,
+      `/games/${body.code}/join`,
+      { name: "Dee" },
+    );
+    expect(limited.status).toBe(429);
+    expect(limited.body.error).toBe("TOO_MANY_TRIES");
+  });
+
+  it("caps the games held at once (ARCH-098)", async () => {
+    const h = await start(0, { limits: { maxRooms: 2 } });
+    for (let i = 0; i < 2; i++) {
+      expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    }
+    const refused = await post<{ error: string; message: string }>(
+      h,
+      "/games",
+      { cityCount: 2 },
+    );
+    expect(refused.status).toBe(503);
+    expect(refused.body.error).toBe("SERVER_FULL");
+    expect(h.sandbox.rooms.size).toBe(2);
+  });
+
+  it("caps the games one address holds at once (ARCH-098)", async () => {
+    const h = await start(0, { limits: { maxRoomsPerClient: 2 } });
+    const codes: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const made = await post<CreateGameResponse>(h, "/games", {
+        cityCount: 2,
+      });
+      expect(made.status).toBe(201);
+      codes.push(made.body.code);
+    }
+    // Under the per-minute limit, but holding its share of the server.
+    const refused = await post<{ error: string }>(h, "/games", {
+      cityCount: 2,
+    });
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toBe("TOO_MANY_TRIES");
+    expect(h.sandbox.rooms.size).toBe(2);
+
+    // A game swept out after 12 idle hours frees a slot.
+    const old = h.sandbox.rooms.get(codes[0] ?? "");
+    if (!old) throw new Error("no room");
+    old.lastActivity = Date.now() - 13 * 60 * 60 * 1000;
+    expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    expect(h.sandbox.rooms.has(codes[0] ?? "")).toBe(false);
+  });
+
+  it("caps the students in one game (ARCH-099)", async () => {
+    const h = await start(0, { limits: { maxPlayersPerRoom: 2 } });
+    const { body } = await post<CreateGameResponse>(h, "/games", {
+      cityCount: 2,
+    });
+    for (const name of ["Ana", "Ben"]) {
+      const joined = await post(h, `/games/${body.code}/join`, { name });
+      expect(joined.status).toBe(201);
+    }
+    const full = await post<{ error: string }>(h, `/games/${body.code}/join`, {
+      name: "Cy",
+    });
+    expect(full.status).toBe(409);
+    expect(full.body.error).toBe("GAME_FULL");
+  });
+
+  it("allows a real class by default", async () => {
+    const h = await start();
+    expect(h.sandbox.limits).toEqual({
+      createsPerMinute: 10,
+      joinsPerMinute: 120,
+      maxRooms: 200,
+      maxRoomsPerClient: 20,
+      maxPlayersPerRoom: 60,
+    });
+    const { teacher, joined } = await classroom(
+      h,
+      Array.from({ length: 35 }, (_, i) => `Student ${i + 1}`),
+    );
+    expect(joined.every((j) => j.token)).toBe(true);
+    // The joins broadcast one after another; wait for the last.
+    await teacher.waitFor((p) => p.roster?.length === 35);
   });
 });

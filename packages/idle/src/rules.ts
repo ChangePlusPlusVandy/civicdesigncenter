@@ -405,7 +405,7 @@ function marketOrder(
       `Trade between 1 and ${MARKET.maxPerOrder} at a time.`,
     );
   }
-  const price = marketPrice(state, good);
+  const price = marketPrice(state, good, amount);
   const stock = state.market[good];
 
   if (side === "buy") {
@@ -527,6 +527,23 @@ function acceptTrade(
   if (!canAfford(city, offer.get)) {
     return fail("CANT_AFFORD", `You need more ${missing(city, offer.get)}.`);
   }
+  // Storage would clamp the extra away, so a swap that overfills either
+  // city is refused instead of destroying goods.
+  const takerFull = overfilled(city, offer.get, offer.give);
+  if (takerFull) {
+    return fail(
+      "STORAGE_FULL",
+      `Your storage can't hold that much ${takerFull}. Use or sell some first.`,
+    );
+  }
+  // Naming the good or the city here would tell the accepter what the other
+  // city holds (ARCH-024), so this refusal stays neutral.
+  if (overfilled(giver, offer.give, offer.get)) {
+    return fail(
+      "STORAGE_FULL",
+      "This trade can't go through right now. Try a different offer.",
+    );
+  }
 
   const giverAfter = {
     ...applyBundle(applyBundle(giver, offer.give, -1), offer.get, 1),
@@ -560,6 +577,19 @@ function acceptTrade(
     events.push(...checked.events);
   }
   return ok(next, events);
+}
+
+// The first good that would end up over the storage cap after the city pays
+// `out` and receives `incoming`, or undefined if everything fits.
+function overfilled(
+  city: CityState,
+  out: Bundle,
+  incoming: Bundle,
+): Good | undefined {
+  return GOODS.find((good) => {
+    const after = city.goods[good] - (out[good] ?? 0) + (incoming[good] ?? 0);
+    return after > STORAGE_CAP && after > city.goods[good];
+  });
 }
 
 function closeTrade(
@@ -709,7 +739,10 @@ function teacherAction(state: IdleState, intent: Intent): ReduceResult {
     case "end":
       if (state.phase === "ended")
         return fail("WRONG_PHASE", "The game already ended.");
-      return ok(phase("ended"), [event("game.ended", { reason: "teacher" })]);
+      // Ending during a Town Meeting closes it without a vote result.
+      return ok({ ...phase("ended"), meeting: null }, [
+        event("game.ended", { reason: "teacher" }),
+      ]);
     default:
       return fail("NOT_ALLOWED", `Teachers can't ${intent.type}.`);
   }
