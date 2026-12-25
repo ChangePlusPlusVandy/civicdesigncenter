@@ -17,9 +17,10 @@ export interface ScatterSpot {
   turn: number;
   // 0–1, picks a colour from the kind's palette.
   shade: number;
-  // The tile it stands on (y * MAP_WIDTH + x), or -1 outside city plots,
-  // where nothing is ever built.
-  plotTile: number;
+  // The tile it stands on (y * MAP_WIDTH + x), and whether that's in a city
+  // plot.
+  tile: number;
+  inPlot: boolean;
 }
 
 export type ScatterKind = "tufts" | "shrubs" | "stones";
@@ -53,7 +54,6 @@ function scatterFor(map: GameMap, terrain: TerrainData): Scatter {
   for (const tile of map.tiles) {
     const [cx, cz] = toWorld(tile.x, tile.y);
     const inPlot = map.cityAt(tile.x, tile.y) !== undefined;
-    const plotTile = inPlot ? tile.y * MAP_WIDTH + tile.x : -1;
     const grows = tile.kind === "grass" || tile.kind === "woods";
     // Every tile draws the same count of random numbers, whatever grows, so
     // one tile's rules never shift another tile's scatter.
@@ -87,7 +87,8 @@ function scatterFor(map: GameMap, terrain: TerrainData): Scatter {
         scale: 0.7 + roll[3]! * 0.6,
         turn: roll[4]! * Math.PI * 2,
         shade: roll[5]!,
-        plotTile,
+        tile: tile.y * MAP_WIDTH + tile.x,
+        inPlot,
         rank: roll[6]!,
       });
     }
@@ -119,9 +120,9 @@ export function scatterOf(map: GameMap): Scatter {
   return scatter;
 }
 
-// The spots to draw: the first `limit`, minus any on a plot tile that holds
-// a building. `occupied` null means the buildings aren't known, so no plot
-// tile gets any.
+// The spots to draw: the first `limit`, minus any on a tile that holds a
+// building or a project's site. `occupied` null means the buildings aren't
+// known, so no plot tile gets any.
 export function visibleSpots(
   spots: readonly ScatterSpot[],
   limit: number,
@@ -129,14 +130,12 @@ export function visibleSpots(
 ): ScatterSpot[] {
   return spots
     .slice(0, limit)
-    .filter(
-      (spot) =>
-        spot.plotTile < 0 ||
-        (occupied !== null && !occupied.has(spot.plotTile)),
+    .filter((spot) =>
+      occupied === null ? !spot.inPlot : !occupied.has(spot.tile),
     );
 }
 
-// Plot tiles holding a building, as y * MAP_WIDTH + x.
+// Tiles something is built on, as y * MAP_WIDTH + x.
 export function occupiedTiles(
   buildings: Iterable<{ x: number; y: number }>,
 ): Set<number> {

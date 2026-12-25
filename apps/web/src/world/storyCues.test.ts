@@ -5,6 +5,7 @@ import {
   SMOG_FULL,
   SMOG_START,
   cityStory,
+  hazeRect,
   homeFill,
   puffAt,
   puffBudget,
@@ -14,6 +15,7 @@ import {
   smogLevel,
   sootLevel,
   styleFor,
+  tagHint,
   tone,
   variantOf,
   windowGlow,
@@ -124,6 +126,35 @@ describe("cityStory", () => {
       icon: "💨",
       text: "Smog and soot: high pollution",
     });
+  });
+});
+
+describe("tagHint", () => {
+  it("shows one hint, the first, and only on the viewer's own city", () => {
+    const red = {
+      ...town({ pollution: 30, happiness: 10 }),
+      id: "red" as const,
+    };
+    expect(cityStory(red).hints.length).toBeGreaterThan(1);
+    expect(tagHint(red, "red")?.text).toBe("Smog and soot: high pollution");
+    expect(tagHint(red, "blue")).toBeUndefined();
+    // The projector and the teacher console.
+    expect(tagHint(red, undefined)).toBeUndefined();
+  });
+});
+
+describe("hazeRect", () => {
+  it("spreads past a plot but never past the map's edge", () => {
+    const inland = hazeRect({ x: 5, y: 2, width: 4, height: 4 });
+    expect(inland.x1 - inland.x0).toBeCloseTo(5.4);
+    expect([inland.u0, inland.u1]).toEqual([0, 1]);
+    // 12 South, in the map's corner: cut at the edges, with the texture's
+    // middle still on the plot's.
+    const corner = hazeRect({ x: 0, y: 12, width: 4, height: 4 });
+    expect(corner.x0).toBe(-8);
+    expect(corner.z1).toBe(8);
+    const middle = (0.5 - corner.u0) / (corner.u1 - corner.u0);
+    expect(corner.x0 + middle * (corner.x1 - corner.x0)).toBeCloseTo(-6);
   });
 });
 

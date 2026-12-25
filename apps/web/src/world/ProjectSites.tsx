@@ -7,7 +7,7 @@ import { useContext, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { PROJECTS, type ProjectId, type ProjectView } from "@cs/idle";
-import { constructionStage, risenShare } from "./construction";
+import { constructionStage, risenShare, siteShows } from "./construction";
 import { Box, Cone, Cylinder, Roof } from "./parts";
 import { MapContext, MotionContext, toWorld } from "./scene";
 import { terrainOf } from "./terrainField";
@@ -124,10 +124,21 @@ function TramStop() {
         position={[0, 0.34, -0.22]}
         color="#3f9a5a"
       />
+      {/* It moves every frame, so it casts no shadow (shadowsFollowMotion). */}
       <group ref={tram} position={[0, 0.02, 0.12]}>
-        <Box size={[0.5, 0.2, 0.2]} color="#d9574a" />
-        <Box size={[0.42, 0.07, 0.21]} position={[0, 0.1, 0]} color="#f4efe4" />
-        <Box size={[0.02, 0.1, 0.02]} position={[0, 0.2, 0]} color={STEEL} />
+        <Box size={[0.5, 0.2, 0.2]} color="#d9574a" shadow={false} />
+        <Box
+          size={[0.42, 0.07, 0.21]}
+          position={[0, 0.1, 0]}
+          color="#f4efe4"
+          shadow={false}
+        />
+        <Box
+          size={[0.02, 0.1, 0.02]}
+          position={[0, 0.2, 0]}
+          color={STEEL}
+          shadow={false}
+        />
       </group>
     </group>
   );
@@ -239,13 +250,25 @@ function Crane() {
   return (
     <group position={[0.42, 0, 0.42]}>
       <Box size={[0.06, 1.25, 0.06]} color={CRANE} />
+      {/* It turns every frame, so it casts no shadow (shadowsFollowMotion). */}
       <group ref={jib} position={[0, 1.25, 0]}>
-        <Box size={[0.9, 0.05, 0.05]} position={[-0.3, 0, 0]} color={CRANE} />
-        <Box size={[0.12, 0.1, 0.1]} position={[0.2, -0.02, 0]} color={STEEL} />
+        <Box
+          size={[0.9, 0.05, 0.05]}
+          position={[-0.3, 0, 0]}
+          color={CRANE}
+          shadow={false}
+        />
+        <Box
+          size={[0.12, 0.1, 0.1]}
+          position={[0.2, -0.02, 0]}
+          color={STEEL}
+          shadow={false}
+        />
         <Box
           size={[0.08, 0.08, 0.08]}
           position={[0, 0.02, 0]}
           color="#f4efe4"
+          shadow={false}
         />
         <Box
           size={[0.01, 0.4, 0.01]}
@@ -257,6 +280,7 @@ function Crane() {
           size={[0.05, 0.04, 0.05]}
           position={[-0.6, -0.44, 0]}
           color={STEEL}
+          shadow={false}
         />
       </group>
     </group>
@@ -317,9 +341,7 @@ function Site({ project, color }: { project: ProjectView; color: string }) {
   const [x, z] = toWorld(project.site.x, project.site.y);
   // Shared sites stand on open land, which the terrain shapes: sit on it.
   const ground = terrainOf(map).heightAt(x, z);
-  // Town plots stay empty until their city starts paying; shared ones show
-  // a sign from the start so the class knows something is planned.
-  if (stage === "planned" && project.owner) return null;
+  if (!siteShows(project)) return null;
   const risen = risenShare(project.progress);
   return (
     <group position={[x, ground, z]}>

@@ -77,16 +77,18 @@ spec in `packages/idle/src/map.ts`.
 so every device draws the same landscape. The terrain never changes a
 cell:
 
-| Rule           | Value                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Flat ground    | Every plot and the skyline sit at the tile tops (y = 0), so buildings, fences and markers stand where they did.                      |
-| Water and land | Every water cell's centre lies under the water's surface and every land cell's centre above it; shorelines wander under half a cell. |
-| Relief         | Hills rise at most 0.11 world units, highest in the woods, and dip at most 0.09 (0.15 at the island's rim).                          |
-| Decoration     | Grass tufts, shrubs and stones (`terrainScatter.ts`) grow only on grass and woods; woods get no extra trees and plots only tufts.    |
-| Built cells    | Tufts grow on a plot cell only while the scene knows it holds no building, and clear when something is built there.                  |
-| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 on a device with 4 or fewer CPU cores or a short screen side under 720 px.           |
-| Water          | Ripples move on the GPU at a frame-rate-independent pace and hold still with reduced motion.                                         |
-| Picking        | A tap selects the cell drawn under it, picked on the flat tile-top plane (the water's surface for water cells).                      |
+| Rule           | Value                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flat ground    | Every plot and the skyline sit at the tile tops (y = 0), so buildings and fences stand where they did.                                       |
+| Water and land | Every water cell's centre lies under the water's surface and every land cell's centre above it; shorelines wander under half a cell.         |
+| Relief         | Hills rise at most 0.11 world units, highest in the woods, and dip at most 0.09 (0.15 at the island's rim).                                  |
+| Plot tiles     | Each plot tile is one even shade, light and dark in turn like a chessboard, so students can count them.                                      |
+| Markers        | The hover highlight and the selection frame sit above the highest ground on their cell, so no hill hides part of them.                       |
+| Decoration     | Grass tufts, shrubs and stones (`terrainScatter.ts`) grow only on grass and woods; woods get no extra trees and plots only tufts.            |
+| Built cells    | Tufts grow on a plot cell only while the scene knows it holds no building. Any cell clears when a building or a project's site stands on it. |
+| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 on a device with 4 or fewer CPU cores or a short screen side under 720 px.                   |
+| Water          | Ripples move on the GPU at a frame-rate-independent pace and hold still with reduced motion.                                                 |
+| Picking        | A tap selects the cell drawn under it, picked on the flat tile-top plane (the water's surface for water cells).                              |
 
 `terrainField.test.ts` checks the flat ground, water and land, decoration and built-cell rules on every map. Each kind of
 decoration is one instanced draw call, and the ground is one mesh built
@@ -466,17 +468,21 @@ and its thresholds, and `storyCues.test.ts` checks them.
 | Boarded-up windows on about half the dark ones                                       | Happiness                              | Below 25                                                                  |
 | Flower boxes, door awnings and café tables on the square                             | Happiness and pollution                | Happiness ≥ 75 (😄) and pollution 8 or less                               |
 | Timber-framed cottages, then brick, then stone with wide glass and metal roofs       | A home's level (its ★)                 | Levels 1, 2 and 3                                                         |
-| A `💨 pollutes` mark on a building's badge                                           | The building makes pollution and runs  | Clay pits and copper mines with status `ok`                               |
+| A `💨` mark on a building's badge                                                    | The building makes pollution and runs  | Clay pits and copper mines with status `ok`                               |
 
-- **Hints by the city's name.** Each visible cue that comes from pollution,
-  happiness or full homes adds one line above the city's name tag, such as
+- **A hint by the city's name.** A student's own city shows at most one line
+  above its name tag, naming the number behind its most pressing cue, such as
   "💨 Smog and soot: high pollution" or "🧺 Washing out: homes are full".
-  `MapTag` takes them as `hints`; `WorldCanvas` passes `cityStory(city).hints`
-  once wired (follow-up: `WorldCanvas.tsx` is outside this change).
+  Pollution comes first, then happiness, then full homes. Other cities show
+  no hint, and the teacher console and the projector show none, so labels
+  don't cover the map.
+- **Where a student can build stays clear.** While placing, the green and red
+  cells and the dots on them are drawn over the haze and take no colour from
+  the light or weather. The red is also darker than the green, for students
+  who can't tell the two hues apart. The haze ends at the map's edge.
 - **Windows in the season's light.** Lit windows glow brighter in the golden
   and cool seasons and fade with the light over about 2.4 s (at once with
-  reduced motion). `Settlements` takes the season as `season`; until
-  `WorldCanvas` passes it, windows keep the first season's glow.
+  reduced motion).
 - **Looks, not rules.** Each building gets one of 4 small colour variants from
   its ID, so every device draws the same city. Materials have a roughness and
   metalness per surface (plaster, brick, tile, wood, glass, metal), and the
@@ -634,7 +640,8 @@ When the last of the price is paid, the project is built for good.
   shows a foundation; from a third of the price it shows scaffolding and a
   tower crane, with the building rising inside as payments come in; when
   paid, the finished landmark. The crane turns slowly and the finished
-  tram glides, but both stay still with reduced motion.
+  tram glides, but both stay still with reduced motion. Neither casts a
+  shadow, because the game map redraws shadows only when the world changes.
 - **A big moment.** When a project is finished, a title card names it and
   what it does: on the projector for shared projects (with a short sting),
   and on students' devices for shared projects and their own city's.

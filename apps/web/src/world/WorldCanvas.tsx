@@ -96,7 +96,7 @@ import { Settlements } from "./Settlements";
 import { CoverageRings } from "./CoverageRings";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
 import { WorldLife } from "./WorldLife";
-import { cityStory } from "./storyCues";
+import { tagHint } from "./storyCues";
 
 // Locked, angled orthographic camera: 45° around the map, 55° down. Steep
 // enough that every tile stays easy to read and tap, shallow enough to show
@@ -471,7 +471,11 @@ function InteractiveCamera({
 // that produced something on the last tick (re-keyed by tick to replay).
 // Names floating over each city, the river and woods, and landmarks, so
 // students know who they're trading with and what they share.
-function mapLabels(map: GameMap, cities: PublicCity[]): Label[] {
+function mapLabels(
+  map: GameMap,
+  cities: PublicCity[],
+  myCityId: CityId | undefined,
+): Label[] {
   const labels: Label[] = cities.map((city) => {
     const { plot } = map.cityInfo(city.id);
     const [x, z] = toWorld(plot.x + (plot.width - 1) / 2, plot.y);
@@ -483,7 +487,7 @@ function mapLabels(map: GameMap, cities: PublicCity[]): Label[] {
         <MapTag
           text={city.name}
           color={city.color}
-          hints={cityStory(city).hints}
+          hint={tagHint(city, myCityId)}
         />
       ),
     };
@@ -948,7 +952,7 @@ export function WorldCanvas({
   const map = getMap(mapId);
   const labels = useMemo(
     () => [
-      ...(interactive ? mapLabels(map, cities) : []),
+      ...(interactive ? mapLabels(map, cities, myCityId) : []),
       ...cityLabels(cities, myCityId, tick, animate),
       ...landLabels(map, cities, myCityId),
     ],
@@ -1016,6 +1020,7 @@ export function WorldCanvas({
               )}
               <Terrain
                 cities={cities}
+                projects={projects}
                 commons={commons}
                 onTileHover={interactive ? onTileHover : undefined}
                 onTileClick={interactive ? onTileClick : undefined}

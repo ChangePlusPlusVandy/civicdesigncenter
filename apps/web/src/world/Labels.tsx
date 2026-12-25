@@ -44,9 +44,7 @@ export function Badge({ building }: { building: Building }) {
             {"★".repeat(building.level)}
           </span>
         ) : null}
-        {smoking ? (
-          <span className="text-muted-foreground">💨 pollutes</span>
-        ) : null}
+        {smoking ? <span>💨</span> : null}
       </span>
       {problem ? (
         <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
@@ -74,18 +72,18 @@ export function Popup({ building }: { building: Building }) {
 }
 
 // A name floating over the map: a city, the river or woods, or a landmark.
-// A city's tag can carry hints naming the number behind what its town looks
-// like ("💨 Smog and soot: high pollution"; cityStory in storyCues.ts).
+// A city's tag can carry a hint naming the number behind what its town looks
+// like ("💨 Smog and soot: high pollution"; tagHint in storyCues.ts).
 export function MapTag({
   text,
   color,
   kind = "city",
-  hints,
+  hint,
 }: {
   text: string;
   color?: string;
   kind?: "city" | "nature" | "landmark";
-  hints?: StoryHint[];
+  hint?: StoryHint;
 }) {
   if (kind === "nature") {
     return (
@@ -108,20 +106,12 @@ export function MapTag({
       {text}
     </span>
   );
-  if (!hints?.length) return tag;
-  // Hints stack above the name, away from the city's own badges.
+  if (!hint) return tag;
   return (
     <span className="relative block">
       {tag}
-      <span className="absolute bottom-full left-1/2 mb-0.5 flex -translate-x-1/2 flex-col items-center gap-0.5">
-        {hints.map((hint) => (
-          <span
-            key={hint.text}
-            className="whitespace-nowrap rounded-full bg-foreground/80 px-1.5 py-0.5 text-[11px] font-semibold text-background shadow"
-          >
-            <span aria-hidden="true">{hint.icon}</span> {hint.text}
-          </span>
-        ))}
+      <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground/80 px-1.5 py-0.5 text-[11px] font-semibold text-background shadow">
+        <span aria-hidden="true">{hint.icon}</span> {hint.text}
       </span>
     </span>
   );

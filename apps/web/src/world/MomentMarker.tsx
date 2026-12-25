@@ -85,6 +85,8 @@ export function MomentMarker({
           color="#e2ad2c"
           emissive="#8a5a00"
           sides={4}
+          // It bobs every frame (shadowsFollowMotion).
+          shadow={false}
         />
       </group>
       {/* A larger, invisible target so a finger can hit it. */}

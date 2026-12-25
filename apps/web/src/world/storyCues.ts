@@ -9,9 +9,14 @@ import {
   GROWTH_MIN_HAPPINESS,
   LEVEL_HOUSING,
   MAX_LEVEL,
+  MAP_HEIGHT,
+  MAP_WIDTH,
   type Building,
+  type CityId,
+  type Plot,
   type PublicCity,
 } from "@cs/idle";
+import { toWorld } from "./scene";
 
 const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1);
 
@@ -116,6 +121,39 @@ export function cityStory(
     crowded,
     hints,
   };
+}
+
+// The one hint a city's name tag shows: the most pressing, and only for the
+// viewer's own city, so labels don't cover the map. The teacher console and
+// the projector have no city of their own and show none.
+export function tagHint(
+  city: Parameters<typeof cityStory>[0] & { id: CityId },
+  myCityId: CityId | undefined,
+): StoryHint | undefined {
+  return city.id === myCityId ? cityStory(city).hints[0] : undefined;
+}
+
+// How far the haze reaches past the plot, as a share of the plot's size.
+const HAZE_SPREAD = 1.35;
+// The haze's draw order: after solid things, before every other see-through
+// one (0).
+export const HAZE_ORDER = -1;
+
+// The haze's rectangle in world units and the part of its round texture (0
+// to 1) that falls on it, cut off at the map's edge.
+export function hazeRect(plot: Plot) {
+  const [left, top] = toWorld(plot.x, plot.y);
+  const cut = (start: number, length: number, mapLength: number) => {
+    const reach = (length * HAZE_SPREAD) / 2;
+    const middle = start + (length - 1) / 2;
+    const from = Math.max(middle - reach, -mapLength / 2);
+    const to = Math.min(middle + reach, mapLength / 2);
+    const share = (at: number) => (at - middle + reach) / (2 * reach);
+    return [from, to, share(from), share(to)] as const;
+  };
+  const [x0, x1, u0, u1] = cut(left, plot.width, MAP_WIDTH);
+  const [z0, z1, v0, v1] = cut(top, plot.height, MAP_HEIGHT);
+  return { x0, x1, z0, z1, u0, u1, v0, v1 };
 }
 
 // How full each home is, 0 to 1, by building id. People fill the city's homes

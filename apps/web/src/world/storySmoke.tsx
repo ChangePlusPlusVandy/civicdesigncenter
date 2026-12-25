@@ -3,12 +3,14 @@
 // high, and a faint haze tint over the whole plot. Everything comes from
 // storyCues.ts; with reduced motion the puffs hold still.
 
-import { useContext, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
+  BufferGeometry,
   CanvasTexture,
   Color,
   DynamicDrawUsage,
+  Float32BufferAttribute,
   InstancedBufferAttribute,
   Matrix4,
   MeshStandardMaterial,
@@ -17,10 +19,12 @@ import {
   Vector3,
   type InstancedMesh,
 } from "three";
-import type { PublicCity } from "@cs/idle";
+import type { Plot, PublicCity } from "@cs/idle";
 import { chimneysOf } from "./storyChimneys";
 import { MapContext, MotionContext, toWorld } from "./scene";
 import {
+  HAZE_ORDER,
+  hazeRect,
   puffAt,
   puffBudget,
   puffsFor,
@@ -71,6 +75,23 @@ function hazeTexture(): CanvasTexture {
   }
   haze = new CanvasTexture(canvas);
   return haze;
+}
+
+// The haze over a plot, flat on the ground: hazeRect, with the texture's
+// middle on the plot's.
+function hazeGeometry(plot: Plot): BufferGeometry {
+  const { x0, x1, z0, z1, u0, u1, v0, v1 } = hazeRect(plot);
+  const shape = new BufferGeometry();
+  shape.setAttribute(
+    "position",
+    new Float32BufferAttribute([x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z1], 3),
+  );
+  shape.setAttribute(
+    "uv",
+    new Float32BufferAttribute([u0, v0, u0, v1, u1, v0, u1, v1], 2),
+  );
+  shape.setIndex([0, 1, 2, 2, 1, 3]);
+  return shape;
 }
 
 interface Stream {
@@ -157,6 +178,9 @@ export function CitySmoke({
   const [x0, z0] = toWorld(plot.x, plot.y);
   const centerX = x0 + (plot.width - 1) / 2;
   const centerZ = z0 + (plot.height - 1) / 2;
+
+  const hazeShape = useMemo(() => hazeGeometry(plot), [plot]);
+  useEffect(() => () => hazeShape.dispose(), [hazeShape]);
 
   const layout = useMemo((): Layout => {
     const all: Stream[] = [];
@@ -252,11 +276,12 @@ export function CitySmoke({
         // as pollution grows, so a smoggy town reads as one from across the
         // room. The buildings carry the soot (storyCues sootLevel).
         <mesh
-          position={[centerX, 0.07, centerZ]}
-          rotation-x={-Math.PI / 2}
-          renderOrder={2}
+          position-y={0.07}
+          geometry={hazeShape}
+          // Drawn before the placement cells and paths, which then show
+          // through it at full strength.
+          renderOrder={HAZE_ORDER}
         >
-          <planeGeometry args={[plot.width * 1.35, plot.height * 1.35]} />
           <meshBasicMaterial
             map={hazeTexture()}
             color="#6e6556"

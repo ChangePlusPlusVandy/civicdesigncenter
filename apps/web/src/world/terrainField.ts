@@ -32,6 +32,9 @@ export interface TerrainData {
   water: Float32Array;
   // Ground height at a world position.
   heightAt(x: number, z: number): number;
+  // The highest ground on tile (x, y), in grid coordinates: where something
+  // as wide as the tile must stand so no hill pokes through it.
+  tileTop(x: number, y: number): number;
   // 1 on a city plot or the skyline, fading to 0 just outside it.
   flatness(x: number, z: number): number;
 }
@@ -45,6 +48,9 @@ const RELIEF: Record<TileKind, number> = {
   water: 0.08,
   downtown: 0,
 };
+
+// How far a plot's light and dark tiles are from its middle shade.
+const CHECKER = 0.05;
 
 const color = (hex: string) => new Color(hex);
 const GROUND: Record<TileKind, Color> = {
@@ -205,16 +211,16 @@ class Field {
     out.copy(GROUND[kind]);
     if (kind === "grass") {
       const patch = fbm(noise, u * 0.3 + 5.1, v * 0.3 + 9.4, 2);
-      out.lerp(LUSH, Math.max(-patch, 0) * 0.8);
-      out.lerp(DRY, smoothstep(0.2, 0.6, patch) * 0.55 * (1 - flat * 0.6));
+      out.lerp(LUSH, Math.max(-patch, 0) * 0.8 * (1 - flat));
+      out.lerp(DRY, smoothstep(0.2, 0.6, patch) * 0.55 * (1 - flat));
     } else if (kind === "woods") {
       out.lerp(WOODS_DARK, (noise(u * 0.7 + 2, v * 0.7 - 5) + 1) * 0.35);
     }
     const city = tile && flat >= 1 ? map.cityAt(tile.x, tile.y) : undefined;
     if (city && tile) {
       out.lerp(SCRATCH.set(city.color), 0.12).offsetHSL(0, -0.05, 0.05);
-      // Each plot tile a shade apart, so students can count tiles.
-      out.multiplyScalar(1 + (hash3(tile.x, tile.y, this.seed) - 0.5) * 0.1);
+      // Light and dark tiles like a chessboard, so students can count them.
+      out.multiplyScalar((tile.x + tile.y) % 2 ? 1 + CHECKER : 1 - CHECKER);
     }
     // Rock shows on slopes, sand along the water.
     out.lerp(ROCK, smoothstep(0.05, 0.2, 1 - up) * 0.7);
@@ -298,7 +304,9 @@ function buildTerrain(map: GameMap, seed: number): TerrainData {
     const up = Math.abs(ny) / Math.sqrt(nx * nx + ny * ny + nz * nz);
     const [u, v] = toGrid((ax + bx + cx) / 3, (az + bz + cz) / 3);
     field.faceColor(u, v, (ay + by + cy) / 3, up, shade);
-    shade.multiplyScalar(1 + (hash3(faceIndex, 7, seed) - 0.5) * 0.07);
+    // Rough ground varies a little; plots stay even, so their tiles show.
+    if (field.flatness(u, v) < 1)
+      shade.multiplyScalar(1 + (hash3(faceIndex, 7, seed) - 0.5) * 0.07);
     pushTriangle(ax, ay, az, bx, by, bz, cx, cy, cz, shade);
   }
 
@@ -359,6 +367,14 @@ function buildTerrain(map: GameMap, seed: number): TerrainData {
     return top + (bottom - top) * dv;
   }
 
+  function tileTop(x: number, y: number): number {
+    let top = -Infinity;
+    for (let j = y * SUBDIVISIONS; j <= (y + 1) * SUBDIVISIONS; j++)
+      for (let i = x * SUBDIVISIONS; i <= (x + 1) * SUBDIVISIONS; i++)
+        top = Math.max(top, heights[j * stride + i]!);
+    return top;
+  }
+
   return {
     seed,
     noise: field.noise,
@@ -366,6 +382,7 @@ function buildTerrain(map: GameMap, seed: number): TerrainData {
     colors,
     water,
     heightAt,
+    tileTop,
     flatness: (x, z) => field.flatness(...toGrid(x, z)),
   };
 }

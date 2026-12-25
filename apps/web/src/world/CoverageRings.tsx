@@ -25,6 +25,32 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+// A flat dot over the placement cells. Those are see-through, so they draw
+// after every solid thing and would cover a solid dot: `order` puts it after
+// them.
+function Dot({
+  radius,
+  color,
+  order,
+}: {
+  radius: number;
+  color: string;
+  order: number;
+}) {
+  return (
+    <mesh renderOrder={order}>
+      <circleGeometry args={[radius, 20]} />
+      <meshBasicMaterial
+        color={color}
+        transparent
+        depthWrite={false}
+        toneMapped={false}
+        fog={false}
+      />
+    </mesh>
+  );
+}
+
 export function CoverageRings() {
   const { rings, spots } = useSyncExternalStore(subscribe, () => marks);
   return (
@@ -45,6 +71,8 @@ export function CoverageRings() {
               transparent
               opacity={0.85}
               depthWrite={false}
+              toneMapped={false}
+              fog={false}
             />
           </mesh>
         );
@@ -52,17 +80,18 @@ export function CoverageRings() {
       {spots.map(({ x, y, tone }) => {
         const [wx, wz] = toWorld(x, y);
         return (
-          <mesh
+          <group
             key={`spot-${x}-${y}`}
             position={[wx, 0.06, wz]}
             rotation-x={-Math.PI / 2}
           >
-            <circleGeometry args={[0.16, 16]} />
-            <meshBasicMaterial
-              color={tone === "good" ? "#22c55e" : "#f97316"}
-              depthWrite={false}
+            <Dot radius={0.2} color="#ffffff" order={1} />
+            <Dot
+              radius={0.15}
+              color={tone === "good" ? "#15803d" : "#f97316"}
+              order={2}
             />
-          </mesh>
+          </group>
         );
       })}
     </group>
