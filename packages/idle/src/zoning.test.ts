@@ -199,7 +199,7 @@ describe("placement preview", () => {
     const city = cityOf([at("house", 5, 5), at("house", 7, 5)]);
     const preview = placementPreview(city, "park", 6, 5);
     expect(preview).toEqual([
-      { source: "Park next door (×2)", stat: "happiness", amount: 4 },
+      { source: "Homes next to parks", stat: "happiness", amount: 4 },
       {
         source: "Reaches 2 homes with no park",
         stat: "happiness",
@@ -207,7 +207,7 @@ describe("placement preview", () => {
       },
     ]);
     expect(preview.map(effectText)).toEqual([
-      "+4 happy from Park next door (×2)",
+      "+4 happy from Homes next to parks",
       "+4 happy from Reaches 2 homes with no park",
     ]);
   });
@@ -215,7 +215,7 @@ describe("placement preview", () => {
   it("warns about a house next to a mine with no park", () => {
     const city = cityOf([at("copper-mine", 4, 5)]);
     expect(placementPreview(city, "house", 5, 5).map(effectText)).toEqual([
-      "−3 happy from Noisy pit or mine next door",
+      "−3 happy from Homes next to pits and mines",
       "−2 happy from No park within 2 steps",
     ]);
   });
@@ -224,8 +224,37 @@ describe("placement preview", () => {
     const city = cityOf([at("farm", 4, 5)]);
     expect(placementPreview(city, "farm", 5, 5).map(effectText)).toEqual([
       "+10% goods from Farm next door shares tools",
-      "+10% goods from Farm next door shares tools",
+      "+10% goods for the building next door",
     ]);
+    // Between two farms: +20% for itself, but only +10% for each of them.
+    const two = cityOf([at("farm", 4, 5), at("farm", 6, 5)]);
+    expect(placementPreview(two, "farm", 5, 5).map(effectText)).toEqual([
+      "+20% goods from Farm next door shares tools (×2)",
+      "+10% goods for each of 2 buildings next door",
+    ]);
+  });
+
+  it("promises exactly the happiness the city would get, caps included", () => {
+    const homes = Array.from({ length: 8 }, (_, i) =>
+      at("house", i % 4, Math.floor(i / 4) * 5),
+    );
+    const mines = [at("copper-mine", 0, 1), at("copper-mine", 1, 1)];
+    const total = (buildings: Building[]) =>
+      zoningHappiness(cityOf(buildings)).reduce((sum, f) => sum + f.value, 0);
+    for (const buildings of [homes, [...homes, ...mines], homes.slice(0, 5)])
+      for (const kind of ["house", "park", "clay-pit"] as const)
+        for (let x = 0; x < 6; x++)
+          for (let y = 1; y < 5; y++) {
+            if (buildings.some((b) => b.x === x && b.y === y)) continue;
+            const promised = placementPreview(cityOf(buildings), kind, x, y)
+              .filter((e) => e.stat === "happiness")
+              .reduce((sum, e) => sum + e.amount, 0);
+            expect(promised).toBe(
+              total([...buildings, at(kind, x, y)]) - total(buildings),
+            );
+          }
+    // All 8 homes are already past the cap, so a 9th changes nothing.
+    expect(placementPreview(cityOf(homes), "house", 5, 2)).toEqual([]);
   });
 
   it("skips neighbors that already count the most they can", () => {

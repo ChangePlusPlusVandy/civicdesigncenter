@@ -556,7 +556,10 @@ The rules are in `packages/idle/src/zoning.ts` and the numbers in
   Happiness from homes' neighbors shows as "Homes next to parks" and "Homes
   next to pits and mines" and is capped at +10 and −10. Food and pollution
   changes are named effects on the building; they multiply with its level,
-  passed policies and diminishing returns.
+  passed policies and diminishing returns. In a block of farms the two
+  together leave the 4th to 6th farm at up to 102% of the usual food and the
+  7th and later at up to 84%. A paused building still counts as a neighbor,
+  for good and for bad.
 
 - **A park nearby (coverage).** A park looks after the homes within 2 steps
   of it, counting along rows and columns (a diamond). Each house with no
@@ -567,7 +570,10 @@ The rules are in `packages/idle/src/zoning.ts` and the numbers in
   dot) or hurt (orange dot) the buildings next door and draws a blue diamond
   around every park's reach (and around the spot under the pointer when
   placing a park). The hint and the spot picker name each effect, such as
-  "+2 happy from Park next door". A building's info lists its effects, and a
+  "+2 happy from Homes next to parks" or "+10% goods for the building next
+  door". Less pollution counts as help. The happiness shown is what the city
+  would really gain or lose, so a reason already at its cap isn't listed. A
+  building's info lists its effects, and a
   selected park shows its ring.
 - **Homes or jobs (demand).** The HUD says what the city needs, from its
   people, homes and worker places: "Need more homes" when every home is full,
