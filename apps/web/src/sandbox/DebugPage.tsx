@@ -15,7 +15,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 // Raw projection and live event log for whoever this browser is in the game
-// (teacher, player, or the public projector view if neither) (#26).
+// (teacher, player, or the public projector view if neither).
 export function DebugPage() {
   const code = normalizeRoomCode(useParams().code) ?? "";
   const [as, setAs] = useState<"auto" | "projector">("auto");

@@ -12,7 +12,6 @@ export { forecast, project } from "./project.ts";
 export { buildingDef, mapOf, placementError, usableFeatures } from "./build.ts";
 export { adjacentCities, wealthOf } from "./resolve.ts";
 export type {
-  PlayerProjection,
   ProjectorProjection,
   Projection,
   TeacherProjection,

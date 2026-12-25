@@ -1,11 +1,11 @@
 # Event log
 
-| Field         | Value                                                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Draft                                                                                                                                                     |
-| Applies to    | `packages/engine` event types, `events` table, event catalog (`packages/shared/src/catalog.ts`), data export (#48); §7: `packages/idle`, `sandbox_events` |
-| Last reviewed | 2026-11-06                                                                                                                                                |
-| Related       | #48, #64, #65, PR #73, PR #74, PR #75, PR #80, [`ARCHITECTURE.md`](ARCHITECTURE.md) §4, [`GAME-RULES.md`](GAME-RULES.md)                                  |
+| Field         | Value                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status        | Draft                                                                                                                                               |
+| Applies to    | `packages/engine` event types, `events` table, event catalog (`packages/shared/src/catalog.ts`), data export; §7: `packages/idle`, `sandbox_events` |
+| Last reviewed | 2026-12-25                                                                                                                                          |
+| Related       | [`ARCHITECTURE.md`](ARCHITECTURE.md) §4, [`GAME-RULES.md`](GAME-RULES.md)                                                                           |
 
 ## 1. Scope
 
@@ -14,7 +14,7 @@ data export: what is logged, the envelope every row carries, the canonical
 enumerations and the payload of each event type. The engine emits payloads
 exactly as specified in §5; the server wraps them in the envelope (§3) and
 validates them against the catalog before writing. The log is research data
-and the input to replay (RULE-004) and export (#48).
+and the input to replay (RULE-004) and export (§5.3).
 
 ## 2. Logging rules
 
@@ -36,7 +36,7 @@ and the input to replay (RULE-004) and export (#48).
 - EVT-008: Events MUST NOT contain personal information. Players appear only
   as pseudonymous `participant_id`s; usernames are never logged.
 - EVT-009: Coverage MUST be at least equivalent to LC2's logger (its live
-  `acts` collection), verified by the logging parity test (#65).
+  `acts` collection), verified by a test that plays a game with every event type.
 - EVT-010: Each payload type has one zod schema in the event catalog. A
   change to a payload shape MUST increment `schema_version`.
 - EVT-011: Payload fields that name a team (`team`, `fromTeam`, `toTeam`,
@@ -165,8 +165,8 @@ scenario or the game state.
 
 ### 5.2 Provisional shapes
 
-These payloads are implemented in the catalog but may change once the game
-design settles them.
+These payloads are Implemented. Their shape is the least certain part of the
+catalog.
 
 | Field                        | Current shape       | Would change if                                                                                     |
 | ---------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |

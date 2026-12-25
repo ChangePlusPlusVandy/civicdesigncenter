@@ -943,7 +943,7 @@ describe("moderation (ARCH-042)", () => {
   });
 });
 
-// #65: one scripted game that emits every type in the catalog. A new type
+// EVT-009: one scripted game that emits every type in the catalog. A new type
 // fails here until the game emits it.
 describe("event log parity (EVT-001, EVT-003)", () => {
   it("emits every catalogued event with a valid payload", async () => {
