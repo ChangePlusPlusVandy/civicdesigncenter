@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { POLICIES } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
@@ -29,6 +29,11 @@ export function ProjectorPage() {
   );
   const { state, error } = useGame(auth);
   const visiting = useTour(state?.cities ?? [], state?.phase === "running");
+  // Whether this page saw the game before it ended (for the finale's fanfare).
+  const [sawPlay, setSawPlay] = useState(false);
+  useEffect(() => {
+    if (state && state.phase !== "ended") setSawPlay(true);
+  }, [state]);
 
   if (error) {
     return (
@@ -66,13 +71,18 @@ export function ProjectorPage() {
             />
           </Suspense>
         </WebGLBoundary>
-        <SeasonCard season={state.season} results={state.meetingResults} />
+        <SeasonCard
+          season={state.season}
+          results={state.meetingResults}
+          sound
+        />
         <MeetingCard ballot={state.meeting?.policyIds ?? null} />
         {state.phase === "ended" ? (
           <FinaleCard
             season={state.season}
             boards={state.leaderboards}
             cities={state.cities}
+            fanfare={sawPlay}
           />
         ) : null}
         {visiting ? (

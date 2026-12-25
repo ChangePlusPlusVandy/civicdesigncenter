@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PolicyId } from "@cs/idle";
 import { SEASON_CARD_MS, ballotLine, meetingOpened } from "./seasonCue";
+import { play } from "./sound";
 
 // On the projector, a title card when the teacher opens a Town Meeting: the
 // moment the class stops building and talks. Same look and timing as the
@@ -21,6 +22,7 @@ export function MeetingCard({
     wasOpen.current = isOpen;
     if (!meetingOpened(before, isOpen)) return;
     setLine(ballotLine(latest.current ?? []));
+    play("meeting");
     const timer = window.setTimeout(() => setLine(null), SEASON_CARD_MS);
     return () => window.clearTimeout(timer);
   }, [isOpen]);

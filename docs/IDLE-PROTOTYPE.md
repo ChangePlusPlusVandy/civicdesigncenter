@@ -99,6 +99,10 @@ spec in `packages/idle/src/map.ts`.
 - **A Town Meeting card.** When the teacher opens a meeting, the projector
   shows "Town Meeting · Time to vote" with the rules on the ballot, like the
   season card, so the class knows to stop and talk.
+- **Stings on the projector.** The projector, usually the room's speakers,
+  plays a short synthesized sting for each new season, each Town Meeting and
+  the finale (the finale's only if the game ended while it was open). Student
+  devices stay quiet for these, so 30 tablets don't all play at once.
 - **A finale.** When the game ends, the projector's camera pulls back over the
   whole region and orbits slowly, and a closing card shows how many seasons
   the class played and who led each leaderboard (every city tied for first is

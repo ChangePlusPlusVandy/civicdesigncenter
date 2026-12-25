@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import type { Leaderboard, PublicCity } from "@cs/idle";
+import { play } from "./sound";
 import { finaleLines, finaleTitle } from "./finale";
 
 // The closing card on the projector when the game ends, over the region as
@@ -8,12 +10,19 @@ export function FinaleCard({
   season,
   boards,
   cities,
+  fanfare = false,
 }: {
   season: number;
   boards: readonly Leaderboard[];
   cities: readonly PublicCity[];
+  // Play the closing fanfare: only when the game ended while the page was
+  // open, not every time a finished game's projector is reopened.
+  fanfare?: boolean;
 }) {
   const lines = finaleLines(boards, cities);
+  useEffect(() => {
+    if (fanfare) play("finale");
+  }, [fanfare]);
   return (
     <section
       aria-labelledby="finale-title"

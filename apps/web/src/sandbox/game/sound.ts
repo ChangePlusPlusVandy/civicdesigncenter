@@ -11,7 +11,11 @@ export type Sound =
   | "error"
   | "notify"
   | "bell"
-  | "warning";
+  | "warning"
+  // The projector's stings for the big moments (cinematic cues).
+  | "season"
+  | "meeting"
+  | "finale";
 
 type Note = [
   frequency: number,
@@ -57,7 +61,34 @@ const SOUNDS: Record<Sound, Note[]> = {
     [440, 0, 0.18, "square"],
     [330, 0.2, 0.25, "square"],
   ],
+  // A rising major chord that rings on: a new chapter.
+  season: [
+    [392, 0, 0.9, "sine"],
+    [494, 0.12, 0.8, "sine"],
+    [587, 0.24, 0.7, "sine"],
+    [784, 0.36, 1.1, "triangle"],
+  ],
+  // Two low knocks, like a gavel.
+  meeting: [
+    [196, 0, 0.16, "triangle"],
+    [196, 0.26, 0.22, "triangle"],
+  ],
+  // A short fanfare that resolves.
+  finale: [
+    [523, 0, 0.18, "triangle"],
+    [523, 0.18, 0.18, "triangle"],
+    [784, 0.36, 0.3, "triangle"],
+    [659, 0.7, 0.22, "triangle"],
+    [1047, 0.92, 1.2, "triangle"],
+    [523, 0.92, 1.2, "sine"],
+  ],
 };
+
+// How long a sound rings, in seconds, from its first note to the last one's
+// end. The stings stay short so a moment never drags.
+export function soundLength(sound: Sound): number {
+  return Math.max(...SOUNDS[sound].map(([, start, length]) => start + length));
+}
 
 const MUTE_KEY = "citysettlers:muted";
 const VOLUME = 0.08;

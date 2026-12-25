@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MeetingResult } from "@cs/idle";
 import { SEASON_CARD_MS, seasonLine, seasonStarted } from "./seasonCue";
+import { play } from "./sound";
 
 // A title card across the map when a new season starts, like a chapter
 // heading in a film. It never blocks the map (no pointer events), screen
@@ -8,9 +9,12 @@ import { SEASON_CARD_MS, seasonLine, seasonStarted } from "./seasonCue";
 export function SeasonCard({
   season,
   results,
+  sound = false,
 }: {
   season: number;
   results: readonly MeetingResult[];
+  // Play the season's sting (the projector does; 30 student devices don't).
+  sound?: boolean;
 }) {
   const previous = useRef<number | null>(null);
   // Read when the season changes; new results alone start no card.
@@ -25,9 +29,10 @@ export function SeasonCard({
     previous.current = season;
     if (!seasonStarted(before, season)) return;
     setShown({ season, line: seasonLine(latest.current, season) });
+    if (sound) play("season");
     const timer = window.setTimeout(() => setShown(null), SEASON_CARD_MS);
     return () => window.clearTimeout(timer);
-  }, [season]);
+  }, [season, sound]);
 
   return (
     <div
