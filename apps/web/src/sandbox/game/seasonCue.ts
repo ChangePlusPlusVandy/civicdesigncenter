@@ -1,4 +1,4 @@
-import { POLICIES, type MeetingResult } from "@cs/idle";
+import { POLICIES, type MeetingResult, type PolicyId } from "@cs/idle";
 
 // How long the season's title card stays up. The camera's season beat runs
 // for about the same time, so they read as one moment.
@@ -25,4 +25,21 @@ export function seasonLine(
       ? names[0]
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return `New rules: ${list}.`;
+}
+
+// A Town Meeting is announced on the projector when one opens while the page
+// is open, not when the page opens mid-meeting.
+export function meetingOpened(wasOpen: boolean | null, isOpen: boolean) {
+  return wasOpen === false && isOpen;
+}
+
+// The line under "Time to vote": the rules on the ballot.
+export function ballotLine(policyIds: readonly PolicyId[]): string {
+  const names = policyIds.map((id) => POLICIES[id].name);
+  if (!names.length) return "";
+  const list =
+    names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `On the ballot: ${list}.`;
 }

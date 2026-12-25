@@ -96,6 +96,9 @@ spec in `packages/idle/src/map.ts`.
   happiness, so the class sees every town. It stops for meetings, pauses and
   the end of the game, and with reduced motion the projector keeps the whole
   map.
+- **A Town Meeting card.** When the teacher opens a meeting, the projector
+  shows "Town Meeting · Time to vote" with the rules on the ballot, like the
+  season card, so the class knows to stop and talk.
 - **A finale.** When the game ends, the projector's camera pulls back over the
   whole region and orbits slowly, and a closing card shows how many seasons
   the class played and who led each leaderboard (every city tied for first is

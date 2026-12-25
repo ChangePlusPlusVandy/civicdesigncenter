@@ -6,6 +6,7 @@ import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
 import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
+import { MeetingCard } from "@/sandbox/game/MeetingCard";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -66,6 +67,7 @@ export function ProjectorPage() {
           </Suspense>
         </WebGLBoundary>
         <SeasonCard season={state.season} results={state.meetingResults} />
+        <MeetingCard ballot={state.meeting?.policyIds ?? null} />
         {state.phase === "ended" ? (
           <FinaleCard
             season={state.season}

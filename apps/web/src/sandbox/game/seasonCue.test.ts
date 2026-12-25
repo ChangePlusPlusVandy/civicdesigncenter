@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { MeetingResult } from "@cs/idle";
-import { seasonLine, seasonStarted } from "./seasonCue";
+import {
+  ballotLine,
+  meetingOpened,
+  seasonLine,
+  seasonStarted,
+} from "./seasonCue";
 
 describe("seasonStarted", () => {
   it("announces a season that starts while the page is open", () => {
@@ -29,5 +34,29 @@ describe("seasonLine", () => {
   it("says when nothing passed, or there was no meeting", () => {
     expect(seasonLine([result(1, [])], 2)).toBe("No new rules this season.");
     expect(seasonLine([], 2)).toBe("A new season begins.");
+  });
+});
+
+describe("meetingOpened", () => {
+  it("announces a meeting that opens while the page is open", () => {
+    expect(meetingOpened(false, true)).toBe(true);
+  });
+
+  it("stays quiet when the page opens mid-meeting, and as it closes", () => {
+    expect(meetingOpened(null, true)).toBe(false);
+    expect(meetingOpened(true, true)).toBe(false);
+    expect(meetingOpened(true, false)).toBe(false);
+  });
+});
+
+describe("ballotLine", () => {
+  it("lists the rules on the ballot", () => {
+    expect(ballotLine(["river-protection"])).toBe(
+      "On the ballot: River Protection.",
+    );
+    expect(ballotLine(["clean-air", "free-trade", "forest-reserve"])).toBe(
+      "On the ballot: Clean Air Act, Free Trade and Forest Reserve.",
+    );
+    expect(ballotLine([])).toBe("");
   });
 });
