@@ -1,4 +1,4 @@
-// Teacher downloads (#48). The event log stays pseudonymous (research data);
+// Teacher downloads. The event log stays pseudonymous (research data);
 // activity and reflections include names, since they're the teacher's own
 // class records for discussion and grading.
 

@@ -16,3 +16,14 @@ export function giftsByRound(
   }
   return [...rounds].map(([round, list]) => ({ round, gifts: list }));
 }
+
+// The city a gift goes to. The picked city can drop out of the list when
+// the teacher moves the player to it mid-game; fall back to the first
+// option, the one the select shows (REQ-025).
+export const giftTarget = (others: { id: string }[], picked: string): string =>
+  others.some((c) => c.id === picked) ? picked : (others[0]?.id ?? "");
+
+// A scenario may have a single city (ScenarioSchema allows it). Then there is
+// nobody to give to, and sending would only be rejected as UNKNOWN_CITY.
+export const noGiftTarget = (others: { id: string }[]): string | null =>
+  others.length === 0 ? "There's no other city to give to." : null;

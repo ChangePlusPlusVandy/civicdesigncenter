@@ -2,7 +2,11 @@
 // Bundled into the server build, so the runtime image needs no scenario
 // files.
 
-import { ScenarioSchema, type Scenario } from "@cs/shared";
+import {
+  ScenarioSchema,
+  StoredScenarioSchema,
+  type Scenario,
+} from "@cs/shared";
 import lc2Default from "../../../../scenarios/lc2-default.json";
 import nashvilleV1 from "../../../../scenarios/nashville-v1.json";
 
@@ -22,7 +26,9 @@ export function scenarioOf(row: {
   scenarioId: string;
   scenario: unknown;
 }): Scenario {
-  if (row.scenario !== null) return ScenarioSchema.parse(row.scenario);
+  // Stored copies skip the RULE-122 limits: a game created before them must
+  // still load.
+  if (row.scenario !== null) return StoredScenarioSchema.parse(row.scenario);
   const builtIn = getScenario(row.scenarioId);
   if (!builtIn) throw new Error("UNKNOWN_SCENARIO");
   return builtIn;
