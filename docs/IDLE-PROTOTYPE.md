@@ -87,6 +87,11 @@ spec in `packages/idle/src/map.ts`.
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
+- **A projector tour.** While the game runs, the projector's camera glides
+  from city to city every 12 s, with a caption of the city's name, people and
+  happiness, so the class sees every town. It stops for meetings, pauses and
+  the end of the game, and with reduced motion the projector keeps the whole
+  map.
 - **Class data downloads** (#48): student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a

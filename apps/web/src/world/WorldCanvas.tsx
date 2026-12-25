@@ -92,10 +92,12 @@ function InteractiveCamera({
   quarterTurns,
   focus,
   beat,
+  visit,
 }: {
   quarterTurns: number;
   focus?: CityId;
   beat?: number;
+  visit?: CityId | null;
 }) {
   const map = useContext(MapContext);
   const animate = useContext(MotionContext);
@@ -111,6 +113,8 @@ function InteractiveCamera({
   const lastBeat = useRef(beat);
   const beatAsked = useRef(false);
   const beatShot = useRef<{ base: Pose; t: number } | null>(null);
+  // A tour stop: glide to `visit`'s city, or back to the whole map for null.
+  const visitAsked = useRef<CityId | null | undefined>(undefined);
   // Leave room for the panels above and below the map.
   const fit = Math.min(size.width / 26, size.height / 22);
 
@@ -141,9 +145,44 @@ function InteractiveCamera({
       beatAsked.current = true;
   }, [beat, animate]);
 
+  useEffect(() => {
+    if (visit !== undefined) visitAsked.current = visit;
+  }, [visit]);
+
   useFrame(({ camera }, delta) => {
     if (!controls) return;
     const { target } = controls;
+
+    if (visitAsked.current !== undefined) {
+      const city = visitAsked.current;
+      visitAsked.current = undefined;
+      let to: Pose = { x: 0, z: 0, zoom: fit, yaw: yaw.current };
+      if (city) {
+        const { plot } = map.cityInfo(city);
+        const [x, z] = toWorld(
+          plot.x + (plot.width - 1) / 2,
+          plot.y + (plot.height - 1) / 2,
+        );
+        to = { x, z, zoom: fit * 1.6, yaw: yaw.current };
+      }
+      if (animate) {
+        const from = {
+          x: target.x,
+          z: target.z,
+          zoom: camera.zoom,
+          yaw: yaw.current,
+        };
+        arrival.current = { from, to, t: 0 };
+      } else {
+        target.set(to.x, 0, to.z);
+        camera.zoom = to.zoom;
+        camera.updateProjectionMatrix();
+        camera.position.set(...orbit(to.yaw, to.x, to.z));
+        camera.lookAt(target);
+        controls.update();
+        invalidate();
+      }
+    }
 
     if (focus && !focused.current) {
       focused.current = true;
@@ -341,6 +380,9 @@ export interface WorldCanvasProps extends TileHandlers {
   quarterTurns?: number;
   // Goes up when the camera should mark a moment (a new season).
   beat?: number;
+  // A city for the camera to glide to (the projector's tour); null for the
+  // whole map.
+  visit?: CityId | null;
   onReady?: () => void;
 }
 
@@ -356,6 +398,7 @@ export function WorldCanvas({
   placementCells,
   quarterTurns = 0,
   beat,
+  visit,
   onReady,
   onTileHover,
   onTileClick,
@@ -395,6 +438,7 @@ export function WorldCanvas({
                 quarterTurns={quarterTurns}
                 focus={myCityId}
                 beat={beat}
+                visit={visit}
               />
             ) : (
               <>
