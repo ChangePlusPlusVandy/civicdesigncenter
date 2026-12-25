@@ -494,12 +494,10 @@ function work(
 // Adds each named effect to a group's list, counting the buildings it
 // touched. The same source and percent count as one line.
 function tally(into: GroupEffect[], effects: readonly OutputEffect[] = []) {
-  for (const effect of effects) {
-    const line = into.find(
-      (e) => e.source === effect.source && e.percent === effect.percent,
-    );
+  for (const { source, percent, shared = source } of effects) {
+    const line = into.find((e) => e.source === shared && e.percent === percent);
     if (line) line.count += 1;
-    else into.push({ ...effect, count: 1 });
+    else into.push({ source: shared, percent, count: 1 });
   }
 }
 

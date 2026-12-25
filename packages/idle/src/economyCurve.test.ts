@@ -180,11 +180,13 @@ describe("diminishing returns", () => {
     expect(fourth && softCapEffect(city(state), fourth)).toEqual({
       source: "Less output: you have many farms (this is your 4th)",
       percent: -15,
+      shared: "Less output: you have many farms",
     });
     expect(fourth && buildingRates(state, fourth).effects).toEqual([
       {
         source: "Less output: you have many farms (this is your 4th)",
         percent: -15,
+        shared: "Less output: you have many farms",
       },
     ]);
     const first = city(state).buildings.find((b) => b.id === "f0");

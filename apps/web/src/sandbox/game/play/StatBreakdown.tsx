@@ -227,7 +227,7 @@ export function BreakdownPopover({
 
       {breakdown.net !== undefined ? (
         <p className="mt-3 flex items-baseline justify-between border-t pt-2 font-semibold">
-          <span>Each day</span>
+          <span>{breakdown.netLabel}</span>
           <span
             className={cn(
               "tabular-nums",

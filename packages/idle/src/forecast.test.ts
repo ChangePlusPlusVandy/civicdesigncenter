@@ -124,13 +124,19 @@ function expectForecastMatchesTick(state: IdleState) {
     expect(ledger.people.after).toBe(after.population);
     expect(ledger.people.growthAfter).toBe(after.growth);
 
-    // The HUD's per-day numbers are the forecast's.
+    // The HUD's per-day numbers are the forecast's, and food also counts what
+    // people go without.
     const view = project(state, { kind: "teacher" }, 1, []).allCities?.find(
       (c) => c.id === id,
     );
     for (const key of ["coins", ...GOODS] as const) {
-      expect(view?.income[key]).toBe(Math.round(ledger.net[key] * 100) / 100);
+      const missing =
+        key === "food" ? ledger.food.wanted - ledger.food.eaten : 0;
+      expect(view?.income[key]).toBe(
+        Math.round((ledger.net[key] - missing) * 100) / 100,
+      );
     }
+    expect(view?.happinessFactors).toEqual(ledger.happiness.factors);
     expect(view?.forecast).toEqual(ledger);
   }
 }

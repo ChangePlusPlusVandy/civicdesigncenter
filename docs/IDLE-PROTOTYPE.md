@@ -148,15 +148,20 @@ once per map.
   strip's small per-day numbers are the same forecast, so a new building
   counts at once and a full store shows no gain. Every other change is named
   too, with how many of a group it touches when not all: diminishing returns
-  and neighbors ("Less output: you have many farms (this is your 4th):
-  −15%", "Farm next door shares tools: +10%"), the city's own policies (a
+  and neighbors ("Less output: you have many farms: −15% (2 of 5)",
+  "Farm next door shares tools: +10%"), the city's own policies (a
   tax rate on the taxes line, each policy's daily cost as its own line, and
   their output, pollution and catch changes), a finished Library, research,
   a goal reward paid that day, the Transit Line's faster clearing and the
   Water Treatment Plant's stopped runoff. Homes-and-parks coverage, the
   Monument, Public Health and policy happiness are happiness reasons. Land
   holds no coins or goods, so it has no line. `forecast.test.ts` also checks
-  the sums with all of these on at once.
+  the sums with all of these on at once, and `breakdown.test.ts` checks the
+  lines on screen in 320 cities with every policy and building kind. A day
+  that pays a goal reward is labelled "Next day" instead of "Each day". Food
+  in the strip also counts what people need and don't get, so a hungry city
+  shows a loss while its store is empty. The City tab's happiness reasons
+  are the forecast's too.
 - **An advisor** suggests the single most useful next step ("Start with food:
   a Farm feeds your people"), with a button that does it. Problems come first
   (hunger, full homes, no workers, pollution, a used-up river); ideas can be

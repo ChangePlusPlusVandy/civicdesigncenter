@@ -90,6 +90,9 @@ export function buildCost(
 export interface OutputEffect {
   source: string;
   percent: number;
+  // The same reason without this building's own details, for a line about
+  // several buildings.
+  shared?: string;
 }
 
 // The share of its usual goods the city's nth working building of one kind
@@ -136,6 +139,7 @@ export function softCapEffect(
   return {
     source: `Less output: you have many ${def.plural} (this is your ${ordinal(number)})`,
     percent: Math.round((factor - 1) * 100),
+    shared: `Less output: you have many ${def.plural}`,
   };
 }
 

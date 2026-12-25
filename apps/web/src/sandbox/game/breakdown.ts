@@ -51,6 +51,8 @@ export interface Breakdown {
   notes: string[];
   // The change per day, when the stat has one.
   net?: number;
+  // "Next day" when it holds a one-time goal reward.
+  netLabel: "Each day" | "Next day";
   // Whether line amounts are per day (happiness reasons are points).
   perDay: boolean;
   // A short sentence that sums it up.
@@ -171,7 +173,9 @@ function pausedNote(phase: Phase): string | null {
   return "The game is paused, so nothing changes until it starts again.";
 }
 
-function rateSummary(name: string, net: number): string {
+function rateSummary(name: string, net: number, once: boolean): string {
+  if (once)
+    return `${name} changes by ${signed(net)} the next day, with a one-time goal reward.`;
   const rounded = Math.round(net * 100) / 100;
   if (rounded > 0) return `${name} goes up by ${rounded} a day.`;
   if (rounded < 0) return `${name} goes down by ${-rounded} a day.`;
@@ -202,9 +206,11 @@ function goodBreakdown(city: PrivateCity, good: Good): Breakdown {
     }
   }
 
+  const hasMakers = adds.length + idle.length > 0;
   const reward = rewardLine(city, good);
   if (reward) adds.push(reward);
   const takes: BreakdownLine[] = [];
+  const missing = good === "food" ? ledger.food.wanted - ledger.food.eaten : 0;
   const notes: string[] = [];
   if (good === "food") {
     const { people, wanted, eaten } = ledger.food;
@@ -225,7 +231,7 @@ function goodBreakdown(city: PrivateCity, good: Good): Breakdown {
         : `Nothing uses ${info.name.toLowerCase()} up by itself. You spend it when you build.`,
     );
   }
-  if (!adds.length && !idle.length) {
+  if (!hasMakers) {
     notes.unshift(`None of your buildings make ${info.name.toLowerCase()}.`);
   }
   if (ledger.storageFull.includes(good)) {
@@ -242,8 +248,12 @@ function goodBreakdown(city: PrivateCity, good: Good): Breakdown {
     idle,
     notes,
     net: ledger.net[good],
+    netLabel: reward ? "Next day" : "Each day",
     perDay: true,
-    summary: rateSummary(info.name, ledger.net[good]),
+    summary:
+      missing > 0
+        ? `There isn't enough food: people go without ${Math.round(missing * 100) / 100} a day.`
+        : rateSummary(info.name, ledger.net[good], reward !== null),
   };
 }
 
@@ -286,14 +296,20 @@ function coinsBreakdown(city: PrivateCity): Breakdown {
       "You spend coins when you build or upgrade, buy land, study research and pay into civic projects, and get or spend them at the market and in trades.",
     ],
     net: city.forecast.net.coins,
+    netLabel: reward ? "Next day" : "Each day",
     perDay: true,
-    summary: rateSummary("Coins", city.forecast.net.coins),
+    summary: rateSummary("Coins", city.forecast.net.coins, reward !== null),
   };
 }
 
-// Days until growth reaches ±1 at `step` per day.
-function daysUntil(distance: number, step: number): number {
-  return Math.max(Math.ceil(Math.round((distance / step) * 1000) / 1000), 1);
+// "in about 3 days": until growth, now `distance` away from ±1, gets there at
+// `step` per day.
+function inDays(distance: number, step: number): string {
+  const days = Math.max(
+    Math.ceil(Math.round((distance / step) * 1000) / 1000),
+    1,
+  );
+  return `in about ${days} ${days === 1 ? "day" : "days"}`;
 }
 
 function peopleBreakdown(city: PrivateCity): Breakdown {
@@ -303,21 +319,17 @@ function peopleBreakdown(city: PrivateCity): Breakdown {
   const notes: string[] = [];
   if (p.trend === "growing") {
     summary = `There's room and people are happy enough, so someone new moves in about every ${Math.round(1 / GROWTH_RATE)} days.`;
-    notes.push(
-      `Next new person in about ${daysUntil(1 - p.growthAfter, GROWTH_RATE)} days.`,
-    );
+    notes.push(`Next new person ${inDays(1 - p.growthBefore, GROWTH_RATE)}.`);
   } else if (p.trend === "hungry") {
     summary = "There isn't enough food, so people will start to leave.";
-    if (p.after > 1)
+    if (p.before > 1)
       notes.push(
-        `Someone leaves in about ${daysUntil(p.growthAfter + 1, STARVE_RATE)} days unless they get food.`,
+        `Someone leaves ${inDays(p.growthBefore + 1, STARVE_RATE)} unless they get food.`,
       );
   } else if (p.trend === "unhappy") {
     summary = "Happiness is below 20, so people are moving away.";
-    if (p.after > 1)
-      notes.push(
-        `Someone leaves in about ${daysUntil(p.growthAfter + 1, GROWTH_RATE)} days.`,
-      );
+    if (p.before > 1)
+      notes.push(`Someone leaves ${inDays(p.growthBefore + 1, GROWTH_RATE)}.`);
   } else if (p.before >= p.housing) {
     summary = "Every home is full. Build Houses so more people can move in.";
   } else {
@@ -343,6 +355,7 @@ function peopleBreakdown(city: PrivateCity): Breakdown {
     takes: [],
     idle: [],
     notes,
+    netLabel: "Each day",
     perDay: false,
     summary,
   };
@@ -373,6 +386,7 @@ function happinessBreakdown(city: PrivateCity): Breakdown {
       "Happiness moves a little each day toward the total of these reasons (0 to 100).",
     ],
     net: h.after - h.before,
+    netLabel: "Each day",
     perDay: false,
     summary:
       target === now
@@ -441,6 +455,7 @@ function pollutionBreakdown(city: PrivateCity): Breakdown {
     idle: [],
     notes,
     net,
+    netLabel: "Each day",
     perDay: true,
     summary:
       Math.round(net * 100) === 0
