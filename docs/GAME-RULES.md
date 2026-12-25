@@ -374,7 +374,8 @@ Status: Implemented. These replicate LC2's admin panel.
 - RULE-133: `grantBuilding { city, buildingType, cell? }` gives a city a
   building, on a tile that RULE-060 allows or, without `cell`, in storage.
 - RULE-134: `reset { what: "cities" }` gives every city the scenario's
-  starting resources and stats and keeps its buildings.
+  starting resources and stats and keeps its buildings. RULE-063 applies
+  after a population is lowered.
 - RULE-135: `reset { what: "features" }` restores every feature's starting
   stocks.
 - RULE-136: `reset { what: "buildings" }` destroys every owned building and
