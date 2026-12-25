@@ -184,10 +184,12 @@ async function checkLayout(
   // and the strip stays inside the screen.
   const strip = page.getByRole("group", { name: "Your city's stats" });
   const stats = strip.getByRole("button");
-  expect
-    .soft(
-      overlapping(await boxesOf(stats, (i) => `stat ${i + 1}`)),
-      `${where}: stats`,
+  // Polled: right after a resize the strip can still be reflowing, and a
+  // busy machine may take more than two frames to finish.
+  await expect
+    .poll(
+      async () => overlapping(await boxesOf(stats, (i) => `stat ${i + 1}`)),
+      { message: `${where}: stats`, timeout: 3000 },
     )
     .toEqual([]);
   // Every part of a stat (icon, number, word, rate) stays inside its button.
