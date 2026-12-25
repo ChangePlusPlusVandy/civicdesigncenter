@@ -112,12 +112,12 @@ once per map.
   day counter: one cycle every 75 days (2.5 minutes at ×1), so about two a
   season, and every device on the same day shows the same light. By day the
   sun swings about 25° east to west; at night the light turns to a soft
-  moonlight that keeps every tile and label readable. Lit windows can glow
-  at night from one shared value (`nightGlow` in `world/daylight.ts`). With
+  moonlight that keeps every tile and label readable. Lit windows glow
+  brighter as it gets dark. With
   reduced motion the map stays in daylight.
 - **Weather for surprise events.** A drought warms the light and the haze
   while it lasts. A flood brings rain and a greyer, dimmer light for about
-  14 s. These are looks only and change no rule. With reduced motion no
+  14 s. A page opened more than 5 days after a flood shows none. These are looks only and change no rule. With reduced motion no
   rain falls.
 - **A small shake for upgrades.** When the student's city finishes an
   upgrade, the view gives a short shake that fades in about 0.6 s (not with
@@ -483,8 +483,7 @@ and its thresholds, and `storyCues.test.ts` checks them.
   once wired (follow-up: `WorldCanvas.tsx` is outside this change).
 - **Windows in the season's light.** Lit windows glow brighter in the golden
   and cool seasons and fade with the light over about 2.4 s (at once with
-  reduced motion). `Settlements` takes the season as `season`; until
-  `WorldCanvas` passes it, windows keep the first season's glow.
+  reduced motion). At night they glow brighter still.
 - **Looks, not rules.** Each building gets one of 4 small colour variants from
   its ID, so every device draws the same city. Materials have a roughness and
   metalness per surface (plaster, brick, tile, wood, glass, metal), and the

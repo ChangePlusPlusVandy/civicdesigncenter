@@ -440,7 +440,7 @@ function PlayView({
               // sum of levels only goes up when one lands).
               shake={city.buildings.reduce((sum, b) => sum + b.level - 1, 0)}
               events={state.events.map((event) => event.kind)}
-              flood={latestFlood(game.events)}
+              flood={latestFlood(game.events, state.tick)}
               projects={state.projects}
               moment={state.myMoment}
               onMomentTap={tapMoment}

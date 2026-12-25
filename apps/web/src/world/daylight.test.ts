@@ -12,7 +12,7 @@ import {
   droughtHeat,
   toneMapped,
 } from "./daylight";
-import { latestFlood } from "./flood";
+import { FLOOD_NEWS_TICKS, latestFlood } from "./flood";
 
 const clear = { rain: 0, heat: 0 };
 const spring = lookOf(SEASON_LIGHTS[0]!);
@@ -75,21 +75,35 @@ describe("weather", () => {
   });
 
   it("finds the latest flood in the event feed", () => {
-    const flood = (seq: number) => ({
+    const flood = (seq: number, tick = 100) => ({
       seq,
+      tick,
       type: "event.triggered",
       payload: { kind: "flood" },
     });
     const drought = {
       seq: 9,
+      tick: 100,
       type: "event.triggered",
       payload: { kind: "drought" },
     };
-    expect(latestFlood([])).toBe(0);
-    expect(latestFlood([drought])).toBe(0);
-    expect(
-      latestFlood([flood(3), drought, flood(7), { seq: 8, type: "x" }]),
-    ).toBe(7);
+    const other = { seq: 8, tick: 100, type: "x" };
+    expect(latestFlood([], 100)).toBe(0);
+    expect(latestFlood([drought], 100)).toBe(0);
+    expect(latestFlood([flood(3), drought, flood(7), other], 101)).toBe(7);
+  });
+
+  it("doesn't rain for an old flood when a page opens days later", () => {
+    const feed = [
+      {
+        seq: 7,
+        tick: 100,
+        type: "event.triggered",
+        payload: { kind: "flood" },
+      },
+    ];
+    expect(latestFlood(feed, 100 + FLOOD_NEWS_TICKS)).toBe(7);
+    expect(latestFlood(feed, 101 + FLOOD_NEWS_TICKS)).toBe(0);
   });
 
   it("lets a flood's rain fall for a while, then clear", () => {
