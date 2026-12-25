@@ -380,7 +380,9 @@ function PlayView({
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
-              beat={state.season}
+              // The camera marks each new season and each goal the city
+              // completes (both only go up).
+              beat={state.season * 100 + city.goals.length}
               season={state.season}
               myCityId={city.id}
               hovered={hovered}

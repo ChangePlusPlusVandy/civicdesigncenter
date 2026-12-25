@@ -61,7 +61,8 @@ spec in `packages/idle/src/map.ts`.
   show "Season N" like a chapter heading, with what the Town Meeting decided
   ("New rules: River Protection."), while the camera pulls back a little and
   settles. Screen readers hear it once; reduced motion shows the card without
-  movement, and opening the page mid-season shows no card.
+  movement, and opening the page mid-season shows no card. The same camera
+  move marks each goal a student's city completes, with the confetti.
 - **Light that turns with the seasons.** The first season has the map's usual
   light; the next are bright, golden and cool, and round again, fading over
   about 2.5 s when a season starts (at once with reduced motion). It's a
