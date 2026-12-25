@@ -405,6 +405,99 @@ describe("teacher sign-up and sign-in (ARCH-040)", () => {
   });
 });
 
+describe("teacher sign-in takes JSON only (ARCH-044)", () => {
+  // Other sites' forms can send these from a listed origin's page too, so
+  // Better Auth must not see them. Each call counts under its own address.
+  const authPost = (
+    path: string,
+    init: { body?: string; headers?: Record<string, string> },
+  ) =>
+    fetch(`${url}/api/auth${path}`, {
+      method: "POST",
+      ...init,
+      headers: {
+        origin: WEB,
+        "x-forwarded-for": `198.51.100.${nextIp++}`,
+        ...init.headers,
+      },
+    });
+  const sessionCookie = (res: Response) =>
+    res.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+  const signIn = async () => {
+    const res = await authPost("/sign-in/email", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(account("owner@example.org")),
+    });
+    expect(res.status).toBe(200);
+    return sessionCookie(res);
+  };
+  const isSignedIn = async (as: string) =>
+    (await get("/api/me", as)).status === 200;
+
+  it("refuses a form-encoded sign-in with 415 and starts no session", async () => {
+    const { email, password } = account("owner@example.org");
+    for (const contentType of [
+      "application/x-www-form-urlencoded",
+      "multipart/form-data; boundary=x",
+      "text/plain",
+    ]) {
+      const res = await authPost("/sign-in/email", {
+        headers: { "content-type": contentType },
+        body: new URLSearchParams({ email, password }).toString(),
+      });
+      expect(await errorOf(res)).toEqual([415, "BAD_REQUEST"]);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+  });
+
+  it("refuses a sign-out that is not JSON, and the session survives", async () => {
+    const session = await signIn();
+    for (const headers of [
+      {},
+      { "content-type": "application/x-www-form-urlencoded" },
+      { "content-type": "text/plain" },
+    ] as Record<string, string>[]) {
+      const res = await authPost("/sign-out", {
+        headers: { cookie: session, ...headers },
+      });
+      expect(await errorOf(res)).toEqual([415, "BAD_REQUEST"]);
+    }
+    expect(await isSignedIn(session)).toBe(true);
+  });
+
+  it("still takes JSON, as the web client sends it", async () => {
+    const session = await signIn();
+    expect(await isSignedIn(session)).toBe(true);
+    const update = (contentType: string) =>
+      authPost("/update-user", {
+        headers: { cookie: session, "content-type": contentType },
+        body: JSON.stringify({ name: "Ms. Test" }),
+      });
+    expect((await update("text/plain")).status).toBe(415);
+    expect((await update("application/json")).status).toBe(200);
+    const res = await authPost("/sign-out", {
+      headers: { cookie: session, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(res.status).toBe(200);
+    expect(await isSignedIn(session)).toBe(false);
+  });
+
+  it("leaves reads alone", async () => {
+    const session = await signIn();
+    const res = await fetch(`${url}/api/auth/get-session`, {
+      headers: { cookie: session },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      user: { email: "owner@example.org" },
+    });
+  });
+});
+
 describe("creating and listing games", () => {
   it("refuses requests without a session, from other sites, or not JSON", async () => {
     const scenario = getScenario("lc2-default")!;
