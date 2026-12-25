@@ -102,6 +102,11 @@ LC2's player screen: only the trading, for a student's own device.
   once, and with reduced motion it shows without movement. Opening a page
   mid-phase shows no card. When the auction results first appear, the
   projector SHOULD reveal them one lot at a time, after the card has gone.
+  When the round resolves, the projector SHOULD show beside each city what
+  resolving changed in its public stats and wealth, such as "+3 people",
+  revealed one city at a time after the card has gone, until the next phase.
+  The reveal is a wipe, never a fade. Opening the projector mid-resolve shows
+  no changes.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The

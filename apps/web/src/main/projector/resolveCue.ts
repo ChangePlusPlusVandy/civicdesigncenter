@@ -1,0 +1,73 @@
+import type { Phase, ProjectorProjection } from "@cs/engine";
+
+// What the round's resolution changed in each city, for the projector's
+// change chips (REQ-038). Only the public numbers the projector already shows
+// (REQ-031, REQ-032): the projection holds nothing else.
+
+type Cities = ProjectorProjection["cities"];
+
+// In the order of the Cities table's columns.
+export const CITY_NUMBERS = [
+  "population",
+  "happiness",
+  "pollution",
+  "wealth",
+] as const;
+export type CityNumber = (typeof CITY_NUMBERS)[number];
+
+export type Change = { id: CityNumber; by: number };
+
+const valueOf = (city: Cities[string], id: CityNumber) =>
+  id === "wealth" ? city.wealth : city.stats[id];
+
+// Each city's numbers that changed from `before` to `after`, in table order.
+// A city that changed nothing has an empty list; one missing from `before`
+// has no entry.
+export function cityChanges(
+  before: Cities,
+  after: Cities,
+): Record<string, Change[]> {
+  const changes: Record<string, Change[]> = {};
+  for (const [id, city] of Object.entries(after)) {
+    const was = before[id];
+    if (!was) continue;
+    changes[id] = CITY_NUMBERS.map((n) => ({
+      id: n,
+      by: valueOf(city, n) - valueOf(was, n),
+    })).filter((c) => c.by !== 0);
+  }
+  return changes;
+}
+
+// The last projection seen, and the chips to show, if any.
+export type ResolveCue = {
+  phase: Phase;
+  cities: Cities;
+  changes: Record<string, Change[]> | null;
+};
+
+type Seen = Pick<ProjectorProjection, "phase" | "cities">;
+
+// The first projection has nothing to compare with, so opening the page
+// mid-resolve shows no chips.
+export function firstCue({ phase, cities }: Seen): ResolveCue {
+  return { phase, cities, changes: null };
+}
+
+// Entering resolve compares with the projection just before it, where the
+// round had not yet resolved (RULE-011). The chips then stay, whatever else
+// changes, until the phase moves on. Returns `cue` itself when nothing new
+// was seen.
+export function nextCue(cue: ResolveCue, { phase, cities }: Seen): ResolveCue {
+  if (phase === cue.phase && cities === cue.cities) return cue;
+  const changes =
+    phase !== "resolve"
+      ? null
+      : cue.phase === "resolve"
+        ? cue.changes
+        : cityChanges(cue.cities, cities);
+  return { phase, cities, changes };
+}
+
+// "+3" or "−2", with a true minus sign.
+export const signed = (n: number) => (n > 0 ? `+${n}` : `\u2212${-n}`);

@@ -10,6 +10,13 @@ import type { Live } from "../useRoom";
 import { recentGifts } from "./recentGifts";
 import { PhaseCard } from "../PhaseCard";
 import { PHASE_CARD_MS } from "../phaseCue";
+import {
+  CITY_NUMBERS,
+  firstCue,
+  nextCue,
+  signed,
+  type Change,
+} from "./resolveCue";
 
 type Props = { live: Live<ProjectorProjection> };
 
@@ -26,6 +33,10 @@ export function ProjectorScreen({
   // Results that are there when the page opens have no phase card to wait for.
   const [sawLots, setSawLots] = useState(showLots);
   if (showLots && !sawLots) setSawLots(true);
+  // The projection before this one, to show what resolving the round changed.
+  const [cue, setCue] = useState(() => firstCue(state));
+  const next = nextCue(cue, state);
+  if (next !== cue) setCue(next);
   return (
     <main className="flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
@@ -86,7 +97,7 @@ export function ProjectorScreen({
           className="h-full max-w-[52vw]"
         />
         <div className="flex min-h-0 flex-col gap-[0.8em]">
-          <Cities live={live} />
+          <Cities live={live} changes={next.changes} />
           <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
             {showLots ? (
               <Lots live={live} />
@@ -140,10 +151,18 @@ function Box({
 
 const STATS = ["population", "happiness", "pollution"] as const;
 
-// REQ-031.
-function Cities({ live: { scenario, state, room } }: Props) {
+// REQ-031. In resolve, each city's row also shows what resolving the round
+// changed (REQ-038).
+export function Cities({
+  live: { scenario, state, room },
+  changes,
+}: Props & { changes: Record<string, Change[]> | null }) {
   const canReady = state.phase === "auction" || state.phase === "build";
   const waiting = room.counts[""] ?? 0;
+  const cities = scenario.cities.flatMap((c) => {
+    const city = state.cities[c.id];
+    return city ? [{ ...c, city }] : [];
+  });
   return (
     <section
       aria-label="Cities"
@@ -157,7 +176,7 @@ function Cities({ live: { scenario, state, room } }: Props) {
                 ? `${waiting} ${waiting === 1 ? "player has" : "players have"} no city yet`
                 : "City"}
             </th>
-            {[...STATS, "wealth"].map((id) => (
+            {CITY_NUMBERS.map((id) => (
               <th key={id} className="pl-[0.8em]">
                 <span aria-hidden="true">{icon(id)}</span>{" "}
                 {resourceName(scenario, id)}
@@ -165,45 +184,87 @@ function Cities({ live: { scenario, state, room } }: Props) {
             ))}
             <th className="pl-[0.8em]">Players</th>
             {canReady ? <th className="pl-[0.8em]">Ready</th> : null}
+            {changes ? <th className="pl-[0.8em]">This round</th> : null}
           </tr>
         </thead>
         <tbody>
-          {scenario.cities.map((c) => {
-            const city = state.cities[c.id];
-            if (!city) return null;
-            return (
-              <tr
-                key={c.id}
-                className="border-t text-right text-[1.25em] leading-[1.5]"
-              >
-                <th className="text-left font-semibold whitespace-nowrap">
-                  <CityDot color={c.color} /> {c.name}
-                </th>
-                {STATS.map((id) => (
-                  <td key={id}>{city.stats[id]}</td>
-                ))}
-                <td>{city.wealth}</td>
-                <td>{room.counts[c.id] ?? 0}</td>
-                {canReady ? (
-                  <td>
-                    {city.ready ? (
-                      <Check
-                        className="ml-auto size-[1.1em] text-positive"
-                        strokeWidth={3}
-                        role="img"
-                        aria-label="Ready"
-                      />
-                    ) : (
-                      <span className="text-muted-foreground">–</span>
-                    )}
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
+          {cities.map(({ city, ...c }, i) => (
+            <tr
+              key={c.id}
+              className="border-t text-right text-[1.25em] leading-[1.5]"
+            >
+              <th className="text-left font-semibold whitespace-nowrap">
+                <CityDot color={c.color} /> {c.name}
+              </th>
+              {STATS.map((id) => (
+                <td key={id}>{city.stats[id]}</td>
+              ))}
+              <td>{city.wealth}</td>
+              <td>{room.counts[c.id] ?? 0}</td>
+              {canReady ? (
+                <td>
+                  {city.ready ? (
+                    <Check
+                      className="ml-auto size-[1.1em] text-positive"
+                      strokeWidth={3}
+                      role="img"
+                      aria-label="Ready"
+                    />
+                  ) : (
+                    <span className="text-muted-foreground">–</span>
+                  )}
+                </td>
+              ) : null}
+              {changes ? (
+                <td className="pl-[0.8em] align-middle">
+                  <ChangeChips
+                    scenario={scenario}
+                    changes={changes[c.id]}
+                    row={i}
+                  />
+                </td>
+              ) : null}
+            </tr>
+          ))}
         </tbody>
       </table>
     </section>
+  );
+}
+
+// One city's changes as chips, such as "+3 people". They wipe in one city at
+// a time once the phase card has gone, as the auction results do; a wipe, so
+// the text never shows at partial contrast, and with reduced motion they
+// simply appear (index.css).
+function ChangeChips({
+  scenario,
+  changes,
+  row,
+}: {
+  scenario: Scenario;
+  changes: Change[] | undefined;
+  row: number;
+}) {
+  if (!changes) return null;
+  return (
+    <div
+      className="flex animate-row-reveal flex-wrap justify-end gap-[0.3em] text-[0.7em]"
+      style={{ "--row": row, "--after": `${PHASE_CARD_MS}ms` } as CSSProperties}
+    >
+      {changes.length === 0 ? (
+        <span className="text-muted-foreground">No change</span>
+      ) : (
+        changes.map(({ id, by }) => (
+          <span
+            key={id}
+            className="rounded-md bg-secondary px-[0.4em] whitespace-nowrap"
+          >
+            {signed(by)} <span aria-hidden="true">{icon(id)}</span>{" "}
+            {resourceName(scenario, id).toLowerCase()}
+          </span>
+        ))
+      )}
+    </div>
   );
 }
 
