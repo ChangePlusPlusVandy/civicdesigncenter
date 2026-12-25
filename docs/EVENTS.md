@@ -245,19 +245,19 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 
 ### 7.1 Log row
 
-| Field           | Type                          | Rule                                                                  |
-| --------------- | ----------------------------- | --------------------------------------------------------------------- |
-| `seq`           | integer ≥ 1                   | Per game, gapless                                                     |
-| `tick`          | integer ≥ 0                   | Tick in effect when the event was written                             |
-| `at`            | integer ≥ 0                   | Write time, epoch milliseconds                                        |
-| `actor`         | `player`, `teacher`, `system` | Required                                                              |
-| `participantId` | uuid, optional                | Set for player events and `player.joined`                             |
-| `city`          | city id, optional             | The team the event concerns; absent for game-wide events              |
-| `type`          | text                          | Event type from §7.3, or the intent type of a rejected attempt        |
-| `outcome`       | `accepted`, `rejected`        | Required                                                              |
-| `errorCode`     | text, optional                | `RuleError` code, `BAD_REQUEST` or `INTERNAL`; set only when rejected |
-| `payload`       | object                        | Schema per `type` (§7.3)                                              |
-| `schemaVersion` | integer ≥ 1                   | Catalog version; absent on rows written before the catalog            |
+| Field           | Type                          | Rule                                                                                                   |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `seq`           | integer ≥ 1                   | Per game, gapless                                                                                      |
+| `tick`          | integer ≥ 0                   | Tick in effect when the event was written                                                              |
+| `at`            | integer ≥ 0                   | Write time, epoch milliseconds                                                                         |
+| `actor`         | `player`, `teacher`, `system` | Required                                                                                               |
+| `participantId` | uuid, optional                | Set for player events and an accepted `player.joined`                                                  |
+| `city`          | city id, optional             | The team the event concerns; absent for game-wide events                                               |
+| `type`          | text                          | Event type from §7.3, or the intent or change type of a rejected one                                   |
+| `outcome`       | `accepted`, `rejected`        | Required                                                                                               |
+| `errorCode`     | text, optional                | `RuleError` code, `BAD_REQUEST`, `INTERNAL`, or a code from EVT-039 or EVT-040; set only when rejected |
+| `payload`       | object                        | Schema per `type` (§7.3)                                                                               |
+| `schemaVersion` | integer ≥ 1                   | Catalog version; absent on rows written before the catalog                                             |
 
 ### 7.2 Rules
 
@@ -279,6 +279,14 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
   `toBefore`. The server MUST remove both fields from the event before
   sending it to any receiver other than the teacher, in live updates and in
   the recent events sent on connecting (REQ-108).
+- EVT-039: A refused teacher roster change is logged under the change's type
+  (`movePlayer`, `removePlayer` or `renamePlayer`) with payload `{ change }`,
+  holding the change as validated by ARCH-081 without `name`, and its error
+  code (`NOT_FOUND`, `BAD_REQUEST`, `BAD_NAME` or `NAME_TAKEN`).
+- EVT-040: A refused join is logged as `player.joined` with an empty
+  payload, no `participantId` and no `city`, and its error code
+  (`BAD_NAME`, `NAME_TAKEN`, `GAME_ENDED`, `ROOM_LOCKED` or `GAME_FULL`). A
+  join to a code no game holds is not logged.
 
 ### 7.3 Event types
 
@@ -292,7 +300,7 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `game.ended`             | teacher         | Teacher ends the game                           | `reason` (`teacher`)                                                          |
 | `game.restored`          | system          | A saved game is loaded after a restart          | `version`                                                                     |
 | `phase.advanced`         | teacher, system | Pause or resume, including the pause on restore | `from`, `to` (`lobby`, `running`, `paused`, `meeting`, `ended`)               |
-| `player.joined`          | system          | A student joins                                 | none                                                                          |
+| `player.joined`          | system          | A student joins; see EVT-040 for a refused join | none                                                                          |
 | `building.built`         | player          | A building is placed                            | `building` (full building), `cost` (bundle)                                   |
 | `building.upgraded`      | player          | A building goes up a level                      | `buildingId`, `kind`, `before`, `after` (levels 1–3), `cost` (bundle)         |
 | `building.demolished`    | player          | A building is removed                           | `building`                                                                    |
@@ -316,4 +324,6 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                           |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                      |
 | `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                            |
+| `teacher.player_renamed` | teacher         | Teacher renames a student                       | `playerId` (no names, EVT-033)                                                |
+| `teacher.room_locked`    | teacher         | Teacher locks or unlocks the game               | `before`, `after` (locked, boolean)                                           |
 | `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                          |

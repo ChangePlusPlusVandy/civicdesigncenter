@@ -147,6 +147,10 @@ export interface IdleState {
   seasonStartHealth: Record<CommonsId, number>;
   regionHistory: { tick: number; health: number }[];
   reflections: Reflection[];
+  // True while the teacher has locked the game: nobody new may join, and
+  // students already in it can still come back (REQ-109). Missing on games
+  // saved before the lock existed, which count as unlocked.
+  locked?: boolean;
 }
 
 // What a student can ask to do for their own city.
@@ -173,6 +177,7 @@ export type TeacherIntent =
   | { type: "startMeeting"; payload: { policyIds: PolicyId[] } }
   | { type: "closeMeeting"; payload?: undefined }
   | { type: "triggerEvent"; payload: { kind: EventKind } }
+  | { type: "lockRoom"; payload: { locked: boolean } }
   | { type: "end"; payload?: undefined };
 
 // Every intent, including the server's tick.

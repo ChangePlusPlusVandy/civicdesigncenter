@@ -137,6 +137,13 @@ spec in `packages/idle/src/map.ts`.
   the class played and who led each leaderboard (every city tied for first is
   named; a board where nobody scored, such as no trades at all, is left out).
   With reduced motion the camera and card stay still.
+- **Roster controls.** Beside each student's name the teacher can move them
+  to another city, rename them or remove them, and a **Lock game** button
+  stops anyone new joining (403 `ROOM_LOCKED`: the student is told the
+  teacher locked the game; ARCH-100). Students already in a locked game can
+  still reconnect. A new name
+  follows the same rules as a name typed to join. A finished game can't be
+  locked or unlocked.
 - **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a
@@ -182,7 +189,10 @@ The server is authoritative, as in `ARCHITECTURE.md`:
    validates every message with zod before the engine sees it (ARCH-081):
    anything malformed is rejected as `BAD_REQUEST` and logged as
    `action.invalid` without what was sent; this includes a teacher's roster
-   change. Messages over 16 KB close the connection. An error inside the
+   change. A roster change that parses but is refused (no such student, no
+   such city, or a new name that breaks the name rules) is logged under its
+   type with the change, never the typed name (EVENTS EVT-039). Messages
+   over 16 KB close the connection. An error inside the
    engine fails that action with `INTERNAL` instead of stopping the server,
    and the attempt is logged as rejected with `INTERNAL`.
 2. Every change broadcasts a full, versioned projection per audience:
@@ -248,8 +258,12 @@ sends (reflections, ids, retry keys) is refused with `BAD_REQUEST` when it
 holds a control character (Unicode `Cc`, apart from line breaks and tabs in
 a reflection), a format character (`Cf`) or an unpaired surrogate. Student
 names are normalised with NFKC, as in the main game, must be 2 to 24
-letters, numbers, spaces, `_`, `'` or `-`, and are compared in lower case
-after NFKC, so "𝐀𝐧𝐚" and "Ａｎａ" count as "Ana".
+letters, numbers, spaces, `_`, `'` or `-`, must pass the main game's
+profanity filter (`apps/server/src/game/player-names.ts`; "Please pick
+another name."), and are compared in lower case after NFKC, so "𝐀𝐧𝐚" and
+"Ａｎａ" count as "Ana". A teacher's rename follows the same rules. Every
+refused join is logged as a rejected `player.joined` with its error code
+and nothing the student typed (EVENTS EVT-040).
 
 The tables are prefixed `sandbox_` and created idempotently, outside the main
 game's schema and migrations (ARCH-056, ARCH-091).

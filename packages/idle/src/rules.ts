@@ -126,6 +126,7 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
     seasonStartHealth: { river: 0, westWoods: 0, eastWoods: 0 },
     regionHistory: [],
     reflections: [],
+    locked: false,
   };
   return { ...state, seasonStartHealth: healthSnapshot(state) };
 }
@@ -739,6 +740,21 @@ function teacherAction(state: IdleState, intent: Intent): ReduceResult {
       return closeMeeting(state);
     case "triggerEvent":
       return triggerEvent(state, intent.payload?.kind);
+    case "lockRoom": {
+      // REQ-109: a locked game takes no new students; the server checks it
+      // on join.
+      const locked = intent.payload?.locked;
+      if (typeof locked !== "boolean")
+        return fail("BAD_REQUEST", "Lock or unlock the game.");
+      if (state.phase === "ended")
+        return fail("WRONG_PHASE", "The game is over.");
+      return ok({ ...state, locked }, [
+        event("teacher.room_locked", {
+          before: state.locked === true,
+          after: locked,
+        }),
+      ]);
+    }
     case "end":
       if (state.phase === "ended")
         return fail("WRONG_PHASE", "The game already ended.");
