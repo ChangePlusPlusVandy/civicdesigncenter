@@ -4,6 +4,8 @@
 // state write goes through the pipeline (ARCH-010), so the in-memory copy is
 // current unless another process wrote the snapshot; the conditional update
 // (ARCH-013) catches that case and the pipeline evicts and reloads the game.
+// An ended game is never kept: its state is final, so each read loads it
+// from the snapshot (ARCH-053).
 
 import { Mutex } from "async-mutex";
 import { eq, ne } from "drizzle-orm";
@@ -34,19 +36,33 @@ const columns = {
 
 export class ActiveGames {
   private readonly games = new Map<number, LoadedGame>();
-  private readonly locks = new Map<number, Mutex>();
+  // `users` counts the tasks holding or waiting for the lock, so a lock is
+  // dropped only when nothing can still run under it.
+  private readonly locks = new Map<number, { mutex: Mutex; users: number }>();
+  // How many times set() has unloaded an ended game.
+  private unloads = 0;
 
   constructor(private readonly getDb: () => Promise<Db> | Db) {}
 
   // ARCH-011: runs `task` once every earlier task for the same game has
-  // settled. Tasks for different games run concurrently.
-  runExclusive<T>(gameId: number, task: () => Promise<T>): Promise<T> {
+  // settled. Tasks for different games run concurrently. The lock of a game
+  // not in memory (an ended game, ARCH-053) is dropped once its last task
+  // settles.
+  async runExclusive<T>(gameId: number, task: () => Promise<T>): Promise<T> {
     let lock = this.locks.get(gameId);
     if (!lock) {
-      lock = new Mutex();
+      lock = { mutex: new Mutex(), users: 0 };
       this.locks.set(gameId, lock);
     }
-    return lock.runExclusive(task);
+    lock.users++;
+    try {
+      return await lock.mutex.runExclusive(task);
+    } finally {
+      lock.users--;
+      if (lock.users === 0 && !this.games.has(gameId)) {
+        this.locks.delete(gameId);
+      }
+    }
   }
 
   // ARCH-053: loads every game whose phase is not `ended` from its latest
@@ -73,10 +89,12 @@ export class ActiveGames {
   }
 
   // The game's latest state, from memory or else from the database (a game
-  // created after boot). Null when the game has no snapshot.
+  // created after boot, or an ended game). Null when the game has no
+  // snapshot.
   async get(gameId: number): Promise<LoadedGame | null> {
     const cached = this.games.get(gameId);
     if (cached) return cached;
+    const unloads = this.unloads;
     const db = await this.getDb();
     const [row] = await db
       .select(columns)
@@ -85,17 +103,27 @@ export class ActiveGames {
       .where(eq(games.game_id, gameId))
       .limit(1);
     if (!row) return null;
+    const game = toLoaded(row);
+    // A game unloaded during this read may have ended after the row was
+    // read, so the row is not kept (ARCH-053).
+    if (this.unloads !== unloads) return game;
     // A concurrent load may have finished first; never replace a newer state.
-    return this.keepNewer(toLoaded(row));
+    return this.keepNewer(game);
   }
 
   has(gameId: number): boolean {
     return this.games.has(gameId);
   }
 
-  // Stores the state the pipeline has just committed.
+  // Stores the state the pipeline has just committed. ARCH-053: the action
+  // that ends a game unloads it instead.
   set(game: LoadedGame) {
-    this.games.set(game.gameId, game);
+    if (game.phase !== "ended") {
+      this.games.set(game.gameId, game);
+      return;
+    }
+    this.games.delete(game.gameId);
+    this.unloads++;
   }
 
   // Drops a game whose in-memory copy may be stale (ARCH-013), so the next
@@ -112,7 +140,8 @@ export class ActiveGames {
   private keepNewer(game: LoadedGame): LoadedGame {
     const cached = this.games.get(game.gameId);
     if (cached && cached.version >= game.version) return cached;
-    this.games.set(game.gameId, game);
+    if (game.phase === "ended") this.games.delete(game.gameId);
+    else this.games.set(game.gameId, game);
     return game;
   }
 }

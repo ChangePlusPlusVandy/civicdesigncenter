@@ -11,14 +11,12 @@ changing behavior. Authoring and maintenance rules are in
 | [`ARCHITECTURE.md`](ARCHITECTURE.md)       | Server, sockets, auth, database, deployment, repository layout |
 | [`EVENTS.md`](EVENTS.md)                   | The event log, payload schemas, data export                    |
 | [`INTERACTIONS.md`](INTERACTIONS.md)       | How components, screens and phases connect (diagrams)          |
+| [`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)   | The idle-builder sandbox, a separate prototype                 |
 | [`SPEC-GUIDELINES.md`](SPEC-GUIDELINES.md) | Writing or changing any of the above                           |
 
 An interactive version of the diagrams is in
 [`diagrams/system-map.html`](diagrams/system-map.html). Open it in a browser
-from a local checkout. When it opens, it reads issue and pull request state
-from the public GitHub API and colors each component: all of its issues
-closed (implemented), referenced by an open pull request (in review), or
-otherwise planned. Offline, it shows the statuses written in the file.
+from a local checkout.
 
 Deployment runbooks live next to their configuration:
 [`deploy/droplet`](../deploy/droplet/README.md) and

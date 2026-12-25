@@ -1,6 +1,7 @@
 // A live connection to a game (ARCHITECTURE §5). Holds the scenario, the
 // newest projection and the room details; ignores older versions (ARCH-022);
 // sends intents with a clientActionId and resolves with the ack (ARCH-016).
+// An action whose ack never came keeps its id for a retry (ARCH-039).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -17,6 +18,7 @@ import {
   type StateMessage,
   type TeacherSocketAuth,
 } from "@cs/shared";
+import { closedError, PendingActions } from "./pendingActions";
 import { API_BASE_URL } from "@/lib/api";
 import { createRetry } from "@/lib/retry";
 
@@ -35,8 +37,9 @@ export type RoomConnection<P extends Projection> = {
   // Null until the first state arrives.
   live: Live<P> | null;
   connected: boolean;
-  // A connect_error code (ARCH-026), or null. "REPLACED" when the server
-  // closed this seat: a re-join elsewhere, a PIN reset or a kick.
+  // A connect_error code (ARCH-026), or null. When the server closed this
+  // seat, its reason (ARCH-038): "KICKED", "SEAT_RESET", or "REPLACED" for a
+  // re-join elsewhere or no reason given.
   error: string | null;
   send: Send;
 };
@@ -48,6 +51,23 @@ function actionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+// Sends one action; a missing ack within 5 s, or a disconnect before it,
+// answers TIMEOUT.
+function emitAction(
+  socket: Socket,
+  message: ActionMessage,
+  done: (reply: ActionReply) => void,
+) {
+  socket
+    .timeout(5000)
+    .emit(
+      GAME_SOCKET_EVENTS.action,
+      message,
+      (err: Error | null, reply: ActionReply) =>
+        done(err ? { ok: false, code: "TIMEOUT" } : reply),
+    );
+}
+
 // `auth` must be stable between renders (useMemo): a new object reconnects.
 export function useRoom<P extends Projection>(
   auth: RoomAuth | null,
@@ -57,9 +77,13 @@ export function useRoom<P extends Projection>(
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
+  const pendingRef = useRef<PendingActions | null>(null);
 
   useEffect(() => {
     if (!auth) return;
+    // Ids are per participant (ARCH-012): a new seat starts afresh.
+    const pending = new PendingActions(actionId);
+    pendingRef.current = pending;
     const options = { auth, withCredentials: true };
     const socket = API_BASE_URL ? io(API_BASE_URL, options) : io(options);
     socketRef.current = socket;
@@ -77,9 +101,20 @@ export function useRoom<P extends Projection>(
       setConnected(true);
       setError(null);
     });
+    // ARCH-039: once back, resend the actions a disconnect cut off, with
+    // their ids, so the server applies each at most once.
+    socket.on("connect", () => {
+      for (const message of pending.toResend()) {
+        emitAction(socket, message, (reply) => pending.settle(message, reply));
+      }
+    });
+    let closed: unknown = null;
+    socket.on(GAME_SOCKET_EVENTS.closed, (message: unknown) => {
+      closed = message;
+    });
     socket.on("disconnect", (reason) => {
       setConnected(false);
-      if (reason === "io server disconnect") setError("REPLACED");
+      if (reason === "io server disconnect") setError(closedError(closed));
     });
     socket.on("connect_error", (e) => {
       setError(e.message);
@@ -104,22 +139,17 @@ export function useRoom<P extends Projection>(
     (intent) =>
       new Promise((resolve) => {
         const socket = socketRef.current;
-        if (!socket?.connected) {
+        const pending = pendingRef.current;
+        if (!socket?.connected || !pending) {
           resolve({ ok: false, code: "OFFLINE" });
           return;
         }
-        const message: ActionMessage = {
-          ...intent,
-          clientActionId: actionId(),
-        };
-        socket
-          .timeout(5000)
-          .emit(
-            GAME_SOCKET_EVENTS.action,
-            message,
-            (err: Error | null, reply: ActionReply) =>
-              resolve(err ? { ok: false, code: "TIMEOUT" } : reply),
-          );
+        const message = pending.message(intent);
+        emitAction(socket, message, (reply) => {
+          // Not connected now: a disconnect, not the clock, ended the wait.
+          pending.settle(message, reply, !socket.connected);
+          resolve(reply);
+        });
       }),
     [],
   );
