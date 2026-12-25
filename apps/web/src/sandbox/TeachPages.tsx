@@ -358,11 +358,18 @@ function Console({
                 tabIndex={state.speed === speed ? 0 : -1}
                 onClick={() => run({ type: "setSpeed", payload: { speed } })}
                 onKeyDown={(e) =>
-                  moveChoice<number>(e, SPEEDS, state.speed, (next) =>
-                    run({
-                      type: "setSpeed",
-                      payload: { speed: next as (typeof SPEEDS)[number] },
-                    }),
+                  // Stops at ×1 and ×4: wrapping would turn the class from
+                  // ×1 to ×4 on a press meant to slow it down.
+                  moveChoice<number>(
+                    e,
+                    SPEEDS,
+                    state.speed,
+                    (next) =>
+                      run({
+                        type: "setSpeed",
+                        payload: { speed: next as (typeof SPEEDS)[number] },
+                      }),
+                    { wrap: false },
                   )
                 }
                 className={cn(
