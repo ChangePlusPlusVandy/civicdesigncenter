@@ -66,4 +66,22 @@ describe("clientKey", () => {
     expect(clientKey("::1")).toBe("0:0:0:0::/64");
     expect(clientKey("fe80::1%en0")).toBe("fe80:0:0:0::/64");
   });
+
+  it("unwraps every spelling of an IPv4-mapped address", () => {
+    for (const ip of [
+      "::ffff:1.2.3.4",
+      "::FFFF:1.2.3.4",
+      "0:0:0:0:0:ffff:1.2.3.4",
+      "::ffff:102:304",
+      "0000:0000:0000:0000:0000:ffff:0102:0304",
+      "::ffff:1.2.3.4%1",
+    ]) {
+      expect(clientKey(ip), ip).toBe("1.2.3.4");
+    }
+    expect(clientKey("::ffff:c633:6407")).toBe("198.51.100.7");
+    // Not mapped: these keep their /64.
+    expect(clientKey("::1")).toBe("0:0:0:0::/64");
+    expect(clientKey("::fffe:1.2.3.4")).toBe("0:0:0:0::/64");
+    expect(clientKey("64:ff9b::1.2.3.4")).toBe("64:ff9b:0:0::/64");
+  });
 });

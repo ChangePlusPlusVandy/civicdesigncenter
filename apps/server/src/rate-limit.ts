@@ -47,19 +47,35 @@ export class RateLimit {
 
 // The rate-limit key for a client address. One home or school connection
 // usually holds a whole IPv6 /64, so those addresses share a key; an
-// IPv4-mapped address counts as its IPv4 address.
+// IPv4-mapped address counts as its IPv4 address, however it is spelled.
 export function clientKey(ip: string): string {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (mapped?.[1]) return mapped[1];
-  if (!isIPv6(ip)) return ip;
-  const [head = "", tail = ""] = ip.toLowerCase().split("%")[0]!.split("::");
+  const address = ip.toLowerCase().split("%")[0]!; // drop the zone id
+  if (!isIPv6(address)) return ip;
+  const groups = expandIPv6(address);
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff") {
+    const [high = 0, low = 0] = groups.slice(6).map((g) => parseInt(g, 16));
+    return [high >> 8, high & 255, low >> 8, low & 255].join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
+// The eight groups of a valid IPv6 address, without leading zeros; a dotted
+// IPv4 tail becomes its two groups.
+function expandIPv6(address: string): string[] {
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(address);
+  const hex = dotted
+    ? address.slice(0, dotted.index) +
+      [0, 2]
+        .map((i) =>
+          ((Number(dotted[i + 1]) << 8) | Number(dotted[i + 2])).toString(16),
+        )
+        .join(":")
+    : address;
+  const [head = "", tail = ""] = hex.split("::");
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
-  const groups = ip.includes("::")
+  const groups = hex.includes("::")
     ? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right]
     : left;
-  return `${groups
-    .slice(0, 4)
-    .map((g) => g.replace(/^0+(?=.)/, ""))
-    .join(":")}::/64`;
+  return groups.map((g) => g.replace(/^0+(?=.)/, ""));
 }
