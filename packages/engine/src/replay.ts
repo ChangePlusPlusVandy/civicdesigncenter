@@ -3,8 +3,9 @@ import { applyEvent } from "./apply.ts";
 import { createInitialState } from "./state.ts";
 import type { GameEvent, GameState } from "./types.ts";
 
-// Rebuilds a game from its seed and its event log. This is how the server
-// rehydrates after a restart, and what the replay test holds to the live state.
+// Rebuilds a game from its seed and its event log (RULE-004). The tests hold
+// it to the live state; the server does not use it, and rehydrates from the
+// latest snapshot instead (ARCH-053).
 export function replay(
   scenario: Scenario,
   seed: number,

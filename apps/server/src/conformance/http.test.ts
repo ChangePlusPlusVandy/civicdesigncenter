@@ -17,7 +17,8 @@ import {
   makeTeam,
   PG,
 } from "../db/helpers.ts";
-import { startServer, type Harness } from "./harness.ts";
+import { getScenario } from "../game/scenarios.ts";
+import { Client, startServer, WEB, type Harness } from "./harness.ts";
 
 let h: Harness;
 beforeAll(async () => {
@@ -80,6 +81,94 @@ describe("HTTP surface (ARCHITECTURE §8)", () => {
       rmSync(dist, { recursive: true, force: true });
     }
   });
+});
+
+describe("session cookie (ARCH-044)", () => {
+  const EVIL = "https://evil.example.com";
+
+  it("ARCH-044: creating a game takes the cookie only from a listed origin and only as JSON", async () => {
+    const scenario = getScenario("lc2-default")!;
+    const create = (headers: Record<string, string>, body?: string) =>
+      fetch(`${h.url}/api/games`, {
+        method: "POST",
+        headers: { cookie: h.cookie, ...headers },
+        body: body ?? JSON.stringify({ scenario }),
+      });
+    const json = { "content-type": "application/json" };
+
+    expect((await create({ ...json, origin: WEB })).status).toBe(201);
+    // The server's own origin is allowed too (ARCH-062).
+    expect((await create({ ...json, origin: h.url })).status).toBe(201);
+    for (const headers of [
+      { ...json, origin: EVIL },
+      { ...json, origin: "null" },
+      { ...json, "sec-fetch-site": "cross-site" },
+    ]) {
+      const res = await create(headers);
+      expect(res.status, JSON.stringify(headers)).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "BAD_ORIGIN" });
+    }
+    // A listed origin still has to send JSON, which a form cannot.
+    for (const type of [
+      "text/plain",
+      "application/x-www-form-urlencoded",
+      "multipart/form-data; boundary=x",
+    ]) {
+      const res = await create(
+        { "content-type": type, origin: WEB },
+        JSON.stringify({ scenario }),
+      );
+      expect(res.status, type).toBe(415);
+    }
+  });
+
+  it("ARCH-044: sign-in routes refuse another origin, and the session survives", async () => {
+    const cookie = await h.signUp("arch044@example.org");
+    for (const [path, body] of [
+      ["/api/auth/sign-out", {}],
+      ["/api/auth/update-user", { name: "Evil" }],
+    ] as const) {
+      const res = await fetch(h.url + path, {
+        method: "POST",
+        headers: { cookie, origin: EVIL, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      expect(res.status, path).toBe(403);
+    }
+    const me = await fetch(`${h.url}/api/me`, { headers: { cookie } });
+    expect(await me.json()).toMatchObject({ name: "Ms. Test" });
+  });
+
+  it("ARCH-044: teacher sockets check the origin of the handshake", async () => {
+    const game = await h.newGame();
+    const auth = { teacherGameId: game.gameId };
+    const open: Client<unknown>[] = [];
+    const connect = (headers: Record<string, string>) => {
+      const client = new Client<unknown>(h.url, auth, {
+        cookie: h.cookie,
+        ...headers,
+      });
+      open.push(client);
+      return client.ready();
+    };
+    try {
+      await expect(connect({ origin: EVIL })).rejects.toThrow("UNAUTHORIZED");
+      await expect(connect({ "sec-fetch-site": "cross-site" })).rejects.toThrow(
+        "UNAUTHORIZED",
+      );
+      const ok = await connect({ origin: WEB });
+      expect(ok.latest).toMatchObject({ version: expect.any(Number) });
+    } finally {
+      for (const client of open) client.socket.disconnect();
+    }
+  });
+
+  // Better Auth checks the origin of its routes but not always the body
+  // type: from a listed origin, sign-in accepts a form post and sign-out
+  // accepts a request with no body.
+  it.todo(
+    "ARCH-044: every cookie request is JSON — spec and code disagree: /api/auth/sign-in/email takes application/x-www-form-urlencoded and /api/auth/sign-out takes no body",
+  );
 });
 
 describe("tables (ARCHITECTURE §7)", () => {
