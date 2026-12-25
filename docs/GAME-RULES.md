@@ -235,7 +235,8 @@ Resolution runs once per round, in this order:
   `affects` and `bonusOutput`. A building that cannot pay its upkeep is
   skipped. Every running building emits `production.building_ran` with
   inputs, outputs and either the result or a `skipReason` (`no_workers`,
-  `upkeep`, `feature_depleted`).
+  `upkeep`, `feature_depleted`). A negative output takes away at most what
+  the city holds after its upkeep, so no resource or stat goes below 0.
 
 | Building (LC2) | Upkeep           | Output                 | Adjacent feature | Required | Draws     | Affects      | Bonus output            |
 | -------------- | ---------------- | ---------------------- | ---------------- | :------: | --------- | ------------ | ----------------------- |

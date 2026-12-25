@@ -125,6 +125,8 @@ scenario or the game state.
   when rejected. A gift has no trade id.
 - EVT-022: A skipped building (`skipReason` set) has empty `inputs` and
   `outputs` and `natureAfter = natureBefore`.
+  `production.building_ran.outputs` holds the amounts applied, after a
+  negative output is limited by RULE-070, not the scenario's `output`.
 - EVT-023: On a rejected event nothing changes: `before` equals `after` when
   both are present, and a rejected `auction.ready_set` has `ready = before`.
 - EVT-024: `building.toggled.applied` MUST agree with `outcome`: `true` when
