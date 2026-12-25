@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -6,18 +8,20 @@ import {
   useRef,
   useState,
 } from "react";
-import { MapControls } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { MapControls, PerformanceMonitor } from "@react-three/drei";
+import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
 import {
   Color,
   type DirectionalLight,
+  type Fog,
   type HemisphereLight,
-  type Vector3,
+  Vector3,
 } from "three";
 import {
   getMap,
   type CityId,
   type CommonsView,
+  type EventKind,
   type GameMap,
   type MapId,
   type PublicCity,
@@ -32,17 +36,32 @@ import {
   type Label,
 } from "./Labels";
 import {
+  addTrauma,
+  approach,
   ARRIVAL_SECONDS,
   arrivalFrom,
   BEAT_SECONDS,
   beatPose,
+  decayTrauma,
   easeInOutCubic,
   LIGHT_FADE_SECONDS,
   seasonLight,
-  type SeasonLight,
   poseAt,
   type Pose,
+  shakeOffset,
 } from "./cinematic";
+import {
+  copyLook,
+  daylightAt,
+  lookOf,
+  type LightLook,
+  moodLook,
+  nightGlow,
+  RAIN_SECONDS,
+  rainAfter,
+  type Weather,
+  droughtHeat,
+} from "./daylight";
 import { Landmarks } from "./Landmarks";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
@@ -52,14 +71,23 @@ import {
   useOnScreen,
 } from "./renderLoop";
 import {
+  lowerQuality,
+  type Quality,
+  QualityContext,
+  QUALITY_SETTINGS,
+  useDeviceQuality,
+} from "./quality";
+import {
   MapContext,
   MotionContext,
   toWorld,
   usePrefersReducedMotion,
 } from "./scene";
+import { Rain } from "./Rain";
 import { Settlements } from "./Settlements";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
 import { WorldLife } from "./WorldLife";
+import { cityStory } from "./storyCues";
 
 // Locked, angled orthographic camera: 45° around the map, 55° down. Steep
 // enough that every tile stays easy to read and tap, shallow enough to show
@@ -70,6 +98,23 @@ const RADIUS = 40;
 const PAN_LIMIT = 8;
 // Radians a second for the finale's orbit: a full turn in about two minutes.
 const FINALE_TURN = 0.05;
+// How quickly a quarter turn settles, per second (cinematic.ts approach).
+const TURN_RATE = 8;
+// Camera trauma (cinematic.ts) added when something big is built.
+const BUILD_TRAUMA = 0.7;
+
+// ACES filmic tone mapping (react-three-fiber's default once `flat` is off)
+// rolls highlights off softly instead of clipping them; this exposure keeps
+// the low-poly colours as bright as they were authored.
+const EXPOSURE = 1.1;
+// Distance haze, in camera depth: the camera sits RADIUS from what it looks
+// at, so the near edge of the map is clear and the far edge fades a little
+// into the sky colour, which gives the board depth.
+const FOG_NEAR = RADIUS - 2;
+const FOG_FAR = RADIUS + 30;
+
+// The post-processing chunk, fetched only by medium and high tiers.
+const Effects = lazy(() => import("./Effects"));
 
 function orbit(yaw: number, x = 0, z = 0): [number, number, number] {
   const flat = RADIUS * Math.cos(PITCH);
@@ -79,6 +124,10 @@ function orbit(yaw: number, x = 0, z = 0): [number, number, number] {
     z + flat * Math.cos(yaw),
   ];
 }
+
+const RIGHT = new Vector3(1, 0, 0);
+const UP = new Vector3(0, 1, 0);
+const scratch = new Vector3();
 
 // A slow cinematic orbit for page backgrounds.
 function BackdropCamera() {
@@ -112,19 +161,22 @@ interface ControlsLike {
 // Pan and zoom only; rotation snaps in quarter turns so nobody gets lost.
 // With `focus`, opens on the whole map and glides down into that city (the
 // arrival shot); any drag, pinch or scroll takes over at once, and reduced
-// motion starts in the city.
+// motion starts in the city. When `shake` goes up, the view gives a short,
+// fading shake (camera trauma, cinematic.ts), not with reduced motion.
 function InteractiveCamera({
   quarterTurns,
   focus,
   beat,
   visit,
   finale = false,
+  shake,
 }: {
   quarterTurns: number;
   focus?: CityId;
   beat?: number;
   visit?: CityId | null;
   finale?: boolean;
+  shake?: number;
 }) {
   const map = useContext(MapContext);
   const animate = useContext(MotionContext);
@@ -144,6 +196,12 @@ function InteractiveCamera({
   const visitAsked = useRef<CityId | null | undefined>(undefined);
   // The finale: pull back over the whole region, then orbit slowly.
   const finaleStarted = useRef(false);
+  // Camera trauma, the shake's clock, and the offset drawn last frame (taken
+  // off again before anything else moves the camera).
+  const lastShake = useRef(shake);
+  const trauma = useRef(0);
+  const shakeTime = useRef(0);
+  const shaken = useRef(new Vector3());
   // Leave room for the panels above and below the map.
   const fit = Math.min(size.width / 26, size.height / 22);
 
@@ -198,7 +256,39 @@ function InteractiveCamera({
     if (!finale) finaleStarted.current = false;
   }, [finale]);
 
+  useEffect(() => {
+    const before = lastShake.current;
+    lastShake.current = shake;
+    if (!animate) trauma.current = 0;
+    else if (shake !== undefined && before !== undefined && shake > before)
+      trauma.current = addTrauma(trauma.current, BUILD_TRAUMA);
+  }, [shake, animate]);
+
   useFrame(({ camera }, delta) => {
+    if (!controls) return;
+    camera.position.sub(shaken.current);
+    shaken.current.set(0, 0, 0);
+    steer(camera, delta);
+    if (trauma.current > 0) {
+      shakeTime.current += delta;
+      trauma.current = decayTrauma(trauma.current, delta);
+      const { right, up } = shakeOffset(trauma.current, shakeTime.current);
+      // Along the camera's own right and up axes: a flat shift on screen.
+      shaken.current
+        .copy(RIGHT)
+        .applyQuaternion(camera.quaternion)
+        .multiplyScalar(right)
+        .add(
+          scratch
+            .copy(UP)
+            .applyQuaternion(camera.quaternion)
+            .multiplyScalar(up),
+        );
+      camera.position.add(shaken.current);
+    }
+  });
+
+  function steer(camera: RootState["camera"], delta: number) {
     if (!controls) return;
     const { target } = controls;
 
@@ -313,14 +403,14 @@ function InteractiveCamera({
     const remaining = goal - yaw.current;
     if (Math.abs(remaining) > 0.0005) {
       yaw.current = animate
-        ? yaw.current + remaining * Math.min(1, delta * 8)
+        ? approach(yaw.current, goal, TURN_RATE, delta)
         : goal;
       camera.position.set(...orbit(yaw.current, target.x, target.z));
       camera.lookAt(target);
       controls.update();
       invalidate();
     }
-  });
+  }
 
   return (
     <MapControls
@@ -344,7 +434,13 @@ function mapLabels(map: GameMap, cities: PublicCity[]): Label[] {
     return {
       id: `city-${city.id}`,
       position: [x, 0.1, z - 0.55],
-      node: <MapTag text={city.name} color={city.color} />,
+      node: (
+        <MapTag
+          text={city.name}
+          color={city.color}
+          hints={cityStory(city).hints}
+        />
+      ),
     };
   });
   for (const [id, spot] of Object.entries(map.commonsLabels)) {
@@ -406,96 +502,233 @@ function cityLabels(
   });
 }
 
-interface LightLook {
-  sky: Color;
-  ground: Color;
-  ambient: number;
-  sun: Color;
-  sunIntensity: number;
+// The bounce light's share of the sun: sunlight thrown back up off the
+// grass onto the shaded sides of buildings, tinted the ground's colour.
+const BOUNCE = 0.15;
+// Where the sun sits at its usual place (shadows fall to the north-west).
+const SUN_AT = new Vector3(9, 16, 6);
+// How quickly night and weather settle toward their goal, per second
+// (cinematic.ts approach): over a few seconds, never a jump.
+const MOOD_RATE = 0.8;
+
+interface LightRefs {
+  hemi: HemisphereLight;
+  sun: DirectionalLight;
+  bounce: DirectionalLight;
+  fog: Fog;
+  background: Color;
 }
 
-const lookOf = (light: SeasonLight): LightLook => ({
-  sky: new Color(light.sky),
-  ground: new Color(light.ground),
-  ambient: light.ambient,
-  sun: new Color(light.sun),
-  sunIntensity: light.sunIntensity,
-});
+function showLook(r: LightRefs, look: LightLook) {
+  r.hemi.color.copy(look.sky);
+  r.hemi.groundColor.copy(look.ground);
+  r.hemi.intensity = look.ambient;
+  r.sun.color.copy(look.sun);
+  r.sun.intensity = look.sunIntensity;
+  r.bounce.color.copy(look.ground);
+  r.bounce.intensity = look.sunIntensity * BOUNCE;
+  r.fog.color.copy(look.fog);
+  r.fog.near = FOG_NEAR * look.fogNear;
+  r.fog.far = FOG_FAR;
+  r.background.copy(look.fog);
+}
 
-// The scene's light, which turns with the seasons (seasonLight): a cross-fade
-// when a season changes, at once with reduced motion.
-function Lights({ season = 1 }: { season?: number }) {
+// The scene's light. It turns with the seasons (seasonLight: a cross-fade
+// when a season changes), with a slow day and night from the game's tick,
+// and with the weather of a drought or flood (daylight.ts); with reduced
+// motion it changes at once and stays in daylight. A sky-and-ground
+// hemisphere light and a weak bounce light stand in for light reflected off
+// the land (a cheap global illumination); the sun casts soft PCF shadows
+// sized by the device's tier (quality.ts). The haze and the colour behind
+// the map follow the light, so the far edge always fades into the sky.
+function Lights({
+  season = 1,
+  tick,
+  events,
+  flood,
+  rainDrops,
+  shadowMapSize,
+  shadowRadius,
+}: {
+  season?: number;
+  tick: number;
+  events: readonly EventKind[];
+  flood?: number;
+  // Raindrops for a flood's rain (Rain.tsx); none with reduced motion.
+  rainDrops: number;
+  shadowMapSize: number;
+  shadowRadius: number;
+}) {
   const animate = useContext(MotionContext);
+  const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
   const hemi = useRef<HemisphereLight>(null);
   const sun = useRef<DirectionalLight>(null);
+  const bounce = useRef<DirectionalLight>(null);
+  const fog = useRef<Fog>(null);
+  const background = useRef<Color>(null);
   const shown = useRef<number | null>(null);
-  const fade = useRef<{ from: LightLook; to: LightLook; t: number } | null>(
-    null,
-  );
   // The opening light only. Following `season` here would set the new light
   // at once, before the fade reads the old one.
   const [start] = useState(() => seasonLight(season));
+  // The season's light as shown now (mid-fade or settled), the fade, and
+  // the light drawn after time of day and weather.
+  const now = useRef<LightLook>(null);
+  const mixed = useRef<LightLook>(null);
+  const fade = useRef<{ from: LightLook; to: LightLook; t: number } | null>(
+    null,
+  );
+  // Night and weather goals, eased toward over a few seconds; `snap` shows
+  // them at once on the next frame (opening, reduced motion).
+  const night = useRef(0);
+  const nightGoal = useRef(0);
+  const heatGoal = useRef(0);
+  const rainGoal = useRef(0);
+  const snap = useRef(true);
+  // Seconds since the latest flood began, or null with no rain due.
+  const rainClock = useRef<number | null>(null);
+  const lastFlood = useRef(flood);
+  const sunHeight = useRef(1);
+  // Weather as shown now, read by Rain.
+  const weather = useRef<Weather>({ rain: 0, heat: 0 });
 
   useEffect(() => {
-    const h = hemi.current;
-    const d = sun.current;
-    if (!h || !d) return;
     const to = lookOf(seasonLight(season));
     const first = shown.current === null;
     shown.current = season;
-    if (first || !animate) {
+    if (first || !animate || !now.current) {
       fade.current = null;
-      h.color.copy(to.sky);
-      h.groundColor.copy(to.ground);
-      h.intensity = to.ambient;
-      d.color.copy(to.sun);
-      d.intensity = to.sunIntensity;
+      now.current = to;
+      snap.current = true;
       invalidate();
       return;
     }
-    fade.current = {
-      from: {
-        sky: h.color.clone(),
-        ground: h.groundColor.clone(),
-        ambient: h.intensity,
-        sun: d.color.clone(),
-        sunIntensity: d.intensity,
-      },
-      to,
-      t: 0,
-    };
-  }, [season, animate, invalidate]);
+    fade.current = { from: copyLook(lookOf(start), now.current), to, t: 0 };
+  }, [season, animate, start, invalidate]);
+
+  // Time of day and weather. The sun moves once a tick, when the shadows
+  // are redrawn anyway, so it costs no extra shadow passes.
+  const drought = droughtHeat(events);
+  useLayoutEffect(() => {
+    const light = animate ? daylightAt(tick) : null;
+    nightGoal.current = light?.night ?? 0;
+    sunHeight.current = light?.sunHeight ?? 1;
+    heatGoal.current = drought;
+    if (!animate) snap.current = true;
+    const d = sun.current;
+    if (d) {
+      d.position
+        .copy(SUN_AT)
+        .applyAxisAngle(Y_AXIS, light?.sunTurn ?? 0)
+        .setY(SUN_AT.y * (0.75 + 0.25 * sunHeight.current));
+      requestShadowRedraw(get);
+    }
+  }, [tick, drought, animate, get]);
+
+  // A new flood (not the ones already in the feed when the map opened)
+  // starts the rain. With reduced motion no rain falls.
+  useEffect(() => {
+    const before = lastFlood.current;
+    lastFlood.current = flood;
+    if (
+      animate &&
+      flood !== undefined &&
+      before !== undefined &&
+      flood > before
+    )
+      rainClock.current = 0;
+  }, [flood, animate]);
+
+  // A new tier changes the shadow map's size: three keeps the old map until
+  // it is thrown away, then makes one at the new size on the next redraw.
+  useLayoutEffect(() => {
+    const d = sun.current;
+    if (!d) return;
+    d.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    d.shadow.radius = shadowRadius;
+    const old = d.shadow.map;
+    if (old && old.width !== shadowMapSize) {
+      old.depthTexture?.dispose();
+      old.dispose();
+      d.shadow.map = null;
+    }
+    requestShadowRedraw(get);
+  }, [shadowMapSize, shadowRadius, get]);
 
   useFrame((_, delta) => {
-    const f = fade.current;
-    const h = hemi.current;
-    const d = sun.current;
-    if (!f || !h || !d) return;
-    f.t += delta / LIGHT_FADE_SECONDS;
-    const k = easeInOutCubic(f.t);
-    h.color.copy(f.from.sky).lerp(f.to.sky, k);
-    h.groundColor.copy(f.from.ground).lerp(f.to.ground, k);
-    h.intensity = f.from.ambient + (f.to.ambient - f.from.ambient) * k;
-    d.color.copy(f.from.sun).lerp(f.to.sun, k);
-    d.intensity =
-      f.from.sunIntensity + (f.to.sunIntensity - f.from.sunIntensity) * k;
-    if (f.t >= 1) fade.current = null;
+    const [h, d, b, f, c] = [
+      hemi.current,
+      sun.current,
+      bounce.current,
+      fog.current,
+      background.current,
+    ];
+    const season = now.current;
+    const w = weather.current;
+    if (!h || !d || !b || !f || !c || !season) return;
+    const fading = fade.current;
+    if (fading) {
+      fading.t += delta / LIGHT_FADE_SECONDS;
+      const k = easeInOutCubic(fading.t);
+      const { from, to } = fading;
+      season.sky.copy(from.sky).lerp(to.sky, k);
+      season.ground.copy(from.ground).lerp(to.ground, k);
+      season.ambient = from.ambient + (to.ambient - from.ambient) * k;
+      season.sun.copy(from.sun).lerp(to.sun, k);
+      season.sunIntensity =
+        from.sunIntensity + (to.sunIntensity - from.sunIntensity) * k;
+      season.fog.copy(from.fog).lerp(to.fog, k);
+      if (fading.t >= 1) fade.current = null;
+    }
+    if (rainClock.current !== null) {
+      rainClock.current += delta;
+      rainGoal.current = rainAfter(rainClock.current);
+      if (rainClock.current > RAIN_SECONDS) rainClock.current = null;
+    }
+    if (snap.current) {
+      snap.current = false;
+      night.current = nightGoal.current;
+      w.heat = heatGoal.current;
+      w.rain = rainGoal.current;
+    } else if (!fading && !animate) {
+      return;
+    } else {
+      night.current = approach(
+        night.current,
+        nightGoal.current,
+        MOOD_RATE,
+        delta,
+      );
+      w.heat = approach(w.heat, heatGoal.current, MOOD_RATE, delta);
+      w.rain = approach(w.rain, rainGoal.current, MOOD_RATE * 2, delta);
+    }
+    nightGlow.value = night.current;
+    mixed.current ??= lookOf(start);
+    showLook(
+      { hemi: h, sun: d, bounce: b, fog: f, background: c },
+      moodLook(
+        mixed.current,
+        season,
+        { night: night.current, sunHeight: sunHeight.current },
+        w,
+      ),
+    );
   });
 
   return (
     <>
+      <color ref={background} attach="background" args={[start.fog]} />
+      <fog ref={fog} attach="fog" args={[start.fog, FOG_NEAR, FOG_FAR]} />
       <hemisphereLight
         ref={hemi}
         args={[start.sky, start.ground, start.ambient]}
       />
       <directionalLight
         ref={sun}
-        position={[9, 16, 6]}
+        position={SUN_AT.toArray()}
         color={start.sun}
         intensity={start.sunIntensity}
         castShadow
-        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-13}
         shadow-camera-right={13}
         shadow-camera-top={13}
@@ -505,9 +738,18 @@ function Lights({ season = 1 }: { season?: number }) {
         shadow-bias={-0.0006}
         shadow-normalBias={0.02}
       />
+      <directionalLight
+        ref={bounce}
+        position={[-9, 3, -6]}
+        color={start.ground}
+        intensity={start.sunIntensity * BOUNCE}
+      />
+      {animate ? <Rain drops={rainDrops} weather={weather} /> : null}
     </>
   );
 }
+
+const Y_AXIS = new Vector3(0, 1, 0);
 
 // Redraws the shadow map only when something that casts a shadow changed,
 // not every frame (shadowsFollowMotion). Appear asks for more redraws while a
@@ -567,7 +809,30 @@ export interface WorldCanvasProps extends TileHandlers {
   visit?: CityId | null;
   // The soundscape (WorldLife): true to play, false while muted.
   ambience?: boolean;
+  // Goes up when something big is built: the view gives a short shake.
+  shake?: number;
+  // The surprise events running now, for a drought's heat (daylight.ts).
+  events?: readonly EventKind[];
+  // Goes up with each flood (latestFlood): rain falls for a while.
+  flood?: number;
   onReady?: () => void;
+}
+
+const NO_EVENTS: readonly EventKind[] = [];
+
+// Seconds after the map opens before a slow frame rate can lower the tier,
+// so compiling shaders and loading the city don't count against the device.
+const SETTLE_SECONDS = 5;
+
+// Drops a tier (quality.ts) when the device can't hold a smooth frame rate,
+// after the map has settled. Only measured while the map animates.
+function TierWatch({ onDecline }: { onDecline: () => void }) {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettled(true), SETTLE_SECONDS * 1000);
+    return () => window.clearTimeout(id);
+  }, []);
+  return settled ? <PerformanceMonitor onDecline={onDecline} /> : null;
 }
 
 export function WorldCanvas({
@@ -586,11 +851,17 @@ export function WorldCanvas({
   season,
   finale,
   ambience,
+  shake,
+  events = NO_EVENTS,
+  flood,
   onReady,
   onTileHover,
   onTileClick,
 }: WorldCanvasProps) {
   const animate = !usePrefersReducedMotion();
+  const deviceQuality = useDeviceQuality();
+  const [quality, setQuality] = useState<Quality>(deviceQuality);
+  const settings = QUALITY_SETTINGS[quality];
   const interactive = mode === "interactive";
   const container = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(container);
@@ -608,58 +879,85 @@ export function WorldCanvas({
     <div ref={container} className="relative h-full w-full">
       <Canvas
         orthographic
-        shadows
-        flat
-        dpr={[1, 1.5]}
+        // PCF shadows; three softens them with the light's shadow radius.
+        shadows="percentage"
+        dpr={settings.dpr}
         frameloop={frameloopFor(animate, onScreen)}
-        gl={{ antialias: true, alpha: true }}
+        gl={{ antialias: true }}
         camera={{ position: orbit(BASE_YAW), zoom: 40, near: 0.1, far: 200 }}
         style={
           interactive ? { touchAction: "none" } : { pointerEvents: "none" }
         }
-        onCreated={() => onReady?.()}
+        onCreated={({ gl }) => {
+          gl.toneMappingExposure = EXPOSURE;
+          onReady?.();
+        }}
       >
         <MapContext.Provider value={map}>
           <MotionContext.Provider value={animate}>
-            <Lights season={season} />
-            {interactive ? (
-              <InteractiveCamera
-                quarterTurns={quarterTurns}
-                focus={myCityId}
-                beat={beat}
-                visit={visit}
-                finale={finale}
+            <QualityContext.Provider value={quality}>
+              <Lights
+                season={season}
+                tick={tick}
+                events={events}
+                flood={flood}
+                rainDrops={settings.rainDrops}
+                shadowMapSize={settings.shadowMapSize}
+                shadowRadius={settings.shadowRadius}
               />
-            ) : (
-              <>
-                <BackdropCamera />
-                <Clouds />
-              </>
-            )}
-            <Terrain
-              commons={commons}
-              onTileHover={interactive ? onTileHover : undefined}
-              onTileClick={interactive ? onTileClick : undefined}
-            />
-            <Landmarks />
-            <Settlements cities={cities} />
-            <WorldLife
-              cities={cities}
-              commons={commons}
-              myCityId={myCityId}
-              ambience={ambience}
-            />
-            {shadowsFollowMotion(mode) ? null : (
-              <StaticShadows cities={cities} commons={commons} />
-            )}
-            <LabelTracker labels={labels} elements={labelElements} />
-            {interactive ? (
-              <TileMarkers
-                hovered={hovered}
-                selected={selected}
-                placementCells={placementCells}
+              {settings.ambientOcclusion ? (
+                <Suspense fallback={null}>
+                  <Effects settings={settings} />
+                </Suspense>
+              ) : null}
+              {quality !== "low" && animate ? (
+                <TierWatch
+                  onDecline={() =>
+                    setQuality((current) => lowerQuality(current))
+                  }
+                />
+              ) : null}
+              {interactive ? (
+                <InteractiveCamera
+                  quarterTurns={quarterTurns}
+                  focus={myCityId}
+                  beat={beat}
+                  visit={visit}
+                  finale={finale}
+                  shake={shake}
+                />
+              ) : (
+                <>
+                  <BackdropCamera />
+                  <Clouds />
+                </>
+              )}
+              <Terrain
+                cities={cities}
+                commons={commons}
+                onTileHover={interactive ? onTileHover : undefined}
+                onTileClick={interactive ? onTileClick : undefined}
               />
-            ) : null}
+              <Landmarks />
+              <Settlements cities={cities} season={season} />
+              <WorldLife
+                cities={cities}
+                commons={commons}
+                myCityId={myCityId}
+                ambience={ambience}
+              />
+              {shadowsFollowMotion(mode) ? null : (
+                <StaticShadows cities={cities} commons={commons} />
+              )}
+              <LabelTracker labels={labels} elements={labelElements} />
+              {interactive ? (
+                <TileMarkers
+                  hovered={hovered}
+                  selected={selected}
+                  placementCells={placementCells}
+                />
+              ) : null}
+            </QualityContext.Provider>
           </MotionContext.Provider>
         </MapContext.Provider>
       </Canvas>

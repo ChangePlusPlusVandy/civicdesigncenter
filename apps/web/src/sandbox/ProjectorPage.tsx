@@ -8,12 +8,13 @@ import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
-import { isMuted, setMuted } from "@/sandbox/game/sound";
+import { isMuted, setMuted } from "@/lib/sound";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
 import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
+import { latestFlood } from "@/world/flood";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
 const WorldCanvas = lazy(() =>
@@ -29,7 +30,7 @@ export function ProjectorPage() {
     () => (code ? { code, role: "projector" as const } : null),
     [code],
   );
-  const { state, error } = useGame(auth);
+  const { state, error, events } = useGame(auth);
   const visiting = useTour(state?.cities ?? [], state?.phase === "running");
   // Whether this page saw the game before it ended (for the finale's fanfare).
   const [sawPlay, setSawPlay] = useState(false);
@@ -70,6 +71,8 @@ export function ProjectorPage() {
               beat={state.season}
               season={state.season}
               finale={state.phase === "ended"}
+              events={state.events.map((event) => event.kind)}
+              flood={latestFlood(events)}
               visit={visiting?.id ?? null}
               ambience={!muted}
             />
