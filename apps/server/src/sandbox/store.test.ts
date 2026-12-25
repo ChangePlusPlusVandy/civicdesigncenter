@@ -109,7 +109,7 @@ describe("saving", () => {
     }
   });
 
-  it("keeps log rows a failed save didn't write, and writes in batches", async () => {
+  it("keeps log rows a failed save didn't write, and writes in batches (ARCH-095)", async () => {
     const store = new FlakyStore();
     const sandbox = new Sandbox({ store, tickMs: 0 });
     cleanup.push(() => sandbox.close());
