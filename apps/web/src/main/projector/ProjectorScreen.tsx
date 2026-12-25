@@ -15,7 +15,7 @@ import {
 import { MapView } from "../MapView";
 import { CityDot } from "../ui";
 import type { Live } from "../useRoom";
-import { newGiftRows, recentGifts } from "./recentGifts";
+import { recentGifts } from "./recentGifts";
 import { PhaseCard } from "../PhaseCard";
 import { NATURE_GONE, PHASE_CARD_MS } from "../phaseCue";
 import { FinaleCard } from "./FinaleCard";
@@ -463,7 +463,7 @@ function Gifts({ live: { scenario, state } }: Props) {
 }
 
 // Who gave to whom, never how much (REQ-032). A gift that arrives while the
-// page is open wipes in, like the auction results (REQ-025).
+// page is open wipes in once, like the auction results (REQ-025).
 export function GiftList({
   scenario,
   gifts,
@@ -476,26 +476,23 @@ export function GiftList({
   className?: string;
 }) {
   const rows = recentGifts(gifts, 5);
-  const arrived = newGiftRows(rows, seen);
   return (
     <Box title="Gifts" className={className}>
       {gifts.length === 0 ? (
         <p className="text-muted-foreground">No gifts yet.</p>
       ) : null}
       <ul aria-live="polite" className={WHOLE_ROWS}>
-        {rows.map(({ id, from, to }) => {
-          const place = arrived.get(id);
-          return (
-            <li
-              key={id}
-              className={place === undefined ? undefined : "animate-row-reveal"}
-              style={{ "--row": place } as CSSProperties}
-            >
-              <span aria-hidden="true">🎁</span> {cityName(scenario, from)} gave
-              to {cityName(scenario, to)}
-            </li>
-          );
-        })}
+        {rows.map(({ id, from, to }) => (
+          // No --row: a delay that changes as later gifts push a row down
+          // would start its wipe again.
+          <li
+            key={id}
+            className={id >= seen ? "animate-row-reveal" : undefined}
+          >
+            <span aria-hidden="true">🎁</span> {cityName(scenario, from)} gave
+            to {cityName(scenario, to)}
+          </li>
+        ))}
       </ul>
     </Box>
   );

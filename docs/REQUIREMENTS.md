@@ -78,8 +78,8 @@ The shared team view. Join lands every player here. It MUST provide:
   with a notification when the team receives a gift. The notification SHOULD
   slide in, headed with the name of each city that gave, and screen readers
   hear each gift once. A gift that arrives while the projector is open SHOULD
-  wipe into its gift list; gifts listed when the page opens show at once. With
-  reduced motion neither moves, and the text never fades.
+  wipe into its gift list once; gifts listed when the page opens show at once.
+  With reduced motion neither moves, and the text never fades.
 - REQ-026: Gift history for the team.
 - REQ-027: The expected change of each resource and of pollution if the round
   resolved now, as in LC2.
@@ -130,8 +130,8 @@ LC2's player screen: only the trading, for a student's own device.
   open; a page opened after the end shows it at once, without movement.
 - REQ-039: When a building is placed while a map is open, the projector, the
   city view and the teacher's map SHOULD show it landing: it pops up from its
-  cell and a puff of dust spreads out and fades, in under 1 s. The building
-  never fades, the dust is hidden from screen readers and takes no focus, and
+  cell and a puff of dust spreads out and fades, in under 1 s, once. The
+  building never fades, the dust is hidden from screen readers and takes no focus, and
   with reduced motion the building shows at once with no dust. Buildings
   already on the map when the page opens show without it.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.

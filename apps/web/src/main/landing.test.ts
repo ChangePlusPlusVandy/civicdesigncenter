@@ -8,7 +8,7 @@ describe("landingIds", () => {
     expect([...landingIds(known, ["b1", "b2", "b3"])]).toEqual(["b3"]);
   });
 
-  it("lands nothing on the first draw, mid-game or after a reconnect", () => {
+  it("lands nothing on the first draw of a page opened mid-game", () => {
     const ids = ["b1", "b2", "b3"];
     expect(landingIds(new Set(ids), ids).size).toBe(0);
   });
