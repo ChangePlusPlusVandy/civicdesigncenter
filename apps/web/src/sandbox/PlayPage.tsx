@@ -26,10 +26,13 @@ import { normalizeRoomCode } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import {
   BuildPanel,
+  DETAILS_TITLE_ID,
   SpotPicker,
   TileDetails,
   type Run,
 } from "@/sandbox/game/play/BuildPanel";
+import { MyBuildings } from "@/sandbox/game/play/MyBuildings";
+import type { ListSpot } from "@/sandbox/game/myBuildings";
 import {
   CityPanel,
   MeetingModal,
@@ -224,6 +227,8 @@ function PlayView({
   const [placing, setPlacing] = useState<BuildableKind | null>(null);
   const [hovered, setHovered] = useState<Tile | null>(null);
   const [selected, setSelected] = useState<Tile | null>(null);
+  // The "Your buildings" row that opened the details, for focus (#159).
+  const [listSpot, setListSpot] = useState<ListSpot | null>(null);
   const [quarterTurns, setQuarterTurns] = useState(0);
   const [reportSeen, setReportSeen] = useState(
     () => city.lastReport?.season ?? 0,
@@ -304,8 +309,14 @@ function PlayView({
     [placing, city, map],
   );
 
+  useEffect(() => {
+    if (selected && listSpot)
+      document.getElementById(DETAILS_TITLE_ID)?.focus();
+  }, [selected, listSpot]);
+
   async function handleTileClick(tile: Tile) {
     if (!placing) {
+      setListSpot(null);
       setSelected(tile);
       return;
     }
@@ -647,6 +658,17 @@ function PlayView({
                       setPlacing(kind);
                       setSelected(null);
                     }}
+                  />
+                  <MyBuildings
+                    map={map}
+                    city={city}
+                    returnTo={listSpot}
+                    onReturned={() => setListSpot(null)}
+                    onOpen={(building, index) => {
+                      setListSpot({ id: building.id, index });
+                      setSelected(map.tileAt(building.x, building.y) ?? null);
+                    }}
+                    onPreview={placing ? undefined : setHovered}
                   />
                 </>
               ) : tab === "market" ? (
