@@ -211,3 +211,23 @@ describe("GameRoom research (IDLE-PROTOTYPE §Research)", () => {
     });
   });
 });
+
+describe("GameRoom land and moments (IDLE-PROTOTYPE §Land, §Moments)", () => {
+  it("logs a bought field and a late tap", () => {
+    const { room, ana, cityId } = startedRoom();
+    expect(room.act(ana, "l1", { type: "buyLand", payload: {} }).ok).toBe(true);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "land.unlocked",
+      city: cityId,
+      payload: { field: 1, reason: "bought", cost: 40 },
+    });
+    expect(
+      room.act(ana, "m1", { type: "tapMoment", payload: { startTick: 5 } }),
+    ).toMatchObject({ ok: false, code: "NOT_FOUND" });
+    expect(room.log.at(-1)).toMatchObject({
+      type: "tapMoment",
+      outcome: "rejected",
+      errorCode: "NOT_FOUND",
+    });
+  });
+});

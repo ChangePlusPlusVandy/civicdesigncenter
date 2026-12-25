@@ -5,6 +5,7 @@ import {
   GOOD_INFO,
   POLICIES,
   PROJECTS,
+  MOMENTS,
   RESEARCH,
   type BuildingKind,
   type CityId,
@@ -16,6 +17,7 @@ import {
   type LoggedEvent,
   type PolicyId,
   type ProjectId,
+  type MomentKind,
   type ResearchId,
 } from "@cs/idle";
 
@@ -89,6 +91,11 @@ export function describeEvent(
       return { text: "The game has started. Build your city!", tone: "good" };
     case "game.ended":
       return { text: "The game is over. Great work!", tone: "info" };
+    case "land.unlocked":
+      return {
+        text: `🗺️ Field ${String(payload.field)} of your land is open. More room to build!`,
+        tone: "good",
+      };
     case "research.completed": {
       const idea = RESEARCH[payload.researchId as ResearchId];
       return {
@@ -142,6 +149,12 @@ export function describeAction(
       return `voted ${payload.after ? "yes" : "no"} on ${POLICIES[payload.policyId as PolicyId].name}`;
     case "reflection.submitted":
       return "shared a reflection";
+    case "land.unlocked":
+      return payload.reason === "bought"
+        ? `opened field ${String(payload.field)} of your land`
+        : null;
+    case "moment.claimed":
+      return MOMENTS[payload.kind as MomentKind].feed;
     case "research.started":
       return `started studying ${RESEARCH[payload.researchId as ResearchId].name}`;
     case "project.contributed": {

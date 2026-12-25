@@ -9,6 +9,7 @@ import {
   canAfford,
   getMap,
   hasBonusAt,
+  landProblem,
   placementProblem,
   upgradeCost,
   type BuildableKind,
@@ -281,7 +282,8 @@ export function TileDetails({
         {def
           ? def.blurb
           : mine
-            ? "Open land in your city. Pick a building to build here."
+            ? (landProblem(map, city, tile.x, tile.y)?.message ??
+              "Open land in your city. Pick a building to build here.")
             : TILE_INFO[tile.kind]}
       </p>
 

@@ -20,6 +20,7 @@ import {
   type CommonsView,
   type GameMap,
   type MapId,
+  type Moment,
   type ProjectView,
   type PublicCity,
   type Tile,
@@ -45,6 +46,8 @@ import {
   type Pose,
 } from "./cinematic";
 import { Landmarks } from "./Landmarks";
+import { LandFog, landLabels } from "./LandFog";
+import { MomentMarker } from "./MomentMarker";
 import { ProjectSites } from "./ProjectSites";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
@@ -568,6 +571,9 @@ export interface WorldCanvasProps extends TileHandlers {
   visit?: CityId | null;
   // Civic projects' construction sites.
   projects?: ProjectView[];
+  // The viewer's own moment to tap (students only), and what tapping does.
+  moment?: Moment | null;
+  onMomentTap?: () => void;
   onReady?: () => void;
 }
 
@@ -587,6 +593,8 @@ export function WorldCanvas({
   season,
   finale,
   projects,
+  moment,
+  onMomentTap,
   onReady,
   onTileHover,
   onTileClick,
@@ -601,6 +609,7 @@ export function WorldCanvas({
     () => [
       ...(interactive ? mapLabels(map, cities) : []),
       ...cityLabels(cities, myCityId, tick, animate),
+      ...landLabels(map, cities, myCityId),
     ],
     [map, interactive, cities, myCityId, tick, animate],
   );
@@ -644,6 +653,10 @@ export function WorldCanvas({
             />
             <Landmarks />
             <ProjectSites projects={projects ?? []} />
+            <LandFog cities={cities} />
+            {moment ? (
+              <MomentMarker moment={moment} onTap={onMomentTap} />
+            ) : null}
             <Settlements cities={cities} />
             {shadowsFollowMotion(mode) ? null : (
               <StaticShadows cities={cities} commons={commons} />

@@ -205,12 +205,13 @@ describe("ticks", () => {
 
   it("leaves buildings idle when there are not enough workers", () => {
     let state = rich(running());
+    // All on the home land around the hall (10, 1).
     for (const [x, y] of [
       [9, 2],
-      [9, 3],
-      [11, 3],
-      [12, 3],
-      [12, 1],
+      [9, 1],
+      [11, 1],
+      [11, 2],
+      [10, 0],
     ] as const) {
       state = apply(state, green, {
         type: "build",
