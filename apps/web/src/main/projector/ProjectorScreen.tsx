@@ -332,7 +332,7 @@ function Lots({ live: { scenario, state } }: Props) {
         {state.lots.slice(0, MOST_ROWS).map((lot) => (
           <li
             key={lot.id}
-            className="flex justify-between gap-[1em] py-[0.3em]"
+            className="flex flex-wrap justify-between gap-x-[1em] py-[0.3em]"
           >
             <span className="font-semibold">
               <span aria-hidden="true">{icon(lot.buildingType)}</span>{" "}
