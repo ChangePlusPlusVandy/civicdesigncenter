@@ -7,7 +7,7 @@ live in `packages/engine`.
 
 - `lc2-default.json` is the previous City Settlers game ([LC2](https://github.com/Visheshk/LC2)),
   ported so engine work has a real scenario to test against.
-- `nashville-v1.json` is the MVP scenario: LC2's rules on a Nashville map (#38).
+- `nashville-v1.json` is the MVP scenario: LC2's rules on a Nashville map.
 
 ## Format notes
 
@@ -31,9 +31,9 @@ live in `packages/engine`.
 
 LC2's code, help text and saved database dump don't always agree. Where they
 differ, the port takes the value from the code that ran
-(`imports/api/links/methods.js`). Only data is ported. How bonuses, pollution
-and happiness are worked out each round is left to the engine tickets (#21,
-#22, #23).
+(`imports/api/links/methods.js`). Only data is ported; the engine
+works out bonuses, pollution and happiness (GAME-RULES §9). GAME-RULES §14
+lists the rules that differ from LC2.
 
 | Item                 | Ported value                                                                                                            | Where LC2 disagrees                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -67,14 +67,14 @@ A few names changed on the way over:
 
 Some things were left out on purpose. LC2 hard-coded which cities border each
 feature; the map's 4-neighbour adjacency gives the same pairs, so the list
-isn't needed (#20). Buildings have no purchase price because, as in LC2, a city
-pays for one by winning an auction bid in a randomly drawn resource (#22). Two
+isn't needed. Buildings have no purchase price because, as in LC2, a city
+pays for one by winning an auction bid in a randomly drawn resource. Two
 LC2 bugs stayed behind: tied lots recorded an undefined currency, and the
 happiness formula could divide by zero.
 
 ## How nashville-v1 was made
 
-Nashville v1 uses LC2's rules (#27), so everything except the map, features
+Nashville v1 uses LC2's rules, so everything except the map, features
 and cities is copied from `lc2-default.json`. The map is the Nashville draft
 from the idle sandbox (`packages/idle/src/map.ts`).
 
