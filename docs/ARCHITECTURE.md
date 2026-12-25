@@ -294,7 +294,9 @@ socket contract (`Audience`, event names, connect error codes) is
   domain, such as `https://*.vercel.app`.
 - ARCH-063: Withdrawn (#91).
 - ARCH-064: Bodies are JSON types in `packages/shared/src/api.ts`. An error is
-  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`.
+  `{ error, message }`, plus `issues` for `INVALID_SCENARIO`. The one
+  exception is the ARCH-060 body for an unknown `/api/*` path, which has no
+  `message`.
 - ARCH-065: Every HTTP response carries the headers below. Status:
   Implemented (`apps/server/src/security-headers.ts`).
 
