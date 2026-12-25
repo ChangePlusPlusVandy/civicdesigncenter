@@ -102,11 +102,12 @@ spec in `packages/idle/src/map.ts`.
 - **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
-  upgraded, traded, used the market, voted, reflected), and a feed like "Ana
-  built a Farm". Names reach only teammates and the teacher: other cities
-  and the projector see no names, and an event about a city carries a name
-  only when the student who caused it is on that city. The research log
-  stays pseudonymous.
+  upgraded, traded, used the market, voted, reflected, paid into civic
+  projects or research), and a feed like "Ana built a Farm". Names reach only
+  teammates and the teacher: other cities and the projector see no names, and
+  an event about a city carries a name only when the student who caused it is
+  on that city. Other cities get the event without the student's id either. The
+  research log stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
@@ -182,6 +183,8 @@ When the last of the price is paid, the project is built for good.
   and scale with the class: a 2-city game pays 2/5, rounded up. Everyone
   sees what share each city paid, so the class can talk about who chipped
   in and who rode free (the commons lesson again).
+- **Named effects.** Tapping a workplace lists what changes its output, such
+  as "Library +10% goods".
 - **Progress** is measured by value: coins, plus goods at the market's base
   prices (food 2, wood 2, clay 3, copper 8).
 - **On the map.** Every project has a site on open land outside the fences:
@@ -215,25 +218,30 @@ Each city studies ideas from the **Civic** tab, one at a time. An idea is
 paid for in coins when the study starts and is learned a number of days
 later (one day is one tick). Research opens when a city has 8 people.
 
-| Branch         | Tier | Idea              | Cost | Days | What it does                                                                                |
-| -------------- | ---- | ----------------- | ---- | ---- | ------------------------------------------------------------------------------------------- |
-| Green growth   | 1    | Clean Kilns       | 60   | 30   | Clay pits and copper mines make 30% less pollution, but 10% less stuff                      |
-| Green growth   | 2    | Careful Harvest   | 150  | 45   | Fishing docks, lumber camps and hunting lodges take 40% less from nature, but make 20% less |
-| Green growth   | 3    | Solar Power       | 300  | 60   | Every workplace makes 40% less pollution, but 10% less stuff                                |
-| Heavy industry | 1    | Steam Engines     | 60   | 30   | Clay pits and copper mines make 25% more, and 25% more pollution                            |
-| Heavy industry | 2    | Big Nets and Saws | 150  | 45   | Fishing docks, lumber camps and hunting lodges make 30% more, and take 30% more from nature |
-| Heavy industry | 3    | Factories         | 300  | 60   | Every workplace makes 20% more, and 50% more pollution                                      |
-| Civic          | 1    | Public Health     | 80   | 30   | +4 happiness, listed as "Public Health"                                                     |
-| Civic          | 2    | Night School      | 200  | 45   | Every workplace makes 5% more                                                               |
+| Branch         | Tier | Idea              | Cost | Days | What it does                                                                                 |
+| -------------- | ---- | ----------------- | ---- | ---- | -------------------------------------------------------------------------------------------- |
+| Green growth   | 1    | Clean Kilns       | 60   | 30   | Clay pits and copper mines make 30% less pollution, but 10% less stuff                       |
+| Green growth   | 2    | Careful Harvest   | 150  | 45   | Fishing docks, lumber camps and hunting lodges take 40% less from nature, but make 20% less  |
+| Green growth   | 3    | Solar Power       | 300  | 60   | Clay pits and copper mines make 40% less pollution, but every workplace makes 10% less stuff |
+| Heavy industry | 1    | Steam Engines     | 60   | 30   | Clay pits and copper mines make 25% more, and 25% more pollution                             |
+| Heavy industry | 2    | Big Nets and Saws | 150  | 45   | Fishing docks, lumber camps and hunting lodges make 30% more, and take 30% more from nature  |
+| Heavy industry | 3    | Factories         | 300  | 60   | Every workplace makes 20% more, but clay pits and copper mines make 50% more pollution       |
+| Civic          | 1    | Public Health     | 80   | 30   | +4 happiness, listed as "Public Health"                                                      |
+| Civic          | 2    | Night School      | 200  | 45   | Every workplace makes 5% more                                                                |
 
 - **One branch past tier 1.** Within a branch, ideas go in tier order. A
   city may learn tier 1 of both rival branches, but once it studies a tier-2
   idea in Green growth or Heavy industry, the other branch stops at tier 1.
-  Civic is open either way.
-- **Effects add up** as named shares, shown by name: Clean Kilns and Solar
-  Power together make kilns 70% cleaner. A building never makes, pollutes
-  or takes less than nothing. A riverside city's pollution drifts into the
-  river, so industry there hurts the river too.
+  Civic is open either way. The idea that would close a branch asks for a
+  second tap, and names the branch it closes, before the city pays.
+- **Effects add up** as named shares: Clean Kilns and Solar Power together
+  make kilns 70% cleaner. Tapping a building lists the ideas that change its
+  output, its pollution and what it takes from nature. A building never
+  makes, pollutes or takes less than nothing.
+- **Only clay pits and copper mines pollute**, so an idea that changes
+  pollution changes nothing else. No idea changes the runoff of a farm next
+  to the river. A riverside city's pollution drifts
+  into the river, so industry there hurts the river too.
 - **Everyone sees the choices.** Every city's branch, ideas and current
   study are public: students see "What other cities chose", and the teacher
   console has a Research panel.
@@ -241,11 +249,13 @@ later (one day is one tick). Research opens when a city has 8 people.
   industry research past tier 1. What a city already learned stays.
 
 The simulation plays the same sharing class twice, once studying each
-branch, for 600 ticks. Heavy industry makes more, so it pays for the Water
-Treatment Plant sooner (tick 356 against 383 on The Valley, 407 against 432
-in Nashville), while Green growth keeps nature healthier (region health 93
-against 78, and 94 against 83). Every city learns tier 2 of its branch, and
-a class that saves for research reaches tier 3 within the 600 ticks.
+branch and the same civic ideas, for 600 ticks. Heavy industry makes more, so
+it pays for the Water Treatment Plant sooner (tick 356 against 366 on The
+Valley, 408 against 423 in Nashville), while Green growth keeps nature
+healthier (region health 93 against 77, and 95 against 83). A class that
+studies nothing pays for the plant sooner still (tick 296 and 348), because
+research costs coins first. Every city learns tier 2 of its branch, and
+a class that saves for research reaches tier 3 by tick 450.
 
 All numbers live in `packages/idle/src/research.ts`.
 
