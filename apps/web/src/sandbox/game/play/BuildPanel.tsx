@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
   BUILDABLE,
@@ -61,6 +61,8 @@ const STATUS_TEXT: Record<Building["status"], string> = {
 
 // The player's plot as a grid of buttons: another way to place a building
 // that works with a keyboard or screen reader, next to tapping the 3D map.
+// A grey spot can still be pressed: it says why nothing can go there, since a
+// touch screen has no hover to show the reason.
 export function SpotPicker({
   map,
   city,
@@ -73,18 +75,28 @@ export function SpotPicker({
   onPlace: (tile: Tile) => void;
 }) {
   const { plot } = map.cityInfo(city.id);
+  // It opens at the top of the panel; a building picked further down the
+  // list would leave it out of sight, so bring it into view.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, [kind]);
   return (
-    <div className="mb-3 rounded-xl bg-primary/5 p-3 ring-1 ring-primary/30">
+    <div
+      ref={box}
+      className="mb-3 scroll-mt-3 rounded-xl bg-primary/5 p-3 ring-1 ring-primary/30"
+    >
       <p className="text-sm font-semibold">
         Where should the {BUILDINGS[kind].name} go?
       </p>
       <p className="text-xs text-muted-foreground">
         Tap a green spot here or on the map. ✨ marks a bonus; ＋ helps the
-        buildings next door and − hurts them.
+        buildings next door and − hurts them. Tap a grey spot to see why it's
+        closed.
       </p>
       <div
         className="mx-auto mt-2 grid w-fit gap-1"
-        style={{ gridTemplateColumns: `repeat(${plot.width}, 2.5rem)` }}
+        style={{ gridTemplateColumns: `repeat(${plot.width}, 2.75rem)` }}
       >
         {map.plotTiles(map.cityInfo(city.id)).map((tile) => {
           const building = city.buildings.find(
@@ -101,7 +113,7 @@ export function SpotPicker({
             <button
               key={`${tile.x}-${tile.y}`}
               type="button"
-              disabled={problem !== null}
+              aria-disabled={problem !== null}
               onClick={() => onPlace(tile)}
               title={problem?.message ?? preview.map(effectText).join("\n")}
               aria-label={
@@ -110,7 +122,7 @@ export function SpotPicker({
                   : `Build here: row ${row}, column ${column}${hasBonusAt(map, kind, tile.x, tile.y) ? ", with a bonus" : ""}${preview.length ? `. ${preview.map(effectText).join(". ")}` : ""}`
               }
               className={cn(
-                "relative grid size-10 place-items-center rounded-lg text-base",
+                "relative grid size-11 place-items-center rounded-lg text-base",
                 problem
                   ? "bg-secondary text-muted-foreground"
                   : "bg-primary/80 text-primary-foreground hover:bg-primary",
@@ -153,7 +165,8 @@ export function BuildPanel({
   onPick: (kind: BuildableKind | null) => void;
 }) {
   return (
-    <ul className="-mx-1">
+    // Two columns when the panels sit under the map on an upright iPad.
+    <ul className="-mx-1 grid portrait:grid-cols-2 portrait:gap-x-1">
       {BUILDABLE.map((kind) => {
         const def = BUILDINGS[kind];
         const cost = buildCost(city, kind);

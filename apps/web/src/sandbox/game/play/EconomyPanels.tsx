@@ -162,7 +162,8 @@ function BundleInputs({
                 );
                 onChange({ ...value, [key]: n || undefined });
               }}
-              className="h-8 w-full rounded-md border bg-background px-1 text-center tabular-nums"
+              // 16 px: iPad Safari zooms into any smaller field it focuses.
+              className="h-10 w-full rounded-md border bg-background px-1 text-center text-base tabular-nums"
             />
           </label>
         ))}
@@ -324,7 +325,7 @@ export function TradePanel({
             <select
               value={to}
               onChange={(event) => setTo(event.target.value as CityId)}
-              className="h-8 flex-1 rounded-md border bg-background px-2"
+              className="h-10 flex-1 rounded-md border bg-background px-2 text-base font-normal"
             >
               {others.map((c) => (
                 <option key={c.id} value={c.id}>

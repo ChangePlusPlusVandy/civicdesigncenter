@@ -203,7 +203,9 @@ export function PlayerControls({
             }),
           )
         }
-        className="ml-auto h-7 rounded-lg border bg-card px-1 text-xs"
+        // 16 px on touch screens: iPad Safari zooms into any smaller field
+        // it focuses.
+        className="ml-auto h-7 rounded-lg border bg-card px-1 text-xs any-pointer-coarse:text-base"
       >
         {cities.map((c) => (
           <option key={c.id} value={c.id}>

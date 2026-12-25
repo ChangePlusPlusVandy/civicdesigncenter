@@ -532,7 +532,10 @@ function Console({
           </section>
 
           <section
-            className={cn(surface, "h-[26rem] overflow-hidden")}
+            className={cn(
+              surface,
+              "scroll-through-map h-[26rem] overflow-hidden",
+            )}
             aria-label="Map"
           >
             <WebGLBoundary>
