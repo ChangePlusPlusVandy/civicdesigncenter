@@ -1,7 +1,8 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Pause, WifiOff } from "lucide-react";
 import type { ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
+import { unlockOnGesture } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { buildingName, cityName, icon, PHASES, resourceName } from "../look";
 import { MapView } from "../MapView";
@@ -20,6 +21,10 @@ export function ProjectorScreen({
   live,
   connected,
 }: Props & { connected: boolean }) {
+  // Browsers hold sound until the page is clicked or typed on. The projector
+  // takes no game input (REQ-033), so any click or key just allows the phase
+  // stings (REQ-038).
+  useEffect(() => unlockOnGesture(window), []);
   const { scenario, state, room } = live;
   const running = state.phase !== "lobby" && state.phase !== "ended";
   const showLots = state.phase === "auction" || state.phase === "lobby";
@@ -100,7 +105,7 @@ export function ProjectorScreen({
           </div>
         </div>
       </div>
-      <PhaseCard state={state} />
+      <PhaseCard state={state} sound />
     </main>
   );
 }

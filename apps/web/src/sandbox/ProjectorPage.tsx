@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Volume2, VolumeX } from "lucide-react";
 import { POLICIES } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
@@ -7,11 +8,13 @@ import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
+import { isMuted, setMuted } from "@/lib/sound";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
 import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
+import { latestFlood } from "@/world/flood";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
 const WorldCanvas = lazy(() =>
@@ -27,10 +30,11 @@ export function ProjectorPage() {
     () => (code ? { code, role: "projector" as const } : null),
     [code],
   );
-  const { state, error } = useGame(auth);
+  const { state, error, events } = useGame(auth);
   const visiting = useTour(state?.cities ?? [], state?.phase === "running");
   // Whether this page saw the game before it ended (for the finale's fanfare).
   const [sawPlay, setSawPlay] = useState(false);
+  const [muted, setMutedState] = useState(isMuted);
   useEffect(() => {
     if (state && state.phase !== "ended") setSawPlay(true);
   }, [state]);
@@ -67,7 +71,10 @@ export function ProjectorPage() {
               beat={state.season}
               season={state.season}
               finale={state.phase === "ended"}
+              events={state.events.map((event) => event.kind)}
+              flood={latestFlood(events)}
               visit={visiting?.id ?? null}
+              ambience={!muted}
             />
           </Suspense>
         </WebGLBoundary>
@@ -102,9 +109,27 @@ export function ProjectorPage() {
           </p>
         ) : null}
         <div className={cn(panel, "absolute left-4 top-4 px-5 py-3")}>
-          <h1 className="font-semibold text-3xl tracking-tight">
-            City Settlers
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="font-semibold text-3xl tracking-tight">
+              City Settlers
+            </h1>
+            <button
+              type="button"
+              onClick={() => {
+                setMuted(!muted);
+                setMutedState(!muted);
+              }}
+              className="ml-auto rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label={muted ? "Turn sound on" : "Turn sound off"}
+              aria-pressed={!muted}
+            >
+              {muted ? (
+                <VolumeX className="size-5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
           <p className="text-lg font-semibold text-muted-foreground">
             Season {state.season} · Day {state.tick}
             {state.phase === "paused"

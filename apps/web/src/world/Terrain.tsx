@@ -1,11 +1,27 @@
-import { useContext, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  BufferAttribute,
+  BufferGeometry,
   Color,
+  DoubleSide,
+  MeshStandardMaterial,
   Object3D,
+  Plane,
+  Vector3,
   type Group,
   type InstancedMesh,
-  type MeshStandardMaterial,
+  type Intersection,
+  type Mesh,
+  type Raycaster,
 } from "three";
 import {
   COMMONS,
@@ -13,25 +29,26 @@ import {
   MAP_WIDTH,
   type CommonsView,
   type GameMap,
+  type PublicCity,
   type Tile,
 } from "@cs/idle";
 import { Ball } from "./parts";
 import { MapContext, MotionContext, hash, toWorld } from "./scene";
+import { WATER_LEVEL, terrainOf } from "./terrainField";
+import {
+  SCATTER_LIMITS,
+  isLowEndDevice,
+  occupiedTiles,
+  scatterOf,
+  visibleSpots,
+  type ScatterSpot,
+} from "./terrainScatter";
 
 export interface TileHandlers {
   onTileHover?: (tile: Tile | null) => void;
   onTileClick?: (tile: Tile) => void;
 }
 
-const GROUND = {
-  grass: "#8dbb5a",
-  woods: "#5e8c3c",
-  clay: "#c48a5c",
-  copper: "#9b9479",
-  water: "#4aa6cc",
-  downtown: "#b7b2a6",
-};
-const SAND = "#d8c693";
 const CLEAN_WATER = new Color("#4aa6cc");
 const DIRTY_WATER = new Color("#7d7448");
 const TREE_COLORS = ["#3f7a3a", "#4c8a3f", "#356b35", "#5d9746"];
@@ -39,9 +56,14 @@ const ROCK_COLORS = {
   clay: ["#b8693f", "#a65a35", "#cf8250"],
   copper: ["#3f9c84", "#c27a3e", "#5aae96"],
 };
+const palette = (hexes: string[]) => hexes.map((hex) => new Color(hex));
+const TUFT_COLORS = palette(["#7fb04e", "#93c25e", "#6e9f44", "#a7bd60"]);
+const SHRUB_COLORS = palette(["#4f8a3d", "#5f9a48", "#3f7a37", "#6f9f4a"]);
+const STONE_COLORS = palette(["#9a958a", "#8a857a", "#aba59a", "#7f7a70"]);
 
 interface TreeSpot {
   x: number;
+  y: number;
   z: number;
   scale: number;
   color: string;
@@ -51,22 +73,18 @@ interface TreeSpot {
 }
 
 interface Layout {
-  land: Tile[];
-  water: Tile[];
   deposits: Tile[];
   trees: TreeSpot[];
 }
 
 const layouts = new WeakMap<GameMap, Layout>();
 
-// Which tiles go in which instanced mesh, and where the trees stand. Worked
-// out once per map.
+// Which tiles hold deposits, and where the trees stand. Worked out once per
+// map.
 function layoutOf(map: GameMap): Layout {
   const cached = layouts.get(map);
   if (cached) return cached;
   const layout: Layout = {
-    land: map.tiles.filter((tile) => tile.kind !== "water"),
-    water: map.tiles.filter((tile) => tile.kind === "water"),
     deposits: map.tiles.filter(
       (tile) => tile.kind === "clay" || tile.kind === "copper",
     ),
@@ -77,36 +95,30 @@ function layoutOf(map: GameMap): Layout {
 }
 
 function treesOf(map: GameMap): TreeSpot[] {
+  const terrain = terrainOf(map);
   return map.tiles
     .filter((tile) => tile.kind === "woods")
     .flatMap(({ x, y, commons }) => {
       const [cx, cz] = toWorld(x, y);
       const count = 2 + Math.round(hash(x, y, 1));
-      return Array.from({ length: count }, (_, i) => ({
-        x: cx + (hash(x, y, 2 + i) - 0.5) * 0.6,
-        z: cz + (hash(x, y, 6 + i) - 0.5) * 0.6,
-        scale: 0.75 + hash(x, y, 10 + i) * 0.55,
-        color: TREE_COLORS[Math.floor(hash(x, y, 14 + i) * 4)] ?? "#4c8a3f",
-        commons: commons === "eastWoods" ? "eastWoods" : "westWoods",
-        rank: hash(x, y, 18 + i),
-      }));
+      return Array.from({ length: count }, (_, i) => {
+        const tx = cx + (hash(x, y, 2 + i) - 0.5) * 0.6;
+        const tz = cz + (hash(x, y, 6 + i) - 0.5) * 0.6;
+        return {
+          x: tx,
+          y: terrain.heightAt(tx, tz),
+          z: tz,
+          scale: 0.75 + hash(x, y, 10 + i) * 0.55,
+          color: TREE_COLORS[Math.floor(hash(x, y, 14 + i) * 4)] ?? "#4c8a3f",
+          commons: commons === "eastWoods" ? "eastWoods" : "westWoods",
+          rank: hash(x, y, 18 + i),
+        };
+      });
     });
 }
 
 const dummy = new Object3D();
 const scratch = new Color();
-const tint = new Color();
-
-function landColor(map: GameMap, tile: Tile): Color {
-  const city = map.cityAt(tile.x, tile.y);
-  const base = scratch.set(GROUND[tile.kind]);
-  // Grass along the river fades toward a sandy bank.
-  if (tile.kind === "grass" && map.neighborOfKind(tile.x, tile.y, "water")) {
-    base.lerp(tint.set(SAND), 0.4);
-  }
-  if (city) base.lerp(tint.set(city.color), 0.12).offsetHSL(0, -0.05, 0.05);
-  return base.offsetHSL(0, 0, (hash(tile.x, tile.y) - 0.5) * 0.05);
-}
 
 function place(
   mesh: InstancedMesh,
@@ -128,11 +140,47 @@ function finish(mesh: InstancedMesh) {
   mesh.computeBoundingSphere();
 }
 
-function tileEvents(tiles: Tile[], { onTileHover, onTileClick }: TileHandlers) {
+function tileAtPoint(map: GameMap, x: number, z: number): Tile | undefined {
+  return map.tileAt(
+    Math.round(x + (MAP_WIDTH - 1) / 2),
+    Math.round(z + (MAP_HEIGHT - 1) / 2),
+  );
+}
+
+const pickPlane = new Plane(new Vector3(0, 1, 0), 0);
+const pickPoint = new Vector3();
+
+// Tiles are picked on the flat planes of tile tops and the water's surface,
+// not the ground's thousands of triangles: cheap on every pointer move, and a
+// tap lands on the tile drawn under the finger.
+function tilePicker(map: GameMap) {
+  return function pick(
+    this: Mesh,
+    raycaster: Raycaster,
+    intersects: Intersection[],
+  ) {
+    const { ray } = raycaster;
+    pickPlane.constant = 0;
+    if (!ray.intersectPlane(pickPlane, pickPoint)) return;
+    if (tileAtPoint(map, pickPoint.x, pickPoint.z)?.kind === "water") {
+      pickPlane.constant = -WATER_LEVEL;
+      if (!ray.intersectPlane(pickPlane, pickPoint)) return;
+    }
+    if (!tileAtPoint(map, pickPoint.x, pickPoint.z)) return;
+    intersects.push({
+      distance: ray.origin.distanceTo(pickPoint),
+      point: pickPoint.clone(),
+      object: this,
+    });
+  };
+}
+
+function tileEvents(map: GameMap, { onTileHover, onTileClick }: TileHandlers) {
   if (!onTileHover && !onTileClick) return {};
   const pick = (event: ThreeEvent<PointerEvent | MouseEvent>) =>
-    event.instanceId === undefined ? undefined : tiles[event.instanceId];
+    tileAtPoint(map, event.point.x, event.point.z);
   return {
+    raycast: tilePicker(map),
     onPointerMove: (event: ThreeEvent<PointerEvent>) => {
       event.stopPropagation();
       const tile = pick(event);
@@ -149,78 +197,115 @@ function tileEvents(tiles: Tile[], { onTileHover, onTileClick }: TileHandlers) {
   };
 }
 
-function Ground(handlers: TileHandlers) {
+// A geometry made once per map and freed with the component.
+function useMapGeometry(
+  map: GameMap,
+  build: (map: GameMap) => BufferGeometry,
+): BufferGeometry {
+  const geometry = useMemo(() => build(map), [map, build]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return geometry;
+}
+
+function groundGeometry(map: GameMap): BufferGeometry {
+  const { positions, colors } = terrainOf(map);
+  const ground = new BufferGeometry();
+  ground.setAttribute("position", new BufferAttribute(positions, 3));
+  ground.setAttribute("color", new BufferAttribute(colors, 3));
+  ground.computeVertexNormals();
+  ground.computeBoundingSphere();
+  return ground;
+}
+
+function waterGeometry(map: GameMap): BufferGeometry {
+  const water = new BufferGeometry();
+  water.setAttribute("position", new BufferAttribute(terrainOf(map).water, 3));
+  water.computeVertexNormals();
+  water.computeBoundingSphere();
+  return water;
+}
+
+// The ground: one mesh for the whole map, shaped and coloured by
+// terrainField.
+function Ground({ onTileHover, onTileClick }: TileHandlers) {
   const map = useContext(MapContext);
-  const LAND = layoutOf(map).land;
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    LAND.forEach((tile, i) => {
-      const [x, z] = toWorld(tile.x, tile.y);
-      place(mesh, i, [x, -0.25, z]);
-      mesh.setColorAt(i, landColor(map, tile));
-    });
-    finish(mesh);
-  }, [LAND, map]);
+  const geometry = useMapGeometry(map, groundGeometry);
+  const events = useMemo(
+    () => tileEvents(map, { onTileHover, onTileClick }),
+    [map, onTileHover, onTileClick],
+  );
   return (
-    <instancedMesh
-      ref={ref}
-      args={[undefined, undefined, LAND.length]}
-      receiveShadow
-      {...tileEvents(LAND, handlers)}
-    >
-      <boxGeometry args={[1, 0.5, 1]} />
-      <meshStandardMaterial roughness={0.95} flatShading />
-    </instancedMesh>
+    <mesh geometry={geometry} receiveShadow {...events}>
+      <meshStandardMaterial vertexColors flatShading roughness={0.95} />
+    </mesh>
   );
 }
 
-function Water({ murk, ...handlers }: { murk: number } & TileHandlers) {
+// Small waves, moved on the GPU: three overlapping ripples lift the
+// surface's vertices, and flat shading turns them into glinting facets. The
+// water's sides at the island's edge keep their bottom still.
+const WAVES = /* glsl */ `
+  float surface = step(-0.2, position.y);
+  transformed.y += surface * (
+    sin(position.x * 2.3 + uTime * 1.1) * 0.011 +
+    sin(position.z * 3.1 - uTime * 0.8) * 0.009 +
+    sin((position.x - position.z) * 6.0 + uTime * 1.9) * 0.004);
+`;
+
+// The water's material, and a function that moves its waves on by `seconds`.
+function waterMaterial(): {
+  material: MeshStandardMaterial;
+  advance: (seconds: number) => void;
+} {
+  const time = { value: 0 };
+  const material = new MeshStandardMaterial({
+    color: CLEAN_WATER,
+    roughness: 0.25,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.86,
+    flatShading: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>\n${WAVES}`,
+    )}`;
+  };
+  material.customProgramCacheKey = () => "terrain-water";
+  return {
+    material,
+    advance: (seconds) => {
+      time.value += seconds;
+    },
+  };
+}
+
+// The river's surface. Waves move with frame time (dt), so they keep the same
+// pace at any frame rate; with reduced motion they hold still.
+function Water({ murk }: { murk: number }) {
   const animate = useContext(MotionContext);
-  const WATER = layoutOf(useContext(MapContext)).water;
-  const ref = useRef<InstancedMesh>(null);
-  const material = useRef<MeshStandardMaterial>(null);
+  const map = useContext(MapContext);
+  const invalidate = useThree((state) => state.invalidate);
+  const [{ material, advance }] = useState(waterMaterial);
+  const geometry = useMapGeometry(map, waterGeometry);
+
+  useEffect(() => () => material.dispose(), [material]);
 
   useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    WATER.forEach((tile, i) => {
-      const [x, z] = toWorld(tile.x, tile.y);
-      place(mesh, i, [x, -0.3, z]);
-    });
-    finish(mesh);
-  }, [WATER]);
-
-  useLayoutEffect(() => {
-    material.current?.color
+    material.color
       .copy(CLEAN_WATER)
       .lerp(DIRTY_WATER, Math.min(Math.max(murk, 0), 1));
-  }, [murk]);
+    invalidate();
+  }, [murk, material, invalidate]);
 
-  useFrame(({ clock }) => {
-    if (animate && ref.current) {
-      ref.current.position.y = Math.sin(clock.elapsedTime * 1.3) * 0.015;
-    }
+  useFrame((_, delta) => {
+    // A long pause (a hidden tab) shouldn't make the waves jump.
+    if (animate) advance(Math.min(delta, 0.1));
   });
 
-  return (
-    <instancedMesh
-      ref={ref}
-      args={[undefined, undefined, WATER.length]}
-      receiveShadow
-      {...tileEvents(WATER, handlers)}
-    >
-      <boxGeometry args={[1, 0.32, 1]} />
-      <meshStandardMaterial
-        ref={material}
-        roughness={0.2}
-        metalness={0.1}
-        transparent
-        opacity={0.92}
-      />
-    </instancedMesh>
-  );
+  return <mesh geometry={geometry} material={material} receiveShadow />;
 }
 
 // Trees thin out as their woods are cut, in 10% steps.
@@ -242,11 +327,11 @@ function Trees({
     TREES.forEach((tree, i) => {
       const share = tree.commons === "westWoods" ? west : east;
       const scale = tree.rank < share + 0.05 ? tree.scale : 0;
-      place(trunkMesh, i, [tree.x, 0.12 * tree.scale, tree.z], scale);
+      place(trunkMesh, i, [tree.x, tree.y + 0.12 * tree.scale, tree.z], scale);
       place(
         crownMesh,
         i,
-        [tree.x, 0.52 * tree.scale, tree.z],
+        [tree.x, tree.y + 0.52 * tree.scale, tree.z],
         scale,
         tree.scale * 9,
       );
@@ -280,25 +365,25 @@ function Trees({
 }
 
 function Rocks() {
-  const DEPOSITS = layoutOf(useContext(MapContext)).deposits;
+  const map = useContext(MapContext);
+  const DEPOSITS = layoutOf(map).deposits;
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
+    const terrain = terrainOf(map);
     DEPOSITS.forEach((tile, t) => {
       const [cx, cz] = toWorld(tile.x, tile.y);
       const colors =
         tile.kind === "clay" ? ROCK_COLORS.clay : ROCK_COLORS.copper;
       for (let i = 0; i < 3; i++) {
         const scale = 0.7 + hash(tile.x, tile.y, 20 + i) * 0.6;
+        const x = cx + (hash(tile.x, tile.y, 23 + i) - 0.5) * 0.55;
+        const z = cz + (hash(tile.x, tile.y, 26 + i) - 0.5) * 0.55;
         place(
           mesh,
           t * 3 + i,
-          [
-            cx + (hash(tile.x, tile.y, 23 + i) - 0.5) * 0.55,
-            0.08 * scale,
-            cz + (hash(tile.x, tile.y, 26 + i) - 0.5) * 0.55,
-          ],
+          [x, terrain.heightAt(x, z) + 0.08 * scale, z],
           scale,
           hash(tile.x, tile.y, 29 + i) * Math.PI,
         );
@@ -306,7 +391,7 @@ function Rocks() {
       }
     });
     finish(mesh);
-  }, [DEPOSITS]);
+  }, [DEPOSITS, map]);
   return (
     <instancedMesh
       ref={ref}
@@ -317,6 +402,132 @@ function Rocks() {
       <dodecahedronGeometry args={[0.17, 0]} />
       <meshStandardMaterial flatShading roughness={0.8} />
     </instancedMesh>
+  );
+}
+
+// A grass tuft: three thin blades leaning out from the middle.
+function tuftGeometry(): BufferGeometry {
+  const points: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    const angle = (k * Math.PI * 2) / 3 + 0.4;
+    const dx = Math.cos(angle);
+    const dz = Math.sin(angle);
+    const lean = 0.05 + k * 0.008;
+    points.push(
+      dx * 0.016 - dz * 0.022,
+      0,
+      dz * 0.016 + dx * 0.022,
+      dx * 0.016 + dz * 0.022,
+      0,
+      dz * 0.016 - dx * 0.022,
+      dx * lean,
+      0.14 + k * 0.015,
+      dz * lean,
+    );
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(points), 3),
+  );
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// One instanced mesh (one draw call) per kind of decoration. Spots on a plot
+// tile disappear when something is built there.
+function Scattered({
+  spots,
+  limit,
+  occupied,
+  colors,
+  lift,
+  squash,
+  castShadow = false,
+  children,
+}: {
+  spots: readonly ScatterSpot[];
+  limit: number;
+  occupied: ReadonlySet<number> | null;
+  colors: Color[];
+  lift: number;
+  squash: number;
+  castShadow?: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<InstancedMesh>(null);
+  const capacity = Math.max(Math.min(limit, spots.length), 1);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const shown = visibleSpots(spots, limit, occupied);
+    shown.forEach((spot, i) => {
+      dummy.position.set(spot.x, spot.y + lift * spot.scale, spot.z);
+      dummy.rotation.set(0, spot.turn, 0);
+      dummy.scale.set(spot.scale, spot.scale * squash, spot.scale);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      const color = colors[Math.floor(spot.shade * colors.length)];
+      if (color) mesh.setColorAt(i, color);
+    });
+    mesh.count = shown.length;
+    finish(mesh);
+  }, [spots, limit, occupied, colors, lift, squash]);
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[undefined, undefined, capacity]}
+      castShadow={castShadow}
+    >
+      {children}
+    </instancedMesh>
+  );
+}
+
+function Scatter({ occupied }: { occupied: ReadonlySet<number> | null }) {
+  const map = useContext(MapContext);
+  const [low] = useState(isLowEndDevice);
+  const limits = SCATTER_LIMITS[low ? "low" : "full"];
+  const spots = scatterOf(map);
+  const [tuft] = useState(tuftGeometry);
+  useEffect(() => () => tuft.dispose(), [tuft]);
+  return (
+    <group>
+      <Scattered
+        spots={spots.tufts}
+        limit={limits.tufts}
+        occupied={occupied}
+        colors={TUFT_COLORS}
+        lift={0}
+        squash={1}
+      >
+        <primitive object={tuft} attach="geometry" />
+        <meshStandardMaterial side={DoubleSide} flatShading roughness={1} />
+      </Scattered>
+      <Scattered
+        spots={spots.shrubs}
+        limit={limits.shrubs}
+        occupied={occupied}
+        colors={SHRUB_COLORS}
+        lift={0.05}
+        squash={0.8}
+        castShadow
+      >
+        <icosahedronGeometry args={[0.1, 0]} />
+        <meshStandardMaterial flatShading roughness={0.9} />
+      </Scattered>
+      <Scattered
+        spots={spots.stones}
+        limit={limits.stones}
+        occupied={occupied}
+        colors={STONE_COLORS}
+        lift={0.012}
+        squash={0.6}
+      >
+        <dodecahedronGeometry args={[0.065, 0]} />
+        <meshStandardMaterial flatShading roughness={0.85} />
+      </Scattered>
+    </group>
   );
 }
 
@@ -377,8 +588,14 @@ export function Clouds() {
 
 export function Terrain({
   commons,
+  cities,
   ...handlers
-}: { commons: CommonsView[] } & TileHandlers) {
+}: {
+  commons: CommonsView[];
+  // Where buildings stand, so decoration clears their tiles. Without it, no
+  // decoration grows inside city plots.
+  cities?: PublicCity[];
+} & TileHandlers) {
   const river = commons.find((c) => c.id === "river");
   const fullness = useMemo(() => {
     const share = (id: "westWoods" | "eastWoods") =>
@@ -386,6 +603,19 @@ export function Terrain({
       (COMMONS[id].stocks.wood?.cap ?? 1);
     return { westWoods: share("westWoods"), eastWoods: share("eastWoods") };
   }, [commons]);
+  // Changes only when a building goes up or comes down.
+  const builtKey = cities
+    ? [...occupiedTiles(cities.flatMap((city) => city.buildings))]
+        .sort((a, b) => a - b)
+        .join(",")
+    : null;
+  const occupied = useMemo(
+    () =>
+      builtKey === null
+        ? null
+        : new Set(builtKey ? builtKey.split(",").map(Number) : []),
+    [builtKey],
+  );
 
   return (
     <group>
@@ -399,9 +629,10 @@ export function Terrain({
         <meshStandardMaterial color="#6d5137" roughness={1} />
       </mesh>
       <Ground {...handlers} />
-      <Water murk={(river?.pollution ?? 0) / 40} {...handlers} />
+      <Water murk={(river?.pollution ?? 0) / 40} />
       <Trees fullness={fullness} />
       <Rocks />
+      <Scatter occupied={occupied} />
     </group>
   );
 }

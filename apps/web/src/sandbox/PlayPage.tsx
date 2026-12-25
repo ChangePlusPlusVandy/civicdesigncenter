@@ -55,13 +55,14 @@ import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/sandbox/game/play/Confetti";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
-import { isMuted, play, setMuted, type Sound } from "@/sandbox/game/sound";
+import { isMuted, play, setMuted, type Sound } from "@/lib/sound";
 import { useTutorial } from "@/sandbox/game/tutorial";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import type { PlacementCell } from "@/world/Markers";
+import { latestFlood } from "@/world/flood";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
 const WorldCanvas = lazy(() =>
@@ -382,11 +383,17 @@ function PlayView({
               // completes (both only go up).
               beat={state.season * 100 + city.goals.length}
               season={state.season}
+              // A small camera shake for each upgrade the city finishes (the
+              // sum of levels only goes up when one lands).
+              shake={city.buildings.reduce((sum, b) => sum + b.level - 1, 0)}
+              events={state.events.map((event) => event.kind)}
+              flood={latestFlood(game.events)}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
               placementCells={placementCells}
               quarterTurns={quarterTurns}
+              ambience={!muted}
               onTileHover={setHovered}
               onTileClick={handleTileClick}
             />

@@ -71,6 +71,26 @@ a river shared by 3+ cities, someone without woods, reachable deposits), and
 the balance simulation runs on each map. Adding a city means adding a map
 spec in `packages/idle/src/map.ts`.
 
+**Terrain.** The 3D ground is shaped by seeded simplex noise
+(`apps/web/src/world/noise.ts`, `terrainField.ts`), seeded from the map id,
+so every device draws the same landscape. The terrain never changes a
+cell:
+
+| Rule           | Value                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Flat ground    | Every plot and the skyline sit at the tile tops (y = 0), so buildings, fences and markers stand where they did.                      |
+| Water and land | Every water cell's centre lies under the water's surface and every land cell's centre above it; shorelines wander under half a cell. |
+| Relief         | Hills rise at most 0.11 world units, highest in the woods, and dip at most 0.09 (0.15 at the island's rim).                          |
+| Decoration     | Grass tufts, shrubs and stones (`terrainScatter.ts`) grow only on grass and woods; woods get no extra trees and plots only tufts.    |
+| Built cells    | Tufts grow on a plot cell only while the scene knows it holds no building, and clear when something is built there.                  |
+| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 on a device with 4 or fewer CPU cores or a short screen side under 720 px.           |
+| Water          | Ripples move on the GPU at a frame-rate-independent pace and hold still with reduced motion.                                         |
+| Picking        | A tap selects the cell drawn under it, picked on the flat tile-top plane (the water's surface for water cells).                      |
+
+`terrainField.test.ts` checks the flat ground, water and land, decoration and built-cell rules on every map. Each kind of
+decoration is one instanced draw call, and the ground is one mesh built
+once per map.
+
 ## Each student's experience
 
 - **An arrival shot.** The map opens on the whole region, turned a little,
@@ -87,6 +107,20 @@ spec in `packages/idle/src/map.ts`.
   light; the next are bright, golden and cool, and round again, fading over
   about 2.5 s when a season starts (at once with reduced motion). It's a
   mood only: the game has no weather.
+- **Day and night.** The light follows a slow day and night from the game's
+  day counter: one cycle every 75 days (2.5 minutes at ×1), so about two a
+  season, and every device on the same day shows the same light. By day the
+  sun swings about 25° east to west; at night the light turns to a soft
+  moonlight that keeps every tile and label readable. Lit windows can glow
+  at night from one shared value (`nightGlow` in `world/daylight.ts`). With
+  reduced motion the map stays in daylight.
+- **Weather for surprise events.** A drought warms the light and the haze
+  while it lasts. A flood brings rain and a greyer, dimmer light for about
+  14 s. These are looks only and change no rule. With reduced motion no
+  rain falls.
+- **A small shake for upgrades.** When the student's city finishes an
+  upgrade, the view gives a short shake that fades in about 0.6 s (not with
+  reduced motion).
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
@@ -115,6 +149,89 @@ spec in `packages/idle/src/map.ts`.
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
 
+### Life on the map
+
+The map's life is drawn from the projection only; it adds no rules and
+changes no numbers (`apps/web/src/world/WorldLife.tsx`).
+
+| What                    | Follows                                 | Mapping                                                                                                                                                             |
+| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Citizens in the streets | A city's population                     | One walker per 3 people, rounded up, at most 12 per city (5 on low-end devices).                                                                                    |
+| Where citizens go       | A city's buildings and their status     | Each walker has a home (Houses or the Town Hall) and a job (a workplace that ran on the last tick), and walks home → work → home, sometimes via a Park or the hall. |
+| Goods carts             | Each building's output on the last tick | A cart in the colour of its main good goes to the Town Hall every 7 s ÷ goods made, between 3 s and 20 s; at most 6 carts per city (3 on low-end devices).          |
+| Worn footpaths          | A city's buildings                      | Street segments on the shortest walks between every pair of visited buildings darken; segments used by under a quarter of the busiest one's walks show none.        |
+| Birds over each woods   | The woods' health                       | 18 birds at 100 % health (4 on low-end devices), in proportion below that, none once it has collapsed.                                                              |
+
+- **Streets.** Citizens and carts walk on a half-tile lattice over their
+  plot: tile edges and corners are streets, an empty tile's centre is open
+  ground, and a tile with a building, river or woods is not walkable. The
+  plot's outer edge, where the fence is, is left out (`paths.ts`).
+- **Low-end devices** are those with 4 or fewer CPU cores or a screen whose
+  short side is under 700 px.
+- **Reduced motion.** No birds or carts; citizens stand still at their
+  homes. Worn footpaths still show.
+- **Delta time.** Every movement is scaled by the frame's duration, so it
+  runs at the same speed at any frame rate; a frame longer than 0.1 s counts
+  as 0.1 s.
+
+### The sound of the place
+
+The student map and the projector play a quiet synthesized soundscape (no
+audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
+
+- It starts only after a click or key press on the page, follows the
+  page's mute button and the device's stored mute, and pauses while the tab
+  is hidden. The projector has its own mute button, which also mutes its
+  stings.
+- Each sound is placed on the map and pans and fades with the camera: full
+  volume at the centre of the view, a third at its edge.
+- Zoomed in (a view under 8 tiles wide), the near sounds play: water by the
+  river, birds over each woods (in proportion to its health) and over
+  parks, machinery at Clay Pits, Copper Mines and Lumber Camps that ran on
+  the last tick, and hammering for 10 s where a building was just put up.
+  Zoomed out (a view over 24 tiles wide), they fade to a fifth and wind and
+  a low hum of the towns take over; the hum grows with everyone on the map,
+  full at 100 people. Between the two, they cross-fade.
+- **Music bed.** A soft pad follows the viewer's city on the student map and
+  the average of all cities on the projector:
+
+  | Population | Voices              |
+  | ---------- | ------------------- |
+  | 0–7        | Drone and fifth     |
+  | 8–14       | Adds a third        |
+  | 15–24      | Adds an octave      |
+  | 25 or more | Adds a high shimmer |
+
+  Below the happiness people need to move in (`GROWTH_MIN_HAPPINESS`), the
+  third turns minor. The pad's filter opens as the population grows, fully
+  open at 30.
+
+## How the map draws
+
+The map picks a render tier once, when it opens, from what the browser
+reports (`world/quality.ts`):
+
+| Tier   | Who gets it                                                                                   | Looks                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Low    | 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on  | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
+| Medium | Everything else                                                                               | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
+| High   | 8 cores or more and 8 GB (if reported), under 3× density; a medium device with reduced motion | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
+
+- Every tier uses ACES filmic tone mapping, a sky-and-ground light with a
+  weak bounce light for soft fill, and a distance haze that fades the far
+  edge into the sky colour. The haze and the colour behind the map follow
+  the season, the time of day and the weather.
+- Medium and high download the post-processing code (about 93 KB gzipped)
+  only when the map opens; low never does. The map never uses chromatic
+  aberration, motion blur or depth of field, which blur small text and
+  tiles on a projector.
+- If the frame rate stays low after the first 5 s, the map drops one tier
+  at a time.
+- `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
+  a tier, to test a device's look or to lighten a slow projector.
+- Camera moves, the light's fades and the shake use the frame time, so they
+  take the same time at any frame rate.
+
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
@@ -131,7 +248,8 @@ spec in `packages/idle/src/map.ts`.
   the finale (the finale's only if the game ended while it was open). Student
   devices stay quiet for these, so 30 tablets don't all play at once.
   Browsers allow sound only after a click on the page, so click the projector
-  once at the start.
+  once at the start. The projector's mute button silences the stings and its
+  soundscape.
 - **A finale.** When the game ends, the projector's camera pulls back over the
   whole region and orbits slowly, and a closing card shows how many seasons
   the class played and who led each leaderboard (every city tied for first is
@@ -141,6 +259,45 @@ spec in `packages/idle/src/map.ts`.
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a
   spreadsheet would run as a formula.
+
+## How the map shows the city
+
+The map draws each city's numbers, so students can see what their choices did
+and find the number behind it in the panels. Every cue reads only numbers the
+rules already compute; `apps/web/src/world/storyCues.ts` holds each mapping
+and its thresholds, and `storyCues.test.ts` checks them.
+
+| What the map shows                                                                   | Number behind it                       | When                                                                      |
+| ------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------- |
+| Smoke from a kiln, mine or lumber camp                                               | The building runs with its workers     | Status `ok`; none when stopped or short of workers                        |
+| Bigger, darker, taller industry smoke; smog clouds and a grey-brown haze on the city | Pollution                              | Above 8 (the advisor's warning), thickest at 40 (the −40 happiness cap)   |
+| Soot darkening walls and roofs                                                       | Pollution                              | Half above 8, full from 24                                                |
+| Chimney smoke from homes                                                             | People                                 | One chimney per occupied cottage; homes fill in the order they were built |
+| Washing hung out beside houses                                                       | People against homes ("Crowded homes") | People ≥ homes                                                            |
+| Lit windows                                                                          | Happiness                              | A share of occupied homes' windows equal to happiness ÷ 100               |
+| Greyer colours                                                                       | Happiness                              | Half below 40 (people stop moving in), full below 25 (🙁)                 |
+| Boarded-up windows on about half the dark ones                                       | Happiness                              | Below 25                                                                  |
+| Flower boxes, door awnings and café tables on the square                             | Happiness and pollution                | Happiness ≥ 75 (😄) and pollution 8 or less                               |
+| Timber-framed cottages, then brick, then stone with wide glass and metal roofs       | A home's level (its ★)                 | Levels 1, 2 and 3                                                         |
+| A `💨 pollutes` mark on a building's badge                                           | The building makes pollution and runs  | Clay pits and copper mines with status `ok`                               |
+
+- **Hints by the city's name.** Each visible cue that comes from pollution,
+  happiness or full homes adds one line above the city's name tag, such as
+  "💨 Smog and soot: high pollution" or "🧺 Washing out: homes are full".
+  `MapTag` takes them as `hints`; `WorldCanvas` passes `cityStory(city).hints`
+  once wired (follow-up: `WorldCanvas.tsx` is outside this change).
+- **Windows in the season's light.** Lit windows glow brighter in the golden
+  and cool seasons and fade with the light over about 2.4 s (at once with
+  reduced motion). `Settlements` takes the season as `season`; until
+  `WorldCanvas` passes it, windows keep the first season's glow.
+- **Looks, not rules.** Each building gets one of 4 small colour variants from
+  its ID, so every device draws the same city. Materials have a roughness and
+  metalness per surface (plaster, brick, tile, wood, glass, metal), and the
+  style stays low-poly.
+- **Reduced motion and weak devices.** With reduced motion the smoke and smog
+  hold still. Each city draws its smoke in one instanced mesh of at most 56
+  puffs (24 on devices with 4 or fewer CPU cores) plus at most 8 smog clouds
+  (4 on those devices).
 
 ## The commons, and proof the lesson works
 
