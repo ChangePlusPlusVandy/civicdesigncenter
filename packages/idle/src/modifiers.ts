@@ -2,14 +2,22 @@
 // +10%") instead of a hidden formula. Each system adds its own list here.
 
 import { getMap } from "./map.ts";
-import { projectOutputModifiers, type Modifier } from "./projects.ts";
+import {
+  projectOutputModifiers,
+  type Modifier,
+  type ProjectsDone,
+} from "./projects.ts";
 import type { Building, IdleState } from "./types.ts";
 
 export type { Modifier } from "./projects.ts";
 
+// What the modifiers read. A projection has it too, so the browser can name
+// them with the same code.
+export type ModifierState = Pick<IdleState, "mapId"> & ProjectsDone;
+
 // Every named boost or cut to a building's output, as shares (0.1 = +10%).
 export function outputModifiers(
-  state: IdleState,
+  state: ModifierState,
   building: Pick<Building, "kind" | "x" | "y">,
 ): Modifier[] {
   const cityId = getMap(state.mapId).cityAt(building.x, building.y)?.id;

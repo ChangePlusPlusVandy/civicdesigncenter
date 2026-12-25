@@ -54,6 +54,7 @@ const CONTRIBUTION_KEYS: Record<string, keyof Contribution> = {
   marketSell: "market",
   vote: "votes",
   reflect: "reflections",
+  contribute: "civic",
 };
 
 function emptyContribution(): Contribution {
@@ -64,6 +65,7 @@ function emptyContribution(): Contribution {
     market: 0,
     votes: 0,
     reflections: 0,
+    civic: 0,
   };
 }
 
@@ -129,7 +131,8 @@ export class GameRoom {
       for (const player of saved.players)
         this.players.set(player.tokenHash, player);
       for (const [id, counts] of Object.entries(saved.contributions)) {
-        this.contributions.set(id, counts);
+        // Older saves have no count for newer kinds of action.
+        this.contributions.set(id, { ...emptyContribution(), ...counts });
       }
       // Older saves have no retry keys.
       for (const [key, version] of saved.seen ?? [])
@@ -457,7 +460,8 @@ export class GameRoom {
 
   // A log row as one viewer receives it. The stored row keeps everything
   // (EVT-004); other cities' holdings go only to the teacher (REQ-108), and
-  // the actor's name only to the teacher or the actor's own team (EVT-033).
+  // the actor's name and id only to the teacher or the actor's own team
+  // (EVT-033).
   eventFor(identity: Identity, event: LoggedEvent): LoggedEvent {
     let shaped = event;
     if (identity.kind !== "teacher" && event.type === "trade.accepted") {
@@ -471,7 +475,11 @@ export class GameRoom {
       actor &&
       (identity.kind === "teacher" ||
         (event.city !== undefined && actor.cityId === event.city));
-    return named ? { ...shaped, actorName: actor.name } : shaped;
+    if (named) return { ...shaped, actorName: actor.name };
+    if (identity.kind === "teacher") return shaped;
+    // A shared project finished by another city's student, for example.
+    const { participantId: _id, ...anonymous } = shaped;
+    return anonymous;
   }
 
   // The seq of the newest row logged, 0 before any.

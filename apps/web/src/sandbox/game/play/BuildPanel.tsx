@@ -22,6 +22,7 @@ import {
 } from "@cs/idle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { buildingEffects } from "../effects";
 import { CostChips } from "../ui";
 
 export type Run = (intent: ClientIntent, success?: string) => Promise<boolean>;
@@ -236,6 +237,7 @@ export function TileDetails({
   const bonusOn = building
     ? hasBonusAt(map, building.kind, building.x, building.y)
     : false;
+  const effects = building ? buildingEffects(game, building) : [];
   const next =
     building && building.kind !== "hall" && building.level < MAX_LEVEL
       ? upgradeCost(building.kind, building.level + 1)
@@ -308,6 +310,14 @@ export function TileDetails({
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {effects.length ? (
+        <ul className="mt-2 rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">
+          {effects.map((effect) => (
+            <li key={effect}>{effect}</li>
+          ))}
+        </ul>
       ) : null}
 
       {def?.bonus ? (

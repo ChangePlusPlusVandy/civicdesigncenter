@@ -185,4 +185,71 @@ describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
     expect(restored.state.projects).toEqual([]);
     restored.stop();
   });
+
+  it("counts a payment for a student whose save has no civic count", () => {
+    const { room, ana, cityId } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    breakCity(room, cityId, (city) => ({ ...city, population: 10 }));
+    const saved = room.snapshot();
+    const old = { builds: 2, upgrades: 0, trades: 0, market: 0, votes: 0 };
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: {
+          ...saved,
+          contributions: {
+            [ana.player.id]: {
+              ...old,
+              reflections: 1,
+            } as (typeof saved.contributions)[string],
+          },
+        },
+        log: [],
+      },
+    });
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    expect(
+      restored.act(ana, "c1", {
+        type: "contribute",
+        payload: { projectId: "library", give: { coins: 1 } },
+      }).ok,
+    ).toBe(true);
+    expect(restored.roster()[0]?.contribution).toEqual({
+      ...old,
+      reflections: 1,
+      civic: 1,
+    });
+    restored.stop();
+  });
+
+  it("tells other cities and the projector a shared project is done, not who paid (EVT-033)", () => {
+    const { room, ana, cityId } = startedRoom();
+    const joined = room.join("Ben");
+    if ("error" in joined || ana.kind !== "player") throw new Error("no join");
+    const ben: Identity = { kind: "player", player: joined.player };
+    expect(joined.player.cityId).not.toBe(cityId);
+    breakCity(room, cityId, (city) => ({
+      ...city,
+      population: 10,
+      coins: 900,
+      goods: { food: 150, wood: 150, clay: 150, copper: 150 },
+    }));
+    room.act(ana, "c1", {
+      type: "contribute",
+      payload: {
+        projectId: "water-treatment",
+        give: { coins: 900, wood: 100, clay: 100 },
+      },
+    });
+    const seen = (viewer: Identity) =>
+      room.visibleLog(viewer).find((row) => row.type === "project.completed");
+    for (const viewer of [ben, { kind: "projector" }] as Identity[]) {
+      expect(seen(viewer)?.payload).toEqual({
+        projectId: "water-treatment",
+        owner: null,
+      });
+      expect(seen(viewer)).not.toHaveProperty("participantId");
+    }
+    expect(seen(teacher)?.participantId).toBe(ana.player.id);
+  });
 });

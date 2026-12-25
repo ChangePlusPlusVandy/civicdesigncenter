@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ProjectView } from "@cs/idle";
 import {
   giftAmount,
+  giftThanks,
   newlyFinished,
   projectsFor,
   projectTitle,
@@ -31,6 +32,12 @@ describe("civic project helpers", () => {
     expect(giftAmount("coins", 20, have)).toBe(20);
     expect(giftAmount("wood", 30, have)).toBe(8);
     expect(giftAmount("clay", 30, have)).toBe(0);
+  });
+
+  it("thanks for a payment without naming an amount the server may cut", () => {
+    expect(giftThanks("library")).toBe(
+      "Your payment went to the Library. Thank you!",
+    );
   });
 
   it("lists what is still to pay", () => {
