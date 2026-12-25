@@ -328,7 +328,7 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `event.triggered`        | teacher         | Teacher sets off a drought, festival or flood   | `kind`, `cities` (flooded city ids; flood only)                                                  |
 | `commons.collapsed`      | system          | The river or a woods runs nearly empty          | `commons` (`river`, `westWoods`, `eastWoods`)                                                    |
 | `commons.recovered`      | system          | A collapsed commons regrows enough              | `commons`                                                                                        |
-| `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id), `reward` (bundle paid; absent before version 2)                                |
+| `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id), `reward` (what fit in storage, maybe not whole; absent before version 2)       |
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                                              |
 | `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)                              |
 | `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                                                |

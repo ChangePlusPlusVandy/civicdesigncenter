@@ -506,10 +506,12 @@ in `packages/idle/src/content.ts`.
   with too many docks or camps empties the commons just as fast. Homes,
   parks and the Town Hall don't slow down. The building's info says why,
   for example "Less output: you have many farms (this is your 4th): −15%",
-  and the Build tab warns before the next one would make less.
+  and the Build tab warns before the next one would make less, counting the
+  same way.
 - **Goals pay a reward (milestone rewards).** Reaching a goal pays its
-  reward once, added like income (goods only up to storage). The goal toast
-  and the City tab's goal list show it.
+  reward once, added like income (goods only up to storage). The City tab's
+  goal list shows the reward. The goal toast and `goal.achieved` give what
+  was added, and the toast says when storage was full.
 
   | Goal           | Reward           |
   | -------------- | ---------------- |
@@ -526,7 +528,10 @@ in `packages/idle/src/content.ts`.
   below level 3, the building's info offers "Upgrade all farms" with the
   total cost. It raises every one the city can pay for by one level, lowest
   level first and then oldest first, as one action, logged once as
-  `building.upgraded_all` with the count (EVENTS §7.3). It is refused with
+  `building.upgraded_all` with the count (EVENTS §7.3). The intent lists the
+  buildings and the levels the student saw, and only those still at that
+  level go up, so two teammates pressing it together pay once. The second is
+  told a teammate just did it (`ALREADY_DONE`). It is refused with
   `NOT_FOUND` when the city has none of that kind, `MAX_LEVEL` when all are
   at level 3, and `CANT_AFFORD` when it can't pay for even one.
 

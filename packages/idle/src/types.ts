@@ -195,7 +195,14 @@ export interface IdleState {
 export type PlayerIntent =
   | { type: "build"; payload: { kind: BuildableKind; x: number; y: number } }
   | { type: "upgrade"; payload: { buildingId: string } }
-  | { type: "upgradeAll"; payload: { kind: BuildableKind } }
+  | {
+      type: "upgradeAll";
+      // The buildings the student was shown, each at the level they saw.
+      payload: {
+        kind: BuildableKind;
+        expected: { buildingId: string; level: number }[];
+      };
+    }
   | { type: "demolish"; payload: { buildingId: string } }
   | { type: "toggle"; payload: { buildingId: string } }
   | { type: "marketBuy"; payload: { good: Good; amount: number } }
@@ -250,7 +257,9 @@ export type ErrorCode =
   | "STORAGE_FULL"
   | "SOLD_OUT"
   | "TOO_MANY_OFFERS"
-  | "LAND_LOCKED";
+  | "LAND_LOCKED"
+  // A teammate got there first; the student has nothing to fix.
+  | "ALREADY_DONE";
 
 // A refused intent: its code, and a message to show the student.
 export interface RuleError {
