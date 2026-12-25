@@ -86,14 +86,8 @@ export type TeamProjection = Progress & {
   gifts: Gift[];
 };
 
-// The same data as `team`. No screen uses it: the trade view reads the
-// team projection (ARCH-027).
-export type PlayerProjection = Omit<TeamProjection, "audience"> & {
-  audience: "player";
-};
-
 export type Projection =
-  TeacherProjection | ProjectorProjection | TeamProjection | PlayerProjection;
+  TeacherProjection | ProjectorProjection | TeamProjection;
 
 type ProjectionFor<A extends Audience> = Extract<
   Projection,
@@ -129,9 +123,8 @@ export function project(
         gifts: state.gifts.map(({ round, from, to }) => ({ round, from, to })),
       };
     case "team":
-    case "player":
       return {
-        audience: audience.kind,
+        audience: "team",
         ...progress(state),
         ...cityView(scenario, state, audience.cityId),
       };

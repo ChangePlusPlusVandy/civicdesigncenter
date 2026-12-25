@@ -4,10 +4,11 @@
 
 import { eq } from "drizzle-orm";
 import type { Namespace, Server, Socket } from "socket.io";
-import type { GameState, Projection } from "@cs/engine";
+import { project, type GameState, type Projection } from "@cs/engine";
 import {
   GAME_SOCKET_EVENTS,
   type Audience,
+  type ClosedMessage,
   type Scenario,
   type SocketConnectError,
   type StateMessage,
@@ -15,14 +16,12 @@ import {
 import { games, snapshots } from "../db/drizzle-schema.ts";
 import type { Authenticator, Db, Handshake, SocketSession } from "./auth.ts";
 import { scenarioOf } from "../game/scenarios.ts";
-import { projectionOf } from "./projections.ts";
 import { roomInfo, type Roster, type RosterLoader } from "./roster.ts";
 import { rooms } from "./rooms.ts";
 
 export { anyOf, playerTokenAuth } from "./auth.ts";
 export type { Authenticator, Db, Handshake, SocketSession } from "./auth.ts";
 export { rosterLoader } from "./roster.ts";
-export { rooms } from "./rooms.ts";
 
 export type Snapshot = { state: GameState; version: number };
 
@@ -33,7 +32,7 @@ export type SnapshotLoader = (
 
 export type ActionAck = (reply: unknown) => void;
 
-// Handles one `action` message. The action pipeline (#19, #25) plugs in
+// Handles one `action` message. The action pipeline plugs in
 // here; it validates `raw` (ARCH-081), runs the engine, saves, then calls
 // `broadcast` and acks (ARCH-010, ARCH-016).
 export type ActionHandler = (
@@ -94,9 +93,8 @@ export function snapshotLoader(getDb: () => Promise<Db> | Db): SnapshotLoader {
 }
 
 // The audience a session sees, and the room it receives it through. Every
-// player role sees the team view; the per-student `player` audience is
-// reserved for the trade-only view (ARCHITECTURE §5). A seat without a team
-// receives its (city-less) team view through its own player room.
+// player role sees the team view. A seat without a team receives its
+// (city-less) team view through its own player room.
 function audienceOf(session: SocketSession): {
   audience: Audience;
   stateRoom: string;
@@ -271,12 +269,14 @@ export class Realtime {
   }
 
   // Disconnects a player's sockets, except those opened with `keepTokenHash`.
-  // A re-join calls it with the new token's hash (ARCH-035); a kick calls it
-  // without one. Returns how many sockets it closed.
+  // A re-join calls it with the new token's hash (ARCH-035); a kick or a seat
+  // reset calls it without one, and with its `reason`. Each socket is first
+  // told the reason (ARCH-038). Returns how many sockets it closed.
   disconnectPlayer(
     gameId: number,
     participantId: string,
     keepTokenHash?: string,
+    reason: ClosedMessage["reason"] = "REPLACED",
   ): number {
     let closed = 0;
     for (const socket of this.socketsIn(rooms.player(gameId, participantId))) {
@@ -286,6 +286,10 @@ export class Realtime {
         continue;
       }
       session.revoked = true;
+      // Sent before the close, so it arrives first.
+      socket.emit(GAME_SOCKET_EVENTS.closed, {
+        reason,
+      } satisfies ClosedMessage);
       socket.disconnect(true);
       closed++;
     }
@@ -328,7 +332,7 @@ export class Realtime {
       if (receivers.length === 0) continue;
       const message: StateMessage<Projection> = {
         version: snapshot.version,
-        state: projectionOf(scenario, snapshot.state, audience),
+        state: project(scenario, snapshot.state, audience),
         room,
       };
       for (const socket of receivers) {

@@ -23,6 +23,14 @@ const withSecret: GameState = {
     { id: "b3", type: "farm", city: "green", cell: null, running: false },
   ],
 };
+// Red is ready and works one farm; nothing else is placed.
+const cell = { x: 1, y: 1 };
+const farm = { id: "b4", type: "farm", city: "red", cell, running: true };
+const working: GameState = {
+  ...withSecret,
+  cities: { ...state.cities, red: { ...state.cities.red!, ready: true } },
+  buildings: [...withSecret.buildings, farm],
+};
 
 describe("project (ARCH-023)", () => {
   it("gives the teacher the full state", () => {
@@ -36,7 +44,10 @@ describe("project (ARCH-023)", () => {
     for (const secret of ["bids", "seed", "rng", "report", "nextBuilding"]) {
       expect(p).not.toHaveProperty(secret);
     }
+    // Stored buildings are a team's own business.
     expect(p.buildings).toEqual([]);
+    const { buildings } = project(scenario, working, { kind: "projector" });
+    expect(buildings).toEqual([farm]);
     expect(p.gifts[0]).toEqual({ round: 1, from: "green", to: "blue" });
     expect(Object.keys(p.cities).sort()).toEqual(
       Object.keys(state.cities).sort(),
@@ -52,7 +63,13 @@ describe("project (ARCH-023)", () => {
     expect(p.city?.resources.lumber).toBe(9);
     expect(p.bids).toEqual({ b1: 3 });
     expect(p.buildings.map((b) => b.id)).toEqual(["b2"]);
-    expect(p.gifts).toHaveLength(1);
+    // Gifts it got or gave, no others.
+    expect(p.gifts).toEqual([withSecret.gifts[1]]);
+    const giver = project(scenario, withSecret, {
+      kind: "team",
+      cityId: "pink",
+    });
+    expect(giver.gifts).toEqual([withSecret.gifts[1]]);
     expect(JSON.stringify(p)).not.toContain("green");
     expect(p).not.toHaveProperty("rng");
     expect(p).not.toHaveProperty("seed");
@@ -81,22 +98,53 @@ describe("project (ARCH-023)", () => {
     expect(seen.length).toBeLessThan(Object.keys(state.features).length);
   });
 
-  it("gives a seat without a team no city", () => {
-    const p = project(scenario, state, { kind: "team", cityId: null });
-    expect(p.city).toBeNull();
-    expect(
-      project(scenario, state, { kind: "team", cityId: "nope" }).city,
-    ).toBeNull();
+  it("tells everyone the game's progress and how many are ready", () => {
+    const progress = {
+      scenarioId: "lc2-default",
+      round: 1,
+      phase: "lobby",
+      paused: false,
+      endReason: null,
+      phaseStartedAt: null,
+      ready: { count: 1, total: 5 },
+      lots: withSecret.lots,
+      lotResults: [],
+    };
+    for (const audience of [
+      { kind: "projector" },
+      { kind: "team", cityId: "blue" },
+    ] as const) {
+      expect(project(scenario, working, audience)).toMatchObject(progress);
+    }
   });
 
-  it("gives the reserved player audience the team's data", () => {
-    const team = project(scenario, state, { kind: "team", cityId: "red" });
-    const player = project(scenario, state, {
-      kind: "player",
-      cityId: "red",
-      participantId: "p1",
-    });
-    expect({ ...player, audience: "team" }).toEqual(team);
+  it("counts a team's own people at work and its wealth", () => {
+    const team = (cityId: string) =>
+      project(scenario, working, { kind: "team", cityId });
+    // 9 lumber + 4 clay + 4 copper; food is not wealth (RULE-042).
+    expect(team("red")).toMatchObject({ workers: 1, wealth: 17 });
+    expect(team("green")).toMatchObject({ workers: 0, wealth: 12 });
+  });
+
+  it("gives a seat without a team an empty view", () => {
+    for (const cityId of [null, "nope"]) {
+      expect(
+        project(scenario, withSecret, { kind: "team", cityId }),
+      ).toMatchObject({
+        cityId,
+        city: null,
+        wealth: 0,
+        workers: 0,
+        forecast: {},
+        bids: {},
+        buildings: [],
+        features: {},
+        runs: [],
+        change: null,
+        spill: 0,
+        gifts: [],
+      });
+    }
   });
 
   it("returns a new object that may share the state's leaves", () => {

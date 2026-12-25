@@ -99,11 +99,7 @@ const audiences: Audience[] = [
   { kind: "teacher" },
   { kind: "projector" },
   { kind: "team", cityId: null },
-  { kind: "player", cityId: null, participantId: "p0" },
-  ...cities.flatMap((cityId): Audience[] => [
-    { kind: "team", cityId },
-    { kind: "player", cityId, participantId: `p-${cityId}` },
-  ]),
+  ...cities.map((cityId): Audience => ({ kind: "team", cityId })),
 ];
 
 const seeds = Array.from({ length: 16 }, (_, i) => i + 1);
@@ -149,7 +145,7 @@ describe("project without a deep copy", () => {
       const projector = project(scenario, state, { kind: "projector" });
       expect(projector).not.toHaveProperty("bids");
       for (const audience of audiences) {
-        if (audience.kind !== "team" && audience.kind !== "player") continue;
+        if (audience.kind !== "team") continue;
         const p = project(scenario, state, audience);
         const own = Object.fromEntries(
           Object.entries(state.bids).flatMap(([lot, bids]) =>

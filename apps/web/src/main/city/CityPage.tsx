@@ -33,18 +33,33 @@ function ConnectedCity({ seat, tradeOnly }: View & { seat: Seat }) {
   const { live, connected, error, send } = useRoom<TeamProjection>(auth);
   const { notices, notify, dismiss, act } = useNotices(send);
 
-  if (error === "UNAUTHORIZED" || error === "REPLACED") {
+  // ARCH-038: a kicked player cannot join again (ARCH-030).
+  if (error === "KICKED") {
+    return (
+      <FullMessage title="Your teacher removed you from this game">
+        <p>If you think this is a mistake, ask your teacher.</p>
+      </FullMessage>
+    );
+  }
+  if (
+    error === "UNAUTHORIZED" ||
+    error === "REPLACED" ||
+    error === "SEAT_RESET"
+  ) {
     return (
       <FullMessage
         title={
-          error === "REPLACED"
-            ? "You're not connected here anymore"
-            : "Please join again"
+          error === "UNAUTHORIZED"
+            ? "Please join again"
+            : "You're not connected here anymore"
         }
       >
         <p>
           {error === "REPLACED"
-            ? "You may have joined on another device, or your teacher reset your spot. "
+            ? "You may have joined on another device. "
+            : null}
+          {error === "SEAT_RESET"
+            ? "Your teacher reset your spot and has a new PIN for you. "
             : null}
           To come back, use your name, {seat.username}, and your PIN. If the PIN
           doesn&apos;t work, ask your teacher.
