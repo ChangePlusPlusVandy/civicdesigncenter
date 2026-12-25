@@ -390,8 +390,15 @@ function PlayView({
   const tutorial = useTutorial({ state, city, tab });
   const target = tutorial.step?.target;
 
-  function handleTip(tip: Tip) {
+  // Closes the details to go somewhere other than the row that opened them,
+  // so that row doesn't take focus when the list shows again.
+  function leaveDetails() {
+    setListSpot(null);
     setSelected(null);
+  }
+
+  function handleTip(tip: Tip) {
+    leaveDetails();
     if (tip.action?.build) {
       setTab("build");
       setPlacing(tip.action.build);
@@ -531,7 +538,7 @@ function PlayView({
               city={city}
               phase={state.phase}
               onShowCity={() => {
-                setSelected(null);
+                leaveDetails();
                 setTab("city");
               }}
             >
