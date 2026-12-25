@@ -1,3 +1,4 @@
+import { Color } from "three";
 import { describe, expect, it } from "vitest";
 import { SEASON_LIGHTS } from "./cinematic";
 import {
@@ -9,6 +10,7 @@ import {
   RAIN_SECONDS,
   rainAfter,
   droughtHeat,
+  toneMapped,
 } from "./daylight";
 import { latestFlood } from "./flood";
 
@@ -112,5 +114,14 @@ describe("weather", () => {
       { rain: 0, heat: 1 },
     );
     expect(heat.fog.r).toBeGreaterThan(heat.fog.b);
+  });
+});
+
+describe("toneMapped", () => {
+  it("matches what the GPU's tone mapping makes of the first season's haze", () => {
+    // Read off a frame drawn with post-processing at the map's exposure.
+    const haze = toneMapped(new Color("#e4ede7"), 1.1);
+    expect(haze.getHexString()).toBe("dde0de");
+    expect(toneMapped(new Color("#000000"), 1.1).getHexString()).toBe("000000");
   });
 });

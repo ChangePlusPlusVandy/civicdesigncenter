@@ -222,7 +222,9 @@ The map picks a render tier when it opens, from what the browser reports
   edge into the sky colour. The haze and the colour behind the map follow
   the season, the time of day and the weather.
 - Medium and high download the post-processing code (about 93 KB gzipped)
-  only when the map opens; low never does. The map never uses chromatic
+  only when the map opens; low never does. If that download fails, the map
+  draws without it. The haze and background look the same with and without
+  post-processing. The map never uses chromatic
   aberration, motion blur or depth of field, which blur small text and
   tiles on a projector.
 - The join page's background map always draws in the low tier. Its clouds

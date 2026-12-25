@@ -59,6 +59,7 @@ import {
   nightGlow,
   RAIN_SECONDS,
   rainAfter,
+  toneMapped,
   type Weather,
   droughtHeat,
 } from "./daylight";
@@ -80,6 +81,7 @@ import {
 import { Rain } from "./Rain";
 import { Settlements } from "./Settlements";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
+import { WebGLBoundary } from "./WebGLBoundary";
 import { WorldLife } from "./WorldLife";
 import { cityStory } from "./storyCues";
 
@@ -106,6 +108,9 @@ const EXPOSURE = 1.1;
 // into the sky colour, which gives the board depth.
 const FOG_NEAR = RADIUS - 2;
 const FOG_FAR = RADIUS + 30;
+// With post-processing the haze is mixed in before tone mapping, where the
+// same share looks thicker, so it starts to count further away.
+const FOG_FAR_EFFECTS = RADIUS + 60;
 
 // The post-processing chunk, fetched only by medium and high tiers.
 const Effects = lazy(() => import("./Effects"));
@@ -513,7 +518,10 @@ interface LightRefs {
   background: Color;
 }
 
-function showLook(r: LightRefs, look: LightLook) {
+// With post-processing (`effects`) the whole picture is tone mapped at the
+// end. Without it three leaves the haze and the background as they are, so
+// they are tone mapped here and both ways show the same colours.
+function showLook(r: LightRefs, look: LightLook, effects: boolean) {
   r.hemi.color.copy(look.sky);
   r.hemi.groundColor.copy(look.ground);
   r.hemi.intensity = look.ambient;
@@ -523,8 +531,9 @@ function showLook(r: LightRefs, look: LightLook) {
   r.bounce.intensity = look.sunIntensity * BOUNCE;
   r.fog.color.copy(look.fog);
   r.fog.near = FOG_NEAR * look.fogNear;
-  r.fog.far = FOG_FAR;
-  r.background.copy(look.fog);
+  r.fog.far = effects ? FOG_FAR_EFFECTS : FOG_FAR;
+  if (!effects) toneMapped(r.fog.color, EXPOSURE);
+  r.background.copy(r.fog.color);
 }
 
 // The scene's light. It turns with the seasons (seasonLight: a cross-fade
@@ -543,6 +552,7 @@ function Lights({
   rainDrops,
   shadowMapSize,
   shadowRadius,
+  effects,
 }: {
   season?: number;
   tick: number;
@@ -552,6 +562,8 @@ function Lights({
   rainDrops: number;
   shadowMapSize: number;
   shadowRadius: number;
+  // True while post-processing draws the map (Effects.tsx).
+  effects: boolean;
 }) {
   const animate = useContext(MotionContext);
   const get = useThree((state) => state.get);
@@ -618,6 +630,11 @@ function Lights({
       requestShadowRedraw(get);
     }
   }, [tick, drought, animate, get]);
+
+  useLayoutEffect(() => {
+    if (!animate) snap.current = true;
+    invalidate();
+  }, [effects, animate, invalidate]);
 
   // A new flood (not the ones already in the feed when the map opened)
   // starts the rain. With reduced motion no rain falls.
@@ -706,6 +723,7 @@ function Lights({
         { night: night.current, sunHeight: sunHeight.current },
         w,
       ),
+      effects,
     );
   });
 
@@ -892,6 +910,7 @@ export function WorldCanvas({
   // A page background sits behind an overlay and must not slow the page.
   const quality = interactive ? deviceQuality : "low";
   const settings = QUALITY_SETTINGS[quality];
+  const [effectsOn, setEffectsOn] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(container);
   const labelElements = useRef(new Map<string, HTMLElement>());
@@ -937,11 +956,16 @@ export function WorldCanvas({
                 rainDrops={settings.rainDrops}
                 shadowMapSize={settings.shadowMapSize}
                 shadowRadius={settings.shadowRadius}
+                effects={effectsOn}
               />
               {settings.ambientOcclusion ? (
-                <Suspense fallback={null}>
-                  <Effects settings={settings} />
-                </Suspense>
+                // Without its effects (the download failed, or the GPU can't
+                // run them) the map still draws.
+                <WebGLBoundary>
+                  <Suspense fallback={null}>
+                    <Effects settings={settings} onActive={setEffectsOn} />
+                  </Suspense>
+                </WebGLBoundary>
               ) : null}
               {quality !== "low" ? (
                 <TierWatch quality={quality} onDecline={lowerQuality} />
