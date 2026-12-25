@@ -472,6 +472,11 @@ export class GameRoom {
     return named ? { ...shaped, actorName: actor.name } : shaped;
   }
 
+  // The seq of the newest row logged, 0 before any.
+  get lastSeq(): number {
+    return this.seq;
+  }
+
   // Everything needed to bring this game back after a restart.
   snapshot(): SavedGame {
     return {

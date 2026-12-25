@@ -193,7 +193,10 @@ memory. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
 teacher to resume. An ended game comes back as it was, so the teacher can
 still read its log and download its data; it doesn't tick and nobody can
-join it. Tokens are stored only as SHA-256 hashes.
+join it. Tokens are stored only as SHA-256 hashes. The teacher's log and
+downloads read `sandbox_events` 500 rows at a time by `seq`, up to the last
+row logged when the request started, and are streamed as they are read, so a
+long game's log is never held in memory whole.
 
 Postgres `jsonb` refuses NUL and unpaired UTF-16 surrogates, so text a client
 sends (reflections, ids, retry keys) is refused with `BAD_REQUEST` when it

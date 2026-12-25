@@ -20,7 +20,7 @@ import {
 import { createApp } from "../app.ts";
 import { Sandbox } from "./index.ts";
 import type { Identity } from "./room.ts";
-import { MemoryStore, SqlStore, type SavedGame } from "./store.ts";
+import { eachEvent, MemoryStore, SqlStore, type SavedGame } from "./store.ts";
 import { parseAction } from "./validate.ts";
 
 const cleanup: (() => Promise<void> | void)[] = [];
@@ -77,6 +77,29 @@ describe("SqlStore", () => {
     expect((await store.loadEvents("ABCDE", 2)).map((r) => r.seq)).toEqual([
       2, 3,
     ]);
+
+    // Paged by seq, for long logs.
+    await store.appendEvents("ABCDE", [row(5), row(4)]);
+    await store.appendEvents("OTHER", [row(1)]);
+    for (const paged of [store, new MemoryStore()]) {
+      if (paged instanceof MemoryStore)
+        await paged.appendEvents("ABCDE", [1, 2, 3, 5, 4].map(row));
+      expect(
+        (await paged.loadEventsAfter("ABCDE", 1, 2)).map((r) => r.seq),
+      ).toEqual([2, 3]);
+      expect(
+        (await paged.loadEventsAfter("ABCDE", 3, 9)).map((r) => r.seq),
+      ).toEqual([4, 5]);
+      const seqs = async (upTo?: number) => {
+        const out: number[] = [];
+        for await (const r of eachEvent(paged, "ABCDE", upTo, 2))
+          out.push(r.seq);
+        return out;
+      };
+      expect(await seqs()).toEqual([1, 2, 3, 4, 5]);
+      expect(await seqs(3)).toEqual([1, 2, 3]);
+      expect(await seqs(4)).toEqual([1, 2, 3, 4]);
+    }
   });
 });
 
