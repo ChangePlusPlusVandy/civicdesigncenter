@@ -10,7 +10,8 @@ import { CityDot } from "../ui";
 import type { Live } from "../useRoom";
 import { recentGifts } from "./recentGifts";
 import { PhaseCard } from "../PhaseCard";
-import { PHASE_CARD_MS } from "../phaseCue";
+import { NATURE_GONE, PHASE_CARD_MS } from "../phaseCue";
+import { FinaleCard } from "./FinaleCard";
 import {
   CITY_NUMBERS,
   firstCue,
@@ -42,8 +43,12 @@ export function ProjectorScreen({
   const [cue, setCue] = useState(() => firstCue(state));
   const next = nextCue(cue, state);
   if (next !== cue) setCue(next);
+  // Whether this page saw the game before it ended: only then does the
+  // closing card rise in (REQ-038).
+  const [sawPlay, setSawPlay] = useState(state.phase !== "ended");
+  if (state.phase !== "ended" && !sawPlay) setSawPlay(true);
   return (
-    <main className="flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
+    <main className="relative flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
         <div>
           <p className="text-muted-foreground">
@@ -72,7 +77,7 @@ export function ProjectorScreen({
           <p className="text-muted-foreground">
             {state.phase === "ended" &&
             state.endReason === "resources_exhausted"
-              ? "Nature has nothing left to take. Talk about what happened."
+              ? NATURE_GONE
               : PHASES[state.phase].student}
           </p>
         </div>
@@ -116,6 +121,9 @@ export function ProjectorScreen({
           </div>
         </div>
       </div>
+      {state.phase === "ended" ? (
+        <FinaleCard scenario={scenario} state={state} rise={sawPlay} />
+      ) : null}
       <PhaseCard state={state} sound />
     </main>
   );
