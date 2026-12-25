@@ -61,6 +61,8 @@ export function teacherAuth(options: TeacherAuthOptions): TeacherAuth {
         throw new HttpError(413, "TOO_LARGE", "That is too big to send.");
       }
       // Its rate limit is per IP; req.ip already accounts for the proxy.
+      // Pass it unchanged: Better Auth counts an IPv6 /64 as one address
+      // itself (ARCH-030), and ignores a value that is not an address.
       req.headers[CLIENT_IP_HEADER] = req.ip;
       await toNodeHandler(await getAuth())(req, res);
     },

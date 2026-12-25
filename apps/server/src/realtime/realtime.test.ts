@@ -342,6 +342,44 @@ describe("connection lifecycle", () => {
     await close();
   });
 
+  it("does not put a socket that closed during the second look back in its rooms (ARCH-037)", async () => {
+    // Moved to another team between sign-in and the join; the socket closes
+    // while the second look (held back until `release`) is pending. The move
+    // must not leave the closed socket counted as connected. Socket.IO makes
+    // join a no-op on a closed socket; this pins that.
+    let release = () => {};
+    const looked = new Promise<void>((resolve) => (release = resolve));
+    let calls = 0;
+    const player = (teamId: number) => ({
+      kind: "player" as const,
+      gameId: ids.game,
+      participantId: ids.redPlayer,
+      teamId,
+      cityId: "red",
+      role: "seat" as const,
+      tokenHash: "h",
+    });
+    const authenticate: Authenticator = async () => {
+      if (calls++ === 0) return player(1);
+      await looked;
+      return player(2);
+    };
+    const { gate, open, close } = await gateway({ authenticate });
+    const socket = open({});
+    await new Promise<void>((resolve) => socket.once("connect", resolve));
+    await expect.poll(() => calls).toBe(2);
+    const roomsOfGame = gate.nsp.adapter.rooms;
+    socket.disconnect();
+    await expect.poll(() => roomsOfGame.has(`game:${ids.game}`)).toBe(false);
+
+    release();
+    await settle();
+    expect(
+      [...roomsOfGame.keys()].filter((r) => r.startsWith("game:")),
+    ).toEqual([]);
+    await close();
+  });
+
   it("keeps nothing of a game once its last socket leaves", async () => {
     const game = await makeGame(db);
     await db
