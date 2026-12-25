@@ -20,6 +20,7 @@ import {
 } from "@cs/idle";
 import { createApp } from "../app.ts";
 import { Sandbox, type SandboxOptions } from "./index.ts";
+import { MemoryStore } from "./store.ts";
 
 interface Harness {
   sandbox: Sandbox;
@@ -830,5 +831,49 @@ describe("sandbox limits", () => {
     expect(joined.every((j) => j.token)).toBe(true);
     // The joins broadcast one after another; wait for the last.
     await teacher.waitFor((p) => p.roster?.length === 35);
+  });
+});
+
+describe("sweeping idle games (ARCH-098)", () => {
+  const thirteenHoursAgo = () => Date.now() - 13 * 60 * 60 * 1000;
+
+  it("keeps a game someone is connected to, and keeps saving it", async () => {
+    const store = new MemoryStore();
+    const h = await start(0, { store });
+    const { code, teacher } = await classroom(h, ["Ana"]);
+    const room = h.sandbox.rooms.get(code);
+    if (!room) throw new Error("no room");
+    room.lastActivity = thirteenHoursAgo();
+
+    // A new game sweeps; the open teacher tab means this one isn't idle.
+    expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    expect(h.sandbox.rooms.has(code)).toBe(true);
+
+    expect(await teacher.act({ type: "start" })).toMatchObject({ ok: true });
+    await h.sandbox.save();
+    const saved = (await store.loadGames(0)).find((g) => g.code === code);
+    expect(saved?.state.phase).toBe("running");
+    expect((await store.loadEvents(code)).map((row) => row.type)).toContain(
+      "game.started",
+    );
+  });
+
+  it("saves a swept game's last changes before dropping it", async () => {
+    const store = new MemoryStore();
+    const h = await start(0, { store });
+    const made = await post<CreateGameResponse>(h, "/games", { cityCount: 2 });
+    const room = h.sandbox.rooms.get(made.body.code);
+    if (!room) throw new Error("no room");
+    await h.sandbox.save();
+    // A change nobody has saved yet, in a game nobody is connected to.
+    room.join("Ana");
+    room.lastActivity = thirteenHoursAgo();
+
+    expect((await post(h, "/games", { cityCount: 2 })).status).toBe(201);
+    expect(h.sandbox.rooms.has(made.body.code)).toBe(false);
+    await h.sandbox.save();
+    expect(
+      (await store.loadEvents(made.body.code)).map((row) => row.type),
+    ).toContain("player.joined");
   });
 });

@@ -346,6 +346,9 @@ export class GameRoom {
         payload: { playerId: player.id, city: player.cityId },
       };
       this.players.delete(player.tokenHash);
+      // Only the roster shows activity counts, so a removed student's go
+      // too; the log keeps what they did.
+      this.contributions.delete(player.id);
     } else {
       return { ok: false, code: "BAD_REQUEST", message: "Unknown change." };
     }

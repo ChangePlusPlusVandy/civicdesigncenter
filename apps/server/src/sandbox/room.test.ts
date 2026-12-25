@@ -103,3 +103,21 @@ describe("GameRoom failures (ARCH-093, EVT-003, EVT-030)", () => {
     );
   });
 });
+
+describe("GameRoom saved data", () => {
+  it("forgets a removed student's activity counts", () => {
+    const { room, ana } = startedRoom();
+    if (ana.kind !== "player") throw new Error("not a player");
+    const reflect: ClientIntent = {
+      type: "reflect",
+      payload: { season: 1, text: "We shared the river." },
+    };
+    expect(room.act(ana, "r1", reflect).ok).toBe(true);
+    expect(room.snapshot().contributions[ana.player.id]?.reflections).toBe(1);
+    expect(
+      room.admin({ type: "removePlayer", playerId: ana.player.id }).ok,
+    ).toBe(true);
+    // Nobody can see them once the student is gone, so the save drops them.
+    expect(room.snapshot().contributions).toEqual({});
+  });
+});

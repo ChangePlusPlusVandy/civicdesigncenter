@@ -724,3 +724,140 @@ describe("trade offers", () => {
     expect(expired).toEqual(["green"]);
   });
 });
+
+describe("trade offers over a long game", () => {
+  // Plays `rounds` offers between green and blue, closing each one in turn
+  // by declining, cancelling, accepting or letting it expire.
+  function longGame(rounds: number): IdleState {
+    let state = rich(rich(running()), "blue");
+    for (let i = 0; i < rounds; i++) {
+      state = apply(state, green, {
+        type: "proposeTrade",
+        payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+      });
+      const offerId = state.offers.at(-1)?.id ?? "";
+      const close = i % 4;
+      if (close === 0)
+        state = apply(state, blue, {
+          type: "declineTrade",
+          payload: { offerId },
+        });
+      else if (close === 1)
+        state = apply(state, green, {
+          type: "cancelTrade",
+          payload: { offerId },
+        });
+      else if (close === 2) {
+        state = apply(state, blue, {
+          type: "acceptTrade",
+          payload: { offerId },
+        });
+        // Keep both cities stocked so every round can trade.
+        state = rich(rich(state), "blue");
+      } else {
+        for (let t = 0; t < TRADE.expiresAfterTicks; t++)
+          state = apply(state, system, { type: "tick" });
+        state = rich(rich(state), "blue");
+      }
+    }
+    return state;
+  }
+
+  it("keeps only recent closed offers, so the state stops growing", () => {
+    const short = longGame(40);
+    const long = longGame(400);
+    const size = (state: IdleState) => JSON.stringify(state).length;
+    const teacherView = (state: IdleState) =>
+      JSON.stringify(project(state, { kind: "teacher" }, 1, [])).length;
+    // Ten times the trades costs no more offers, and the state (the saved
+    // snapshot) and projection grow only by longer numbers. Without pruning
+    // they were 2.6 and 2.4 times bigger (68 KB against 26 KB).
+    expect(long.offers.length).toBe(short.offers.length);
+    expect(size(long)).toBeLessThan(size(short) * 1.05);
+    expect(teacherView(long)).toBeLessThan(teacherView(short) * 1.05);
+    expect(long.offers.length).toBeLessThanOrEqual(TRADE.keepClosedPerCity * 2);
+    // The newest closed offers stay, for each city's Trade tab.
+    const closed = long.offers.filter((o) => o.status !== "open");
+    expect(closed.map((o) => o.status)).toEqual([
+      "declined",
+      "cancelled",
+      "accepted",
+      "expired",
+    ]);
+  });
+
+  it("keeps a just-closed offer so the proposing city sees the answer", () => {
+    let state = longGame(20);
+    state = apply(state, green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+    });
+    const offerId = state.offers.at(-1)?.id ?? "";
+    // Newer offers close before this one does.
+    for (let i = 0; i < 6; i++) {
+      state = apply(state, green, {
+        type: "proposeTrade",
+        payload: { to: "blue", give: { food: 1 }, get: {} },
+      });
+      const newer = state.offers.at(-1)?.id ?? "";
+      state = apply(state, blue, {
+        type: "declineTrade",
+        payload: { offerId: newer },
+      });
+    }
+    state = apply(state, blue, { type: "acceptTrade", payload: { offerId } });
+    expect(state.offers.at(-1)).toMatchObject({
+      id: offerId,
+      status: "accepted",
+    });
+  });
+
+  it("keeps open offers however old the closed ones are", () => {
+    let state = longGame(20);
+    state = apply(state, green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+    });
+    const open = state.offers.at(-1)?.id ?? "";
+    // Other cities trading among themselves don't push it out.
+    state = rich(rich(state, "blue"), "green");
+    for (let i = 0; i < 10; i++) {
+      state = apply(state, blue, {
+        type: "proposeTrade",
+        payload: { to: "green", give: { food: 1 }, get: {} },
+      });
+      const offerId = state.offers.at(-1)?.id ?? "";
+      state = apply(state, green, {
+        type: "declineTrade",
+        payload: { offerId },
+      });
+    }
+    expect(state.offers.find((o) => o.id === open)?.status).toBe("open");
+  });
+
+  it("doesn't tell the accepting city that the other one can't pay (ARCH-024)", () => {
+    let state = apply(rich(running()), green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { wood: 50 }, get: {} },
+    });
+    const offerId = state.offers[0]?.id ?? "";
+    // Green spends its wood after offering it.
+    state = {
+      ...state,
+      cities: {
+        ...state.cities,
+        green: { ...city(state), goods: { ...city(state).goods, wood: 0 } },
+      },
+    };
+    const refused = reduce(state, blue, {
+      type: "acceptTrade",
+      payload: { offerId },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      const greenName = mapOf(state).cityInfo("green").name;
+      expect(refused.error.message).not.toContain(greenName);
+      expect(refused.error.message).not.toMatch(/pay|afford|wood|green/i);
+    }
+  });
+});

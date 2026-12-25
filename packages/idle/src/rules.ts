@@ -26,6 +26,7 @@ import {
   applyBundle,
   bundleIsEmpty,
   canAfford,
+  closeOffer,
   commonsHealth,
   isBundle,
   mapOf,
@@ -519,9 +520,11 @@ function acceptTrade(
   const giver = state.cities[offer.from];
   if (!giver) return fail("NOT_FOUND", "That city left the game.");
   if (!canAfford(giver, offer.give)) {
+    // Naming the city here would tell the accepter what it holds
+    // (ARCH-024), so this refusal is as neutral as the storage one below.
     return fail(
       "CANT_AFFORD",
-      `${mapOf(state).cityInfo(giver.id).name} can't pay that anymore.`,
+      "This trade can't go through right now. Try a different offer.",
     );
   }
   if (!canAfford(city, offer.get)) {
@@ -556,9 +559,7 @@ function acceptTrade(
   let next: IdleState = {
     ...state,
     cities: { ...state.cities, [giver.id]: giverAfter, [city.id]: takerAfter },
-    offers: state.offers.map((o) =>
-      o.id === offerId ? { ...o, status: "accepted" as const } : o,
-    ),
+    offers: closeOffer(state.offers, offerId, "accepted"),
   };
   const events: GameEvent[] = [
     {
@@ -609,9 +610,7 @@ function closeTrade(
   return ok(
     {
       ...state,
-      offers: state.offers.map((o) =>
-        o.id === offerId ? { ...o, status } : o,
-      ),
+      offers: closeOffer(state.offers, offerId, status),
     },
     [{ type: `trade.${status}`, city: city.id, payload: { offerId } }],
   );

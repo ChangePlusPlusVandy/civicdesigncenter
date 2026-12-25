@@ -32,6 +32,10 @@ This prototype keeps the commons lesson and changes the rest:
   votes on rules (River Protection, Clean Air Act, Forest Reserve, Shared Park
   Fund, Free Trade), and passed rules change the game for everyone. Ending
   the game during a meeting closes it without a result.
+- **Trades between cities.** A city offers a swap to another, which accepts
+  or declines; an open offer expires after 90 ticks. The game keeps every
+  open offer and each city's 4 most recently closed ones for its Trade tab;
+  older offers are only in the research log, so a long game doesn't grow.
 - **A class market.** Cities buy and sell goods for coins. Prices rise as
   the market runs low. A buy is priced at the stock it leaves behind and a
   sale at the stock it makes, so buying and selling straight back always
@@ -137,7 +141,9 @@ The server is authoritative, as in `ARCHITECTURE.md`:
    and the attempt is logged as rejected with `INTERNAL`.
 2. Every change broadcasts a full, versioned projection per audience:
    - **Player:** their own city in full, other cities' public faces only.
-     A trade's event reaches them without the other city's coins and goods.
+     A trade's event reaches them without the other city's coins and goods,
+     and a trade refused because of what the other city holds doesn't say
+     what or which city.
    - **Teacher:** everything, plus the roster.
    - **Projector:** public information only.
 3. Retried actions are deduplicated. The client keeps one `clientActionId`
@@ -200,8 +206,9 @@ ARCH-097 – ARCH-099):
 | Students in one game          | 60    | 409 `GAME_FULL`      |
 
 A school is often one IP address, so the join limit allows several classes
-joining at once. Games idle for 12 hours are removed before the game
-limits are checked. Who created a game is kept in memory only, never saved,
+joining at once. Games idle for 12 hours are removed, after saving them,
+before the game limits are checked; a game anyone is connected to isn't
+idle. Who created a game is kept in memory only, never saved,
 so games restored after a restart count against no address.
 
 ## Running and testing

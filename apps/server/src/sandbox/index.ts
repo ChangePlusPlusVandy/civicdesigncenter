@@ -131,8 +131,12 @@ export class Sandbox {
 
   // Writes every changed game and its new log rows. One save at a time.
   save(): Promise<void> {
+    return this.queueSave([...this.rooms.values()]);
+  }
+
+  private queueSave(rooms: GameRoom[]): Promise<void> {
     this.saving = this.saving.then(async () => {
-      for (const room of this.rooms.values()) {
+      for (const room of rooms) {
         const unsaved = room.takeUnsaved();
         if (!unsaved) continue;
         try {
@@ -202,16 +206,23 @@ export class Sandbox {
     return held;
   }
 
-  // Ends rooms nobody has touched in 12 hours.
+  // Ends rooms nobody has touched in 12 hours and nobody is connected to
+  // (ARCH-098).
+  // A connected room stays: its sockets hold it, and changes made through
+  // them must keep being saved. A swept room's last changes are saved first.
   private sweep() {
     const cutoff = Date.now() - IDLE_ROOM_MS;
+    const nsp = this.io?.of(SANDBOX_NAMESPACE);
+    const swept: GameRoom[] = [];
     for (const [code, room] of this.rooms) {
-      if (room.lastActivity < cutoff) {
-        room.stop();
-        this.rooms.delete(code);
-        this.creators.delete(code);
-      }
+      if (room.lastActivity >= cutoff) continue;
+      if (nsp?.adapter.rooms.get(code)?.size) continue;
+      room.stop();
+      this.rooms.delete(code);
+      this.creators.delete(code);
+      swept.push(room);
     }
+    if (swept.length) void this.queueSave(swept);
   }
 
   // Saves everything, then stops. Call before the process exits.

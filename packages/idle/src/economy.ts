@@ -11,6 +11,7 @@ import {
   MARKET,
   MAX_LEVEL,
   STORAGE_CAP,
+  TRADE,
   UPGRADE_COPPER,
   UPGRADE_COST_FACTOR,
   type BuildableKind,
@@ -19,7 +20,13 @@ import {
   type Good,
 } from "./content.ts";
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
-import type { Building, CityState, IdleState, RuleError } from "./types.ts";
+import type {
+  Building,
+  CityState,
+  IdleState,
+  RuleError,
+  TradeOffer,
+} from "./types.ts";
 
 // Rounds to 3 decimals so fractional production adds up the same everywhere.
 export function round3(value: number): number {
@@ -427,4 +434,35 @@ export function placementProblem(
     };
   }
   return null;
+}
+
+// Closes an open offer: it moves to the end, so closed offers sit in the
+// order they closed, and only each city's newest closed offers are kept.
+// The log holds every offer, so state stays the same size however long a
+// class trades.
+export function closeOffer(
+  offers: TradeOffer[],
+  id: string,
+  status: Exclude<TradeOffer["status"], "open">,
+): TradeOffer[] {
+  const offer = offers.find((o) => o.id === id);
+  if (!offer) return offers;
+  const next = [...offers.filter((o) => o.id !== id), { ...offer, status }];
+  // Newest first: a closed offer stays while it is one of the newest
+  // closed offers of either city in it.
+  const seen = new Map<string, number>();
+  const keep = new Set<TradeOffer>();
+  for (const o of [...next].reverse()) {
+    if (o.status === "open") {
+      keep.add(o);
+      continue;
+    }
+    const from = seen.get(o.from) ?? 0;
+    const to = seen.get(o.to) ?? 0;
+    if (from < TRADE.keepClosedPerCity || to < TRADE.keepClosedPerCity)
+      keep.add(o);
+    seen.set(o.from, from + 1);
+    seen.set(o.to, to + 1);
+  }
+  return next.filter((o) => keep.has(o));
 }
