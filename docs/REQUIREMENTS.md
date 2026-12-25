@@ -78,7 +78,8 @@ The shared team view. Join lands every player here. It MUST provide:
 - REQ-027: The expected change of each resource and of pollution if the round
   resolved now, as in LC2.
 - REQ-028: After the auction, the result of every lot; after resolution, what
-  each of the team's buildings made or why it was skipped.
+  each of the team's buildings made or why it was skipped. The lots the team
+  won SHOULD be marked as its own.
 
 ### 3.2.1 Trade view (REQ-004)
 
@@ -105,7 +106,10 @@ LC2's player screen: only the trading, for a student's own device.
   play none. Browsers allow sound only after a click or key press on the page,
   so the projector allows it on any, without adding a control (REQ-033). When
   the auction results first appear, the projector SHOULD reveal them one lot
-  at a time, after the card has gone.
+  at a time, after the card has gone. On the city and trade views the build
+  card SHOULD name the lots the team won, or say kindly that it won none, and
+  a win SHOULD add a short burst of confetti, without sound and never with
+  reduced motion.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
