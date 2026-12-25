@@ -226,17 +226,9 @@ function step(flock: Flock, dt: number, n: number) {
   }
 }
 
+// How much life the map shows: low while the map draws in its low tier
+// (quality.ts), high otherwise.
 export type LifeTier = "high" | "low";
-
-// Weaker devices (school Chromebooks, small tablets) get fewer birds,
-// walkers and carts.
-// Low with 4 or fewer CPU cores or a screen under 700 px on its short side.
-export function lifeTier(
-  cores = navigator.hardwareConcurrency || 8,
-  short = Math.min(window.screen?.width ?? 1024, window.screen?.height ?? 768),
-): LifeTier {
-  return cores <= 4 || short < 700 ? "low" : "high";
-}
 
 // Birds over a woods: a full flock over healthy woods, fewer as the woods
 // are cut down, none once they have collapsed (the commons' health, 0-100).

@@ -166,8 +166,8 @@ changes no numbers (`apps/web/src/world/WorldLife.tsx`).
   plot: tile edges and corners are streets, an empty tile's centre is open
   ground, and a tile with a building, river or woods is not walkable. The
   plot's outer edge, where the fence is, is left out (`paths.ts`).
-- **Low-end devices** are those with 4 or fewer CPU cores or a screen whose
-  short side is under 700 px.
+- **Low-end devices** are those that draw the map in the low tier (see "How
+  the map draws"), including a device that drops to it.
 - **Reduced motion.** No birds or carts; citizens stand still at their
   homes. Worn footpaths still show.
 - **Delta time.** Every movement is scaled by the frame's duration, so it

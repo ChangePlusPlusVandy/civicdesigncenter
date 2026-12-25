@@ -4,7 +4,6 @@ import {
   BOIDS,
   birdsFor,
   createFlock,
-  lifeTier,
   mulberry32,
   stepFlock,
   type FlockBounds,
@@ -128,13 +127,5 @@ describe("birdsFor", () => {
     expect(birdsFor(80, true, "high")).toBe(0);
     expect(birdsFor(100, false, "low")).toBe(BIRDS_PER_WOODS.low);
     expect(birdsFor(140, false, "low")).toBe(BIRDS_PER_WOODS.low);
-  });
-});
-
-describe("lifeTier", () => {
-  it("gives weak or small devices the low tier", () => {
-    expect(lifeTier(8, 1080)).toBe("high");
-    expect(lifeTier(4, 1080)).toBe("low");
-    expect(lifeTier(8, 600)).toBe("low");
   });
 });

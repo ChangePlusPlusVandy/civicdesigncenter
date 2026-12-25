@@ -13,8 +13,8 @@ import {
   type Soundscape,
 } from "./ambience";
 import { Birds } from "./Birds";
-import { lifeTier } from "./boids";
 import { Crowds } from "./Crowds";
+import { useQuality } from "./quality";
 import { MapContext, MotionContext, toWorld } from "./scene";
 
 export interface WorldLifeProps {
@@ -41,7 +41,7 @@ export function WorldLife({
   ambience,
 }: WorldLifeProps) {
   const animate = useContext(MotionContext);
-  const [tier] = useState(() => lifeTier());
+  const tier = useQuality() === "low" ? "low" : "high";
   return (
     <>
       {animate ? <Birds commons={commons} tier={tier} /> : null}
