@@ -172,15 +172,40 @@ export class Sandbox {
 
   // Starts a new game in the lobby with a fresh join code and returns its room.
   // Sweeps out idle rooms first.
-  create(cityCount?: number, mapId?: MapId): GameRoom {
+  async create(cityCount?: number, mapId?: MapId): Promise<GameRoom> {
     this.sweep();
-    let code = "";
-    do {
-      code = Array.from(
+    return this.open(await this.freshCode(), cityCount, mapId);
+  }
+
+  // A join code no game in memory holds and no saved game ever used. A saved
+  // game keeps its row and research log after it is swept, and both are keyed
+  // by code, so reusing its code would mix two classes' data. Open the room
+  // in the same tick, before another create can take the code.
+  private async freshCode(): Promise<string> {
+    for (;;) {
+      const code = Array.from(
         { length: 5 },
         () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
       ).join("");
-    } while (this.rooms.has(code) || this.awaitingSave(code));
+      if (this.taken(code)) continue;
+      let stored = false;
+      try {
+        stored = await this.store.hasGame(code);
+      } catch (error) {
+        // With the database away, games can still start; the chance that
+        // the code belonged to a saved game is tiny.
+        console.error(`Couldn't check join code ${code}`, error);
+      }
+      // Another create may have taken the code while the store answered.
+      if (!stored && !this.taken(code)) return code;
+    }
+  }
+
+  private taken(code: string): boolean {
+    return this.rooms.has(code) || this.awaitingSave(code);
+  }
+
+  private open(code: string, cityCount?: number, mapId?: MapId): GameRoom {
     const room = new GameRoom(code, {
       cityCount,
       mapId,
@@ -260,7 +285,7 @@ export class Sandbox {
   router(): Router {
     const router = express.Router();
 
-    router.post("/games", (req, res) => {
+    router.post("/games", async (req, res) => {
       const client = clientKey(req.ip ?? "");
       if (!this.creates.take(client)) {
         res.status(429).json(TOO_MANY);
@@ -278,6 +303,9 @@ export class Sandbox {
         res.status(400).json({ error: "BAD_REQUEST", message: "Pick a map." });
         return;
       }
+      // Drawn before the limit checks so nothing awaits between them and
+      // opening the room.
+      const code = await this.freshCode();
       if (this.full()) {
         res.status(503).json({
           error: "SERVER_FULL",
@@ -294,7 +322,7 @@ export class Sandbox {
         });
         return;
       }
-      const room = this.create(cityCount, mapId);
+      const room = this.open(code, cityCount, mapId);
       this.creators.set(room.code, client);
       const body: CreateGameResponse = {
         code: room.code,

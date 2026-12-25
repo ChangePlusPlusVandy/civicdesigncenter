@@ -186,7 +186,10 @@ rows first and the game snapshot after them, so a saved game is never ahead
 of its log; a game restored after a lost snapshot carries on after the last
 logged row (EVT-001). A failed save keeps its rows and retries them on the
 next save. A game swept out while its save is still pending keeps its join
-code until it saves. On startup, every game touched in the
+code until it saves. A new game never gets the join code of a saved game or
+log, swept ones included, so two games' data never share a code; if the
+database can't be checked, the code is checked only against games in
+memory. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
 teacher to resume. An ended game comes back as it was, so the teacher can
 still read its log and download its data; it doesn't tick and nobody can

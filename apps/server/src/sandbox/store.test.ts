@@ -96,11 +96,24 @@ class FlakyStore extends MemoryStore {
 }
 
 describe("saving", () => {
+  it("knows which codes a saved game or log already uses", async () => {
+    for (const store of [freshDb().store(), new MemoryStore()]) {
+      await store.init();
+      expect(await store.hasGame("ABCDE")).toBe(false);
+      await store.saveGame({ code: "ABCDE", lastActivity: 0 } as SavedGame);
+      await store.appendEvents("FGHJK", [{ seq: 1 } as LoggedEvent]);
+      expect(await store.hasGame("ABCDE")).toBe(true);
+      expect(await store.hasGame("FGHJK")).toBe(true);
+      expect(await store.hasGame("abcde")).toBe(false);
+      expect(await store.hasGame("ZZZZZ")).toBe(false);
+    }
+  });
+
   it("keeps log rows a failed save didn't write, and writes in batches", async () => {
     const store = new FlakyStore();
     const sandbox = new Sandbox({ store, tickMs: 0 });
     cleanup.push(() => sandbox.close());
-    const room = sandbox.create(2);
+    const room = await sandbox.create(2);
     for (let i = 0; i < 2500; i++) room.reject({ kind: "teacher" });
 
     const quiet = console.error;
@@ -156,7 +169,7 @@ describe("save order (EVT-001)", () => {
       const store = new FailingStore(failing, 1);
       const sandbox = new Sandbox({ store, tickMs: 0 });
       cleanup.push(() => sandbox.close());
-      const room = sandbox.create(2);
+      const room = await sandbox.create(2);
       for (let i = 0; i < 1500; i++) room.reject({ kind: "teacher" });
 
       const behind = async () => {
@@ -187,7 +200,7 @@ describe("save order (EVT-001)", () => {
   it("carries on after the last logged row when the game save was lost", async () => {
     const store = new MemoryStore();
     const first = new Sandbox({ store, tickMs: 0 });
-    const room = first.create(2);
+    const room = await first.create(2);
     room.reject({ kind: "teacher" });
     await first.save();
     // Logged, then the server stops before the game itself is saved again.
@@ -227,7 +240,7 @@ describe("text Postgres can't store", () => {
 
     const sandbox = new Sandbox({ store, tickMs: 0 });
     cleanup.push(() => sandbox.close());
-    const room = sandbox.create(2);
+    const room = await sandbox.create(2);
     const joined = room.join("Ana");
     if ("error" in joined) throw new Error(joined.message);
     const ana: Identity = { kind: "player", player: joined.player };

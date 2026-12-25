@@ -38,6 +38,8 @@ export interface GameStore {
   // Games touched since `since` (ms since the epoch).
   loadGames(since: number): Promise<SavedGame[]>;
   saveGame(game: SavedGame): Promise<void>;
+  // True when a game with this code was ever saved, swept games included.
+  hasGame(code: string): Promise<boolean>;
   appendEvents(code: string, rows: LoggedEvent[]): Promise<void>;
   // The newest `limit` events, oldest first; every event without a limit.
   loadEvents(code: string, limit?: number): Promise<LoggedEvent[]>;
@@ -57,6 +59,10 @@ export class MemoryStore implements GameStore {
 
   async saveGame(game: SavedGame) {
     this.games.set(game.code, structuredClone(game));
+  }
+
+  async hasGame(code: string) {
+    return this.games.has(code) || this.events.has(code);
   }
 
   async appendEvents(code: string, rows: LoggedEvent[]) {
@@ -116,6 +122,15 @@ export class SqlStore implements GameStore {
        ON CONFLICT (code) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
       [game.code, JSON.stringify(game)],
     );
+  }
+
+  async hasGame(code: string) {
+    const { rows } = await this.db.query(
+      `SELECT 1 FROM sandbox_games WHERE code = $1
+       UNION ALL SELECT 1 FROM sandbox_events WHERE code = $1 LIMIT 1`,
+      [code],
+    );
+    return rows.length > 0;
   }
 
   async appendEvents(code: string, rows: LoggedEvent[]) {
