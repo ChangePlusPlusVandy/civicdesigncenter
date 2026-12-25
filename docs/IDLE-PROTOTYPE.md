@@ -102,11 +102,12 @@ spec in `packages/idle/src/map.ts`.
 - **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
-  upgraded, traded, used the market, voted, reflected), and a feed like "Ana
-  built a Farm". Names reach only teammates and the teacher: other cities
-  and the projector see no names, and an event about a city carries a name
-  only when the student who caused it is on that city. The research log
-  stays pseudonymous.
+  upgraded, traded, used the market, voted, reflected, paid into civic
+  projects), and a feed like "Ana built a Farm". Names reach only teammates
+  and the teacher: other cities and the projector see no names, and an event
+  about a city carries a name only when the student who caused it is on that
+  city. Other cities get the event without the student's id either. The
+  research log stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
@@ -182,6 +183,8 @@ When the last of the price is paid, the project is built for good.
   and scale with the class: a 2-city game pays 2/5, rounded up. Everyone
   sees what share each city paid, so the class can talk about who chipped
   in and who rode free (the commons lesson again).
+- **Named effects.** Tapping a workplace lists what changes its output, such
+  as "Library +10% goods".
 - **Progress** is measured by value: coins, plus goods at the market's base
   prices (food 2, wood 2, clay 3, copper 8).
 - **On the map.** Every project has a site on open land outside the fences:

@@ -271,7 +271,8 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
   sent is stored.
 - EVT-033: Display names never appear in a row. The server adds the actor's
   name to an event it sends only when the receiver is the teacher or the
-  actor's current city is the event's `city`.
+  actor's current city is the event's `city`. Every other receiver gets the
+  event without `participantId`.
 - EVT-034: Production, consumption and population changes on each tick are
   not logged per tick. City trends are kept in the game state
   (`history`) and exported with the season reports.

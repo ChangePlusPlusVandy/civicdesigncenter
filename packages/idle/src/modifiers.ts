@@ -6,15 +6,21 @@ import {
   projectHappiness,
   projectOutputModifiers,
   type Modifier,
+  type ProjectsDone,
 } from "./projects.ts";
 import { researchHappiness, researchModifiers } from "./research.ts";
 import type { Building, CityState, IdleState } from "./types.ts";
 
 export type { Modifier } from "./projects.ts";
 
+// What the modifiers read. The browser can build it from a projection, to name
+// them with the same code.
+export type ModifierState = Pick<IdleState, "mapId" | "research"> &
+  ProjectsDone;
+
 // Every named boost or cut to a building's output, as shares (0.1 = +10%).
 export function outputModifiers(
-  state: IdleState,
+  state: ModifierState,
   building: Pick<Building, "kind" | "x" | "y">,
 ): Modifier[] {
   const cityId = getMap(state.mapId).cityAt(building.x, building.y)?.id;
@@ -26,7 +32,7 @@ export function outputModifiers(
 
 // Named changes to a building's pollution, as shares (-0.3 = 30% less).
 export function pollutionModifiers(
-  state: IdleState,
+  state: ModifierState,
   building: Pick<Building, "kind" | "x" | "y">,
 ): Modifier[] {
   const cityId = getMap(state.mapId).cityAt(building.x, building.y)?.id;
@@ -35,7 +41,7 @@ export function pollutionModifiers(
 
 // Named changes to how much a building takes from the river or woods.
 export function takeModifiers(
-  state: IdleState,
+  state: ModifierState,
   building: Pick<Building, "kind" | "x" | "y">,
 ): Modifier[] {
   const cityId = getMap(state.mapId).cityAt(building.x, building.y)?.id;

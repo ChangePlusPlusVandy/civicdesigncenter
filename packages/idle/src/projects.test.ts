@@ -116,6 +116,16 @@ describe("paying into a project", () => {
     ]);
   });
 
+  it("lists projects in the order they were first paid", () => {
+    let state = step(ready(), green, give("library", { coins: 1 })).state;
+    state = step(state, green, give("monument", { coins: 1 })).state;
+    state = step(state, green, give("library", { coins: 1 })).state;
+    expect(state.projects.map((p) => [p.id, p.paid.coins])).toEqual([
+      ["library", 2],
+      ["monument", 1],
+    ]);
+  });
+
   it("never takes more than the project still needs", () => {
     const before = ready();
     const { state } = step(

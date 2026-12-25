@@ -107,6 +107,8 @@ export interface Contribution {
   market: number;
   votes: number;
   reflections: number;
+  // Payments into civic projects.
+  civic: number;
 }
 
 // A student in the game, for the teacher's roster.
