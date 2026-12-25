@@ -4,7 +4,7 @@
 | ------------- | ------------------------------------------------------------------------------------------------------------ |
 | Status        | Active                                                                                                       |
 | Applies to    | Whole system                                                                                                 |
-| Last reviewed | 2026-11-01                                                                                                   |
+| Last reviewed | 2026-12-25                                                                                                   |
 | Related       | [`ARCHITECTURE.md`](ARCHITECTURE.md), [`GAME-RULES.md`](GAME-RULES.md), [`REQUIREMENTS.md`](REQUIREMENTS.md) |
 
 ## 1. Scope
@@ -19,8 +19,7 @@ details and issue links is in
 [`diagrams/system-map.html`](diagrams/system-map.html); open it in a browser
 from a local checkout and keep it in sync (SPEC-GUIDELINES §8).
 
-Legend: solid nodes are implemented on `main`; dashed nodes are planned or in
-review. Issue numbers name the tracking issue.
+Everything shown is implemented on `main`.
 
 ## 2. Components
 
@@ -28,7 +27,7 @@ review. Issue numbers name the tracking issue.
 flowchart LR
   subgraph Devices
     T["Teacher console<br/>/teach, /teach/:gameId"]
-    S["Student device<br/>/city/:code"]
+    S["Student device<br/>/city/:code, /play/:code"]
     P["Projector<br/>/projector/:code"]
   end
 
@@ -53,7 +52,7 @@ flowchart LR
     SH["@cs/shared"]
     EN["@cs/engine"]
     SC["Scenarios JSON"]
-    DB[("Postgres: PGlite / Neon<br/>PR #80")]
+    DB[("Postgres: PGlite / Neon")]
     EX["CSV export"]
   end
 
@@ -98,10 +97,11 @@ sequenceDiagram
     D-->>A: commit, version v + 1
     A->>R: project(state, audience) → full state + version
     A-->>C: ack({ ok: true, version })
-  else FORBIDDEN, INVALID or { ok: false, error }
+  else FORBIDDEN or { ok: false, error }
     A->>D: insert one event, outcome: rejected (own transaction)
     A-->>C: ack({ ok: false, code }), state unchanged
   end
+  Note over C,A: A malformed message (INVALID) and a retry are answered<br/>before this point, and nothing is written (ARCH-012, ARCH-014)
 ```
 
 ## 4. Screen flow
@@ -115,6 +115,7 @@ flowchart LR
   BU --> RS["Resolve: stats"]
   RS -- next round --> AU
   C -. "gift: auction, build, resolve" .-> C
+  C <-- "name button" --> PL["/play/:code<br/>trade view: status, gifts"]
 
   H --> TE["/teach<br/>sign in, games, new-game form"]
   TE --> TG["/teach/:gameId<br/>lobby, run, moderate, adjust"]
@@ -143,14 +144,14 @@ or `resolve` without changing the phase.
 
 ## 6. Responsibilities by phase
 
-| Actor     | Lobby                                   | Auction                           | Build                                      | Resolve                              | Ended                |
-| --------- | --------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------ | -------------------- |
-| Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                             | Review stats; advance, pause         | Export the log (#48) |
-| Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings; set ready | View production and stats            | View final stats     |
-| Gifts     | —                                       | Any player, no approval           | Any player, no approval                    | Any player, no approval              | —                    |
-| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side              | Final results        |
-| Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap       | Production, stats, nature, snapshot  | —                    |
-| Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`, `auction.ready_set`          | `production.building_ran`, `round.*` | `game.ended`         |
+| Actor     | Lobby                                   | Auction                           | Build                                      | Resolve                              | Ended            |
+| --------- | --------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------ | ---------------- |
+| Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                             | Review stats; advance, pause         | Export the log   |
+| Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings; set ready | View production and stats            | View final stats |
+| Gifts     | —                                       | Any player, no approval           | Any player, no approval                    | Any player, no approval              | —                |
+| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side              | Final results    |
+| Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap       | Production, stats, nature, snapshot  | —                |
+| Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`, `auction.ready_set`          | `production.building_ran`, `round.*` | `game.ended`     |
 
 `teacher.*` adjustments, `trade.gift_sent`, `phase.advanced`, `game.paused` and `game.resumed` can
 occur in `auction`, `build` and `resolve`.

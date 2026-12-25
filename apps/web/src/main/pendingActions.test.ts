@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClientIntent } from "@cs/shared";
-import { closedError, PendingActions } from "./pendingActions";
+import { closedError, HOLD_MS, PendingActions } from "./pendingActions";
 
 const gift: ClientIntent = {
   type: "giftResource",
@@ -68,6 +68,37 @@ describe("PendingActions (ARCH-012, ARCH-039)", () => {
     expect(p.message(gift).clientActionId).toBe(a.clientActionId);
     p.settle(b, { ok: true, version: 9 });
     expect(p.message(ready).clientActionId).toBe(slow.clientActionId);
+  });
+
+  it("lets go after 30 s: the same action is then a new one", () => {
+    let time = 0;
+    let n = 0;
+    const p = new PendingActions(
+      () => `id-${++n}`,
+      () => time,
+    );
+    p.settle(p.message(gift), TIMEOUT, true);
+    time = HOLD_MS;
+    expect(p.message(gift).clientActionId).toBe("id-1");
+    time = HOLD_MS + 1;
+    // A laptop that slept does not send old actions when it wakes.
+    expect(p.toResend()).toEqual([]);
+    const later = p.message(gift);
+    expect(later.clientActionId).toBe("id-2");
+    // The new action is held in its turn.
+    p.settle(later, TIMEOUT);
+    expect(p.message(gift).clientActionId).toBe("id-2");
+  });
+
+  it("resets a seat again on retry, since only a first ack has the PIN", () => {
+    const p = pending();
+    const reset: ClientIntent = {
+      type: "resetSeat",
+      payload: { participant: "00000000-0000-4000-8000-000000000001" },
+    };
+    p.settle(p.message(reset), TIMEOUT, true);
+    expect(p.toResend()).toEqual([]);
+    expect(p.message(reset).clientActionId).toBe("id-2");
   });
 
   it("does not hold more than 20 actions", () => {
