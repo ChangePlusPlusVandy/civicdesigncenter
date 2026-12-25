@@ -67,6 +67,8 @@ pass before a pull request is ready.
 - Work on a branch (`feat/`, `fix/`, `chore/`, `docs/`), never on `main`.
 - One issue per pull request; link it with `Closes #N`. Keep changes small.
 - Engine rule changes need tests.
+- A test must fail when the behavior it names breaks. Break the code to check
+  it, assert exact results, and prefer one strong test to several weak ones.
 
 ## Hard rules
 

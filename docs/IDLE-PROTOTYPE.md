@@ -1,10 +1,9 @@
 # Idle-builder prototype
 
-Status: **proposal**. A full, playable version of City Settlers as an idle
-city builder with a shared commons, built to try the idea in a real class and
-to give the team something concrete to react to. It lives beside the planned
-architecture without replacing anyone's pieces (see
-[Adopting it](#adopting-it)).
+Status: **prototype**. A full, playable version of City Settlers as an idle
+city builder with a shared commons, built to try the idea in a real class. It
+runs at `/sandbox`, beside the main game, and shares no engine, tables or
+routes with it (ARCHITECTURE §11).
 
 ## Why
 
@@ -37,7 +36,7 @@ This prototype keeps the commons lesson and changes the rest:
 Every map is a 16×16 grid with five city slots, one river and two woods, so
 the rules and balance carry over. Teachers pick one when creating a game.
 
-- **Nashville** (the default; see #38): the Cumberland River winds past
+- **Nashville** (the default): the Cumberland River winds past
   Germantown, East Nashville and The Gulch; Percy Warner Woods line the west
   for Sylvan Park and 12 South; Shelby Bottoms sits by East Nashville; The
   Gulch has rail-yard copper and 12 South has clay.
@@ -78,7 +77,7 @@ spec in `packages/idle/src/map.ts`.
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
-- **Class data downloads** (#48): student activity and reflections (with
+- **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a
   spreadsheet would run as a formula.
@@ -110,8 +109,8 @@ packages/idle/            Rules: content, economy, reduce(), tick, projections,
 apps/server/src/sandbox/  Games: REST create/join/export, Socket.IO play,
                           tick timer, research log, saving (store.ts).
 apps/server/scripts/      bots.ts: a simulated classroom.
-apps/web/src/game/        useGame (#26), session, API, game UI.
-apps/web/src/pages/       Play, teacher console, projector, debug, lab.
+apps/web/src/sandbox/     Play, teacher console, projector, debug, lab; `game/`
+                          holds useGame, session, API and game UI.
 apps/web/src/world/       The 3D world (React Three Fiber), drawn from the
                           server's projection.
 e2e/                      Playwright: real browsers, real server.
@@ -168,9 +167,8 @@ rows and retries them on the next save. On startup, every game touched in the
 last 12 hours comes back; a game that was running comes back paused for the
 teacher to resume. Tokens are stored only as SHA-256 hashes.
 
-The drivers match the main schema PR (PR #80); the tables are prefixed
-`sandbox_` and created idempotently, so they don't touch that schema or its
-migrations. Folding them into Drizzle later is a table move.
+The tables are prefixed `sandbox_` and created idempotently, outside the main
+game's schema and migrations (ARCH-056, ARCH-091).
 
 ## Running and testing
 
@@ -190,29 +188,10 @@ create a game for real.
 One measured run on a laptop: 30 bots at ×2 speed had acks at p50 1 ms and
 p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
 
-## Adopting it
-
-Nothing here edits teammates' code. The only changes to the existing server
-are mounting `/api/sandbox` in `app.ts` and attaching Socket.IO in `index.ts`.
-
-| Piece                                 | Fits into                                                                                             |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@cs/idle` rules                      | #21 / #22 / #23 engine work: same `reduce()` shape (state + actor + intent → state + events or error) |
-| `sandbox/room.ts`, `sandbox/index.ts` | #17 rooms and projections, #25 action pipeline (dedupe, rejected-action logging)                      |
-| Player join and tokens                | #24 identity (teacher accounts are a placeholder token here)                                          |
-| `sandbox/store.ts` (saving)           | #16 database (PR #80): snapshots and the events table, same drivers                                   |
-| Economy, policies, Nashville map      | #27 Nashville mechanics spec, #38 nashville-v1                                                        |
-| Exports                               | #48 gameplay data export                                                                              |
-| `useGame`, debug page                 | #26                                                                                                   |
-| Bots script                           | #30 load test                                                                                         |
-| Playwright tests                      | #39 smoke test                                                                                        |
-
-## Not done yet
+## Limits
 
 - **Teacher identity is a token** saved in the browser that created the game.
-  No accounts yet (#24).
-- **Vercel previews** would need CORS for `/api/sandbox` and the socket. Today
-  only same-origin and the Vite proxy work.
+  It does not use the main game's teacher accounts.
 - **Real devices.** Performance is checked in desktop Chrome and headless
   Chromium only, not on a real Chromebook or iPad.
 - **Balance is checked by bots, not children.** It needs a playtest.

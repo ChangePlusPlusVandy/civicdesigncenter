@@ -21,7 +21,6 @@ import { rooms } from "./rooms.ts";
 export { anyOf, playerTokenAuth } from "./auth.ts";
 export type { Authenticator, Db, Handshake, SocketSession } from "./auth.ts";
 export { rosterLoader } from "./roster.ts";
-export { rooms } from "./rooms.ts";
 
 export type Snapshot = { state: GameState; version: number };
 
@@ -32,7 +31,7 @@ export type SnapshotLoader = (
 
 export type ActionAck = (reply: unknown) => void;
 
-// Handles one `action` message. The action pipeline (#19, #25) plugs in
+// Handles one `action` message. The action pipeline plugs in
 // here; it validates `raw` (ARCH-081), runs the engine, saves, then calls
 // `broadcast` and acks (ARCH-010, ARCH-016).
 export type ActionHandler = (

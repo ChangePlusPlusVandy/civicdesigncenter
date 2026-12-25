@@ -33,7 +33,7 @@ describe("ScenarioSchema", () => {
     expect(parsed.buildings).toHaveLength(6);
   });
 
-  // #38: Nashville v1 is LC2's rules on a Nashville map.
+  // Nashville v1 is LC2's rules on a Nashville map.
   it("accepts nashville-v1.json with LC2's rules", () => {
     expect(issues(nashville)).toBe("");
     const parsed = ScenarioSchema.parse(nashville);

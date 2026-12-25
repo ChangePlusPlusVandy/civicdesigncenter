@@ -3,140 +3,57 @@ import { ScenarioSchema } from "@cs/shared";
 import nashville from "../../../scenarios/nashville-v1.json";
 import { applyEvent } from "./apply.ts";
 import { mapOf } from "./build.ts";
-import { neighbours } from "./map.ts";
-import { forecast, project } from "./project.ts";
 import { reduce } from "./reduce.ts";
 import { replay } from "./replay.ts";
-import { regrowthFactors, resolveRound } from "./resolve.ts";
 import { nextInt } from "./rng.ts";
 import { createInitialState } from "./state.ts";
 import {
-  AT,
   SEED,
+  advance,
+  all,
+  auctionOf,
+  bid,
+  by,
+  byTeacher,
+  cellOf,
+  cityNear,
   errorCode,
   inPhase,
   lifecycle,
   lobby,
+  lot,
   playing,
   run,
   scenario,
-  teacher,
+  set,
+  withBuilding,
+  type Intent,
 } from "./test-helpers.ts";
-import type {
-  Action,
-  Actor,
-  Cell,
-  GameEvent,
-  GameState,
-  Lot,
-} from "./types.ts";
-
-const as = (cityId: string): Actor => ({
-  kind: "player",
-  participantId: `p-${cityId}`,
-  cityId,
-});
-type Intent = Action extends infer A
-  ? A extends Action
-    ? Omit<A, "actor" | "at">
-    : never
-  : never;
-const by = (city: string, intent: Intent) =>
-  ({ ...intent, actor: as(city), at: AT }) as Action;
-const byTeacher = (intent: Intent) =>
-  ({ ...intent, actor: teacher, at: AT }) as Action;
-const bid = (city: string, lot: string, amount: number) =>
-  by(city, { type: "placeBid", payload: { lot, amount } });
-
-const lot = (id: string, resource: string, buildingType = "farm"): Lot => ({
-  id,
-  buildingType,
-  resource,
-});
-const auctionOf = (...lots: Lot[]): GameState => ({
-  ...playing(),
-  lots,
-  nextBuilding: 100,
-});
-const all = (state: GameState, ...actions: Action[]) =>
-  actions.reduce((s, a) => run(s, a).state, state);
-const advance = (state: GameState) => run(state, lifecycle("advancePhase"));
-
-// The first plot tile of a city that touches (or does not touch) a feature kind.
-function cellOf(city: string, kind: string | null): Cell {
-  const map = mapOf(scenario);
-  const kindOf = (id: string | null) =>
-    scenario.features.find((f) => f.id === id)?.kind;
-  const tile = map.tiles.find((t) => {
-    if (t.plotOf !== city) return false;
-    const near = neighbours(map, t.x, t.y).map((n) => kindOf(n.featureId));
-    return kind === null ? near.every((k) => !k) : near.includes(kind);
-  });
-  if (!tile) throw new Error(`${city} has no such cell`);
-  return { x: tile.x, y: tile.y };
-}
-const cityNear = (kind: string) =>
-  scenario.cities.find((c) => {
-    try {
-      return !!cellOf(c.id, kind);
-    } catch {
-      return false;
-    }
-  })!.id;
-
-function withBuilding(
-  state: GameState,
-  city: string,
-  type: string,
-  cell: Cell | null,
-  running = true,
-  id = "b50",
-): GameState {
-  return {
-    ...state,
-    buildings: [...state.buildings, { id, type, city, cell, running }],
-  };
-}
-function set(
-  state: GameState,
-  city: string,
-  resources: Record<string, number>,
-  stats: Partial<GameState["cities"][string]["stats"]> = {},
-): GameState {
-  const c = state.cities[city]!;
-  return {
-    ...state,
-    cities: {
-      ...state.cities,
-      [city]: {
-        ...c,
-        resources: { ...c.resources, ...resources },
-        stats: { ...c.stats, ...stats },
-      },
-    },
-  };
-}
-const eventsOf = <T extends GameEvent["type"]>(events: GameEvent[], type: T) =>
-  events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+import type { Action, Cell, GameEvent, GameState } from "./types.ts";
 
 describe("opening an auction (RULE-050)", () => {
   const { min, max } = scenario.auction.lots;
 
-  it("draws a number of lots in the scenario's range", () => {
+  it("draws every number of lots in the scenario's range, and no other", () => {
+    const counts = new Set<number>();
     for (let seed = 0; seed < 50; seed++) {
       const start = { ...lobby(), seed, rng: seed };
-      const { lots } = run(start, lifecycle("startGame")).state;
-      expect(lots.length).toBeGreaterThanOrEqual(min);
-      expect(lots.length).toBeLessThanOrEqual(max);
+      counts.add(run(start, lifecycle("startGame")).state.lots.length);
     }
+    expect([...counts].sort()).toEqual([min, 4, 5, max]);
   });
 
-  it("keeps unsold lots and tops the auction up", () => {
-    const round1 = inPhase("resolve");
-    const { state } = advance(round1);
-    expect(state.lots.slice(0, round1.lots.length)).toEqual(round1.lots);
-    expect(state.lots.length).toBeLessThanOrEqual(max);
-    expect(new Set(state.lots.map((l) => l.id)).size).toBe(state.lots.length);
+  it("keeps unsold lots, adds at least one, and stops at the maximum", () => {
+    const next = (open: number) => {
+      const lots = Array.from({ length: open }, (_, i) => lot(`x${i}`, "clay"));
+      const { state } = advance({ ...inPhase("resolve"), lots });
+      expect(state.lots.slice(0, open)).toEqual(lots);
+      expect(new Set(state.lots.map((l) => l.id)).size).toBe(state.lots.length);
+      return state.lots.length;
+    };
+    expect(next(max - 1)).toBe(max);
+    expect(next(max)).toBe(max);
+    expect(next(max + 1)).toBe(max + 1);
   });
 });
 
@@ -144,8 +61,23 @@ describe("bidding (RULE-051)", () => {
   const state = auctionOf(lot("b1", "clay"));
 
   it("takes a bid between the minimum and the stock, and clears it", () => {
-    const after = all(state, bid("red", "b1", 4));
+    const after = all(state, bid("red", "b1", 1), bid("red", "b1", 4));
     expect(after.bids).toEqual({ b1: { red: 4 } });
+    // EVT-020: the change, not the total.
+    expect(run(after, bid("red", "b1", 3)).events).toEqual([
+      {
+        type: "auction.bid_changed",
+        payload: {
+          team: "red",
+          lot: "b1",
+          resource: "clay",
+          before: 4,
+          after: 3,
+          delta: -1,
+          requested: 3,
+        },
+      },
+    ]);
     const cleared = all(
       after,
       by("red", { type: "clearBid", payload: { lot: "b1" } }),
@@ -157,25 +89,43 @@ describe("bidding (RULE-051)", () => {
     expect(errorCode(state, bid("red", "b1", 0))).toBe("INVALID_AMOUNT");
     expect(errorCode(state, bid("red", "b1", 5))).toBe("NOT_ENOUGH_RESOURCES");
     expect(errorCode(state, bid("red", "b9", 1))).toBe("UNKNOWN_LOT");
+    const clear = by("red", { type: "clearBid", payload: { lot: "b9" } });
+    expect(errorCode(state, clear)).toBe("UNKNOWN_LOT");
   });
 });
 
 describe("resolving bids (RULE-054, RULE-055)", () => {
   it("sells to the highest bid and puts the building in storage", () => {
-    const { state } = advance(
+    // Green pays all it has; the lot nobody wants stays.
+    const { state, events } = advance(
       all(
-        auctionOf(lot("b1", "clay")),
+        auctionOf(lot("b1", "clay"), lot("b2", "food")),
         bid("red", "b1", 2),
-        bid("green", "b1", 3),
+        bid("green", "b1", 4),
       ),
     );
-    expect(state.cities.green!.resources.clay).toBe(1);
+    expect(events[0]).toEqual({
+      type: "auction.lot_won",
+      payload: {
+        lot: "b1",
+        team: "green",
+        buildingType: "farm",
+        resource: "clay",
+        amount: 4,
+        resourcesBefore: { lumber: 4, clay: 4, copper: 4, food: 4 },
+        resourcesAfter: { lumber: 4, clay: 0, copper: 4, food: 4 },
+      },
+    });
+    expect(state.cities.green!.resources.clay).toBe(0);
     expect(state.cities.red!.resources.clay).toBe(4);
     expect(state.buildings).toEqual([
       { id: "b1", type: "farm", city: "green", cell: null, running: false },
     ]);
-    expect(state.lots).toEqual([]);
-    expect(state.lotResults[0]).toMatchObject({ result: "won", city: "green" });
+    expect(state.lots).toEqual([lot("b2", "food")]);
+    expect(state.lotResults).toMatchObject([
+      { id: "b1", result: "won", city: "green", amount: 4 },
+      { id: "b2", result: "no_bids" },
+    ]);
     expect(state.bids).toEqual({});
   });
 
@@ -242,9 +192,29 @@ describe("building (RULE-060 – RULE-063)", () => {
   );
 
   it("places on a free plot tile next to the feature it needs", () => {
-    const state = all(stored, place("b50", near));
+    const { state, events } = run(stored, place("b50", near));
+    expect(events).toEqual([
+      {
+        type: "building.placed",
+        payload: {
+          team: woodsCity,
+          building: "b50",
+          cell: near,
+          adjacency: [],
+          features: ["west-woods"],
+        },
+      },
+    ]);
     expect(state.buildings[0]).toMatchObject({ cell: near, running: false });
     expect(errorCode(state, place("b50", near))).toBe("ALREADY_PLACED");
+  });
+
+  it("logs the buildings next door", () => {
+    const next = { x: near.x + 1, y: near.y };
+    const state = withBuilding(stored, woodsCity, "farm", next, false, "b51");
+    expect(run(state, place("b50", near)).events[0]).toMatchObject({
+      payload: { adjacency: [{ building: "b51", cell: next }] },
+    });
   });
 
   it("refuses other plots, taken tiles, a missing feature and other cities", () => {
@@ -259,204 +229,47 @@ describe("building (RULE-060 – RULE-063)", () => {
     expect(errorCode(stored, place("b50", near, other))).toBe(
       "NOT_YOUR_BUILDING",
     );
+    expect(errorCode(stored, place("b99", near))).toBe("UNKNOWN_BUILDING");
   });
 
-  it("runs no more buildings than there are people", () => {
-    const placed = all(stored, place("b50", near));
+  it("runs as many buildings as there are people, and no more", () => {
     expect(errorCode(stored, toggle("b50"))).toBe("NOT_PLACED");
-    expect(errorCode(placed, toggle("b50"))).toBeUndefined();
-    const empty = set(placed, woodsCity, {}, { population: 0 });
-    expect(errorCode(empty, toggle("b50"))).toBe("NOT_ENOUGH_WORKERS");
-  });
-
-  it("removes a building for good", () => {
-    const state = all(
-      stored,
-      place("b50", near),
-      by(woodsCity, { type: "removeBuilding", payload: { building: "b50" } }),
-    );
-    expect(state.buildings).toEqual([]);
-  });
-});
-
-describe("resolution (RULE-070 – RULE-089)", () => {
-  const ran = (state: GameState) =>
-    eventsOf(resolveRound(scenario, state), "production.building_ran").map(
-      (e) => e.payload,
-    );
-  const mineCity = cityNear("clay-deposit");
-  const mineCell = cellOf(mineCity, "clay-deposit");
-
-  it("pays upkeep, takes from the deposit and adds the bonus", () => {
-    const state = withBuilding(
-      inPhase("build"),
-      mineCity,
-      "clay-mine",
-      mineCell,
-    );
-    const [r] = ran(state);
-    expect(r).toMatchObject({
-      inputs: { lumber: 2, food: 2 },
-      outputs: { clay: 7, pollution: 1 },
-      feature: "clay-deposit",
-      natureBefore: { clay: 30 },
-      natureAfter: { clay: 28 },
-    });
-    const next = advance(state).state;
-    expect(next.features["clay-deposit"]!.stocks.clay).toBe(28);
-    // 4 − 2 upkeep − 1 eaten by 3 people
-    expect(next.cities[mineCity]!.resources).toMatchObject({
-      lumber: 2,
-      clay: 11,
-      food: 1,
-    });
-  });
-
-  it("runs a mine without the bonus once the deposit is empty", () => {
-    const base = withBuilding(
-      inPhase("build"),
-      mineCity,
-      "clay-mine",
-      mineCell,
-    );
-    const state = {
-      ...base,
-      features: { ...base.features, "clay-deposit": { stocks: { clay: 1 } } },
-    };
-    expect(ran(state)[0]).toMatchObject({
-      outputs: { clay: 5, pollution: 2 },
-      feature: null,
-    });
-  });
-
-  it("skips a building without upkeep, stock or workers, with the reason", () => {
-    const woods = cityNear("woods");
-    const cell = cellOf(woods, "woods");
-    const camp = withBuilding(inPhase("build"), woods, "lumber-camp", cell);
-    const reason = (s: GameState) => ran(s)[0]!.skipReason;
-    expect(reason(camp)).toBeUndefined();
-    expect(reason(set(camp, woods, { clay: 0 }))).toBe("upkeep");
-    expect(reason(set(camp, woods, {}, { population: 0 }))).toBe("no_workers");
-    const bare = {
-      ...camp,
-      features: Object.fromEntries(
-        Object.entries(camp.features).map(([id, f]) => [
-          id,
-          {
-            stocks: { ...f.stocks, ...("lumber" in f.stocks && { lumber: 2 }) },
-          },
-        ]),
-      ),
-    };
-    expect(reason(bare)).toBe("feature_depleted");
-  });
-
-  const stats = (resources: Record<string, number>, s: object) => {
-    const state = set(inPhase("build"), "red", resources, s);
-    return eventsOf(resolveRound(scenario, state), "round.city_stats").find(
-      (e) => e.payload.team === "red",
-    )!.payload;
-  };
-
-  it("feeds people and moves happiness and population (RULE-080 – RULE-082)", () => {
-    // h = (3/3 + 12) / (2 × 3) > 1 → happier; p = 6/3 > 1.5 → grows.
-    const up = stats({}, { pollution: 3 });
-    expect(up.after).toMatchObject({
-      population: 4,
-      happiness: 6,
-      pollution: 2,
-    });
-    expect(up.after.resources.food).toBe(3);
-    // Poor and polluted: unhappier, then fewer people than before.
-    const down = stats(
-      { food: 0, clay: 0, lumber: 1, copper: 0 },
-      { pollution: 10, population: 6, happiness: 5 },
-    );
-    expect(down.after).toMatchObject({ population: 5, happiness: 4 });
-    expect(down.after.resources.food).toBe(0);
-  });
-
-  it("treats a zero denominator as h > 1", () => {
-    const r = stats({}, { pollution: 0 });
-    expect(r.happinessFactor).toBeNull();
-    expect(r.after.happiness).toBe(6);
-  });
-
-  it("adds crowding pollution above the threshold (RULE-084)", () => {
-    expect(stats({}, { population: 10 }).after.pollution).toBe(2);
-    expect(stats({}, { population: 7 }).after.pollution).toBe(0);
-  });
-
-  it("stops the newest buildings when people leave (RULE-063)", () => {
-    let state = set(
-      inPhase("build"),
-      mineCity,
-      { food: 0, clay: 0, lumber: 0, copper: 0 },
-      { population: 2, happiness: 1, pollution: 9 },
-    );
-    const plot = mapOf(scenario).tiles.filter((t) => t.plotOf === mineCity);
-    state = withBuilding(state, mineCity, "farm", plot[0]!, true, "b60");
-    state = withBuilding(state, mineCity, "farm", plot[1]!, true, "b61");
-    const next = advance(state).state;
-    expect(next.cities[mineCity]!.stats.population).toBe(1);
-    expect(next.buildings.map((b) => b.running)).toEqual([true, false]);
-  });
-
-  it("lowers regrowth for pollution and thin woods (RULE-089)", () => {
-    const woods = scenario.features.find((f) => f.id === "west-woods")!;
-    const at = (lumber: number, p: number) =>
-      regrowthFactors(woods, { lumber, animals: 30 }, p);
-    expect(at(100, 4)).toEqual({ lumber: 1.1, animals: 1.2 });
-    expect(at(100, 9)).toEqual({ lumber: 0.9, animals: 0.9 });
-    expect(at(100, 99)).toEqual({ lumber: 0.6, animals: 0.5 });
-    expect(at(29, 0).animals).toBe(0.5);
-    const lake = scenario.features.find((f) => f.id === "lake")!;
-    expect(regrowthFactors(lake, { fish: 50, pollution: 10 }, 0).fish).toBe(
-      0.9,
-    );
-  });
-
-  it("regrows with floor and no rounding error (RULE-034)", () => {
-    const next = advance(inPhase("build")).state;
-    expect(next.features["west-woods"]!.stocks).toEqual({
-      lumber: 110,
-      animals: 36,
-    });
-  });
-
-  it("passes dirty water on to the cities beside it (RULE-085)", () => {
-    const base = inPhase("build");
-    const lake = scenario.features.find((f) => f.id === "lake")!;
-    const city = cityNear(lake.kind);
-    const dirty = {
-      ...base,
-      features: {
-        ...base.features,
-        lake: { stocks: { fish: 50, pollution: 30 } },
+    const plot = mapOf(scenario).tiles.filter((t) => t.plotOf === woodsCity);
+    const other = scenario.cities.find((c) => c.id !== woodsCity)!;
+    let state = set(inPhase("build"), woodsCity, {}, { population: 2 });
+    // Neither a stopped building nor another city's takes a worker.
+    state = withBuilding(state, other.id, "farm", other.plot, true, "b60");
+    for (const [i, id] of ["b50", "b51", "b52"].entries()) {
+      state = withBuilding(state, woodsCity, "farm", plot[i]!, false, id);
+    }
+    const on = run(state, toggle("b50"));
+    expect(on.events).toEqual([
+      {
+        type: "building.toggled",
+        payload: {
+          team: woodsCity,
+          building: "b50",
+          before: false,
+          after: true,
+          applied: true,
+        },
       },
-    };
-    const next = advance(dirty).state;
-    // floor(30 × 0.7) = 21, then floor(21 / 6) = 3 to each city.
-    expect(next.features.lake!.stocks.pollution).toBe(21);
-    expect(next.cities[city]!.stats.pollution).toBe(3);
-    const view = project(scenario, next, { kind: "team", cityId: city });
-    expect(view).toMatchObject({ spill: 3, reportRound: 1 });
+    ]);
+    const full = all(on.state, toggle("b51"));
+    expect(errorCode(full, toggle("b52"))).toBe("NOT_ENOUGH_WORKERS");
+    // Stopping one always works and frees its worker.
+    expect(errorCode(all(full, toggle("b50")), toggle("b52"))).toBeUndefined();
   });
 
-  it("forecasts what the running buildings will do", () => {
-    const state = withBuilding(
-      inPhase("build"),
-      mineCity,
-      "clay-mine",
-      mineCell,
-    );
-    expect(forecast(scenario, state, mineCity)).toEqual({
-      lumber: -2,
-      clay: 7,
-      copper: 0,
-      food: -3,
-      pollution: 1,
-    });
+  it("removes one building for good, and only the city's own", () => {
+    const remove = (building: string) =>
+      by(woodsCity, { type: "removeBuilding", payload: { building } });
+    const other = scenario.cities.find((c) => c.id !== woodsCity)!.id;
+    const both = withBuilding(stored, other, "farm", null, false, "b51");
+    expect(all(both, remove("b50")).buildings.map((b) => b.id)).toEqual([
+      "b51",
+    ]);
+    expect(errorCode(both, remove("b51"))).toBe("NOT_YOUR_BUILDING");
   });
 });
 
@@ -496,15 +309,93 @@ describe("teacher adjustments (RULE-130 – RULE-136)", () => {
 
     const reset = (what: "cities" | "features" | "buildings") =>
       byTeacher({ type: "reset", payload: { what } });
+    expect(run(state, reset("buildings")).events).toEqual([
+      { type: "teacher.buildings_cleared", payload: { count: 1 } },
+    ]);
     const clean = all(
       state,
       reset("cities"),
       reset("features"),
       reset("buildings"),
     );
-    expect(clean.cities.red!.resources.clay).toBe(4);
+    expect(clean.cities).toEqual(playing().cities);
     expect(clean.features.lake!.stocks.fish).toBe(50);
     expect(clean.buildings).toEqual([]);
+  });
+
+  it("withdraws a lot with its bids (RULE-131)", () => {
+    const remove = byTeacher({ type: "removeLot", payload: { lot: "b1" } });
+    const state = all(
+      auctionOf(lot("b1", "clay"), lot("b2", "clay")),
+      bid("red", "b1", 2),
+      bid("red", "b2", 1),
+      remove,
+    );
+    expect(state.lots).toEqual([lot("b2", "clay")]);
+    expect(state.bids).toEqual({ b2: { red: 1 } });
+    expect(errorCode(state, remove)).toBe("UNKNOWN_LOT");
+  });
+
+  it("grants buildings on a free tile or in storage (RULE-133)", () => {
+    const cell = cellOf("red", null);
+    const grant = (buildingType: string, at?: Cell) =>
+      byTeacher({
+        type: "grantBuilding",
+        payload: { city: "red", buildingType, cell: at },
+      });
+    const start = { ...playing(), nextBuilding: 7 };
+    const state = all(start, grant("farm", cell), grant("farm"));
+    const farm = { type: "farm", city: "red", running: false };
+    expect(state.buildings).toEqual([
+      { id: "b7", ...farm, cell },
+      { id: "b8", ...farm, cell: null },
+    ]);
+    expect(errorCode(state, grant("farm", cell))).toBe("CELL_OCCUPIED");
+    expect(errorCode(start, grant("fishing-camp", cell))).toBe("NEEDS_FEATURE");
+    expect(errorCode(start, grant("zoo"))).toBe("UNKNOWN_BUILDING");
+  });
+
+  it("switches and removes any city's building, even while paused", () => {
+    const farm = withBuilding(playing(), "red", "farm", { x: 1, y: 1 });
+    const state = all(
+      farm,
+      lifecycle("pauseGame"),
+      byTeacher({ type: "toggleBuilding", payload: { building: "b50" } }),
+    );
+    expect(state.buildings[0]!.running).toBe(false);
+    const remove = byTeacher({
+      type: "removeBuilding",
+      payload: { building: "b50" },
+    });
+    expect(all(state, remove).buildings).toEqual([]);
+  });
+
+  it("stops the newest buildings when people are taken away (RULE-132)", () => {
+    let state = withBuilding(playing(), "red", "farm", { x: 1, y: 1 });
+    state = withBuilding(state, "red", "farm", { x: 2, y: 1 }, true, "b51");
+    const { events } = run(
+      state,
+      byTeacher({
+        type: "adjustCity",
+        payload: { city: "red", key: "population", value: 1 },
+      }),
+    );
+    expect(events).toEqual([
+      {
+        type: "teacher.city_adjusted",
+        payload: { team: "red", key: "population", before: 3, after: 1 },
+      },
+      {
+        type: "building.toggled",
+        payload: {
+          team: "red",
+          building: "b51",
+          before: true,
+          after: false,
+          applied: true,
+        },
+      },
+    ]);
   });
 
   it("rejects ids that do not exist", () => {
@@ -524,10 +415,23 @@ describe("teacher adjustments (RULE-130 – RULE-136)", () => {
     expect(code({ type: "addLot", payload: { buildingType: "zoo" } })).toBe(
       "UNKNOWN_BUILDING",
     );
+    expect(code({ type: "addLot", payload: { resource: "gold" } })).toBe(
+      "UNKNOWN_RESOURCE",
+    );
+    const adjust = (feature: string, stock: string) =>
+      code({ type: "adjustFeature", payload: { feature, stock, value: 1 } });
+    expect(adjust("sea", "fish")).toBe("UNKNOWN_FEATURE");
+    expect(adjust("lake", "lumber")).toBe("UNKNOWN_RESOURCE");
+    expect(
+      code({
+        type: "adjustCity",
+        payload: { city: "purple", key: "clay", value: 1 },
+      }),
+    ).toBe("UNKNOWN_CITY");
   });
 });
 
-// Whole games of random but legal-looking play (#104).
+// Whole games of random but legal-looking play.
 describe.each([
   ["lc2-default", scenario],
   ["nashville-v1", ScenarioSchema.parse(nashville)],

@@ -1,11 +1,11 @@
 # Event log
 
-| Field         | Value                                                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Draft                                                                                                                                                     |
-| Applies to    | `packages/engine` event types, `events` table, event catalog (`packages/shared/src/catalog.ts`), data export (#48); §7: `packages/idle`, `sandbox_events` |
-| Last reviewed | 2026-11-06                                                                                                                                                |
-| Related       | #48, #64, #65, PR #73, PR #74, PR #75, PR #80, [`ARCHITECTURE.md`](ARCHITECTURE.md) §4, [`GAME-RULES.md`](GAME-RULES.md)                                  |
+| Field         | Value                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status        | Active                                                                                                                                              |
+| Applies to    | `packages/engine` event types, `events` table, event catalog (`packages/shared/src/catalog.ts`), data export; §7: `packages/idle`, `sandbox_events` |
+| Last reviewed | 2026-12-25                                                                                                                                          |
+| Related       | [`ARCHITECTURE.md`](ARCHITECTURE.md) §4, [`GAME-RULES.md`](GAME-RULES.md)                                                                           |
 
 ## 1. Scope
 
@@ -14,7 +14,7 @@ data export: what is logged, the envelope every row carries, the canonical
 enumerations and the payload of each event type. The engine emits payloads
 exactly as specified in §5; the server wraps them in the envelope (§3) and
 validates them against the catalog before writing. The log is research data
-and the input to replay (RULE-004) and export (#48).
+and the input to replay (RULE-004) and export (§5.3).
 
 ## 2. Logging rules
 
@@ -36,7 +36,7 @@ and the input to replay (RULE-004) and export (#48).
 - EVT-008: Events MUST NOT contain personal information. Players appear only
   as pseudonymous `participant_id`s; usernames are never logged.
 - EVT-009: Coverage MUST be at least equivalent to LC2's logger (its live
-  `acts` collection), verified by the logging parity test (#65).
+  `acts` collection), verified by a test that plays a game with every event type.
 - EVT-010: Each payload type has one zod schema in the event catalog. A
   change to a payload shape MUST increment `schema_version`.
 - EVT-011: Payload fields that name a team (`team`, `fromTeam`, `toTeam`,
@@ -163,8 +163,8 @@ scenario or the game state.
 
 ### 5.2 Provisional shapes
 
-These payloads are implemented in the catalog but may change once the game
-design settles them.
+These payloads are Implemented. Their shape is the least certain part of the
+catalog.
 
 | Field                        | Current shape       | Would change if                                                                                     |
 | ---------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |
@@ -259,17 +259,17 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 
 ### 7.2 Rules
 
-- EVT-030: The server MUST check every event against the catalog before it
+- EVT-040: The server MUST check every event against the catalog before it
   changes the state or writes the row. An engine event that fails the check
   fails its action with `INTERNAL` and changes nothing.
-- EVT-031: A rejected attempt is logged under the intent's type with payload
+- EVT-041: A rejected attempt is logged under the intent's type with payload
   `{ intent }`, holding the intent as validated by ARCH-081.
-- EVT-032: A message that fails validation is logged as `action.invalid`
+- EVT-042: A message that fails validation is logged as `action.invalid`
   with an empty payload and `errorCode: BAD_REQUEST`. Nothing the client
   sent is stored.
-- EVT-033: Display names never appear in a row. The server adds the actor's
+- EVT-043: Display names never appear in a row. The server adds the actor's
   name only when sending an event to the actor's own team or the teacher.
-- EVT-034: Production, consumption and population changes on each tick are
+- EVT-044: Production, consumption and population changes on each tick are
   not logged per tick. City trends are kept in the game state
   (`history`) and exported with the season reports.
 
@@ -309,4 +309,4 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                           |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                      |
 | `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                            |
-| `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                          |
+| `action.invalid`         | player, teacher | A message fails validation (EVT-042)            | none                                                                          |

@@ -87,7 +87,7 @@ beforeAll(async () => {
     authenticate: anyOf(playerTokenAuth(getDb), testStaff),
     loadSnapshot: snapshotLoader(getDb),
     loadRoster: rosterLoader(getDb),
-    // Echoes the session, standing in for the action pipeline (#19, #25).
+    // Echoes the session, standing in for the action pipeline.
     onAction: (session, raw, ack) => ack({ session, raw }),
   });
   await new Promise<void>((resolve) => http.listen(0, resolve));
@@ -247,7 +247,7 @@ describe("re-join (ARCH-035)", () => {
       old.socket.once("disconnect", resolve),
     );
 
-    // What the re-join endpoint (#24) does: overwrite the hash (ARCH-033),
+    // What the re-join endpoint does: overwrite the hash (ARCH-033),
     // then close the old sockets.
     await db
       .update(players)

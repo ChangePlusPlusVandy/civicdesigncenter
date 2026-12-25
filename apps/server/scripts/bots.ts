@@ -1,5 +1,5 @@
 // Simulates a classroom of students against a running server, to check the
-// game holds up with a full class (#30) and to fill a game for demos.
+// game holds up with a full class and to fill a game for demos.
 //
 //   npm run bots -- --create --players 30 --minutes 2
 //   npm run bots -- --code ABCDE --players 20

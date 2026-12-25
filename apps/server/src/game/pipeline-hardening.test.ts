@@ -1,4 +1,4 @@
-// Pipeline hardening (#25): the per-game lock, the conditional snapshot
+// The pipeline's guarantees: the per-game lock, the conditional snapshot
 // update, de-duplication, can(), rejected-attempt logging and rehydration
 // (ARCHITECTURE §4, §7). Calls the action handler directly on an in-memory
 // database; pipeline.test.ts covers the same pipeline over real sockets.
