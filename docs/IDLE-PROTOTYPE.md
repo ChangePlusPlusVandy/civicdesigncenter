@@ -96,6 +96,10 @@ spec in `packages/idle/src/map.ts`.
   happiness, so the class sees every town. It stops for meetings, pauses and
   the end of the game, and with reduced motion the projector keeps the whole
   map.
+- **A finale.** When the game ends, the projector's camera pulls back over the
+  whole region and orbits slowly, and a closing card shows how many seasons
+  the class played and who led each leaderboard (every city tied for first is
+  named; a board where nobody scored, such as no trades at all, is left out). With reduced motion the camera and card stay still.
 - **Class data downloads** (#48): student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a

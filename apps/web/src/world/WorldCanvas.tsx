@@ -54,6 +54,8 @@ const PITCH = (55 * Math.PI) / 180;
 const BASE_YAW = Math.PI / 4;
 const RADIUS = 40;
 const PAN_LIMIT = 8;
+// Radians a second for the finale's orbit: a full turn in about two minutes.
+const FINALE_TURN = 0.05;
 
 function orbit(yaw: number, x = 0, z = 0): [number, number, number] {
   const flat = RADIUS * Math.cos(PITCH);
@@ -102,11 +104,13 @@ function InteractiveCamera({
   focus,
   beat,
   visit,
+  finale = false,
 }: {
   quarterTurns: number;
   focus?: CityId;
   beat?: number;
   visit?: CityId | null;
+  finale?: boolean;
 }) {
   const map = useContext(MapContext);
   const animate = useContext(MotionContext);
@@ -124,6 +128,8 @@ function InteractiveCamera({
   const beatShot = useRef<{ base: Pose; t: number } | null>(null);
   // A tour stop: glide to `visit`'s city, or back to the whole map for null.
   const visitAsked = useRef<CityId | null | undefined>(undefined);
+  // The finale: pull back over the whole region, then orbit slowly.
+  const finaleStarted = useRef(false);
   // Leave room for the panels above and below the map.
   const fit = Math.min(size.width / 26, size.height / 22);
 
@@ -158,9 +164,18 @@ function InteractiveCamera({
     if (visit !== undefined) visitAsked.current = visit;
   }, [visit]);
 
+  useEffect(() => {
+    if (!finale) finaleStarted.current = false;
+  }, [finale]);
+
   useFrame(({ camera }, delta) => {
     if (!controls) return;
     const { target } = controls;
+
+    if (finale && !finaleStarted.current) {
+      finaleStarted.current = true;
+      visitAsked.current = null;
+    }
 
     if (visitAsked.current !== undefined) {
       const city = visitAsked.current;
@@ -223,6 +238,14 @@ function InteractiveCamera({
       camera.lookAt(target);
       controls.update();
       if (shot.t >= 1) arrival.current = null;
+      return;
+    }
+
+    if (finale && animate) {
+      yaw.current += delta * FINALE_TURN;
+      camera.position.set(...orbit(yaw.current, target.x, target.z));
+      camera.lookAt(target);
+      controls.update();
       return;
     }
 
@@ -470,6 +493,8 @@ export interface WorldCanvasProps extends TileHandlers {
   beat?: number;
   // The season, for the scene's light (seasonLight).
   season?: number;
+  // The game is over: the camera pulls back over the region and orbits.
+  finale?: boolean;
   // A city for the camera to glide to (the projector's tour); null for the
   // whole map.
   visit?: CityId | null;
@@ -490,6 +515,7 @@ export function WorldCanvas({
   beat,
   visit,
   season,
+  finale,
   onReady,
   onTileHover,
   onTileClick,
@@ -530,6 +556,7 @@ export function WorldCanvas({
                 focus={myCityId}
                 beat={beat}
                 visit={visit}
+                finale={finale}
               />
             ) : (
               <>

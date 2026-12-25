@@ -146,11 +146,28 @@ html {
   animation: season-card 3.4s ease-out forwards;
 }
 
+/* The closing card rises in after the camera starts to pull back. */
+@keyframes finale-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-finale-in {
+  animation: finale-in 1.2s ease-out 1.4s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-confetti,
   .animate-toast-in,
-  .animate-season-card {
+  .animate-season-card,
+  .animate-finale-in {
     animation: none;
   }
 }
