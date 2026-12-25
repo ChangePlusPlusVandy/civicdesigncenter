@@ -319,6 +319,7 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `meeting.voted`          | player          | A city votes or changes its vote                | `policyId`, `before` (boolean or null), `after`                               |
 | `meeting.closed`         | teacher         | Teacher closes voting                           | `season`, `passed`, `failed` (policy ids), `tally` (`{ yes, no }` per policy) |
 | `policy.passed`          | teacher         | Per policy that passed at a meeting             | `policyId`                                                                    |
+| `city.policy_changed`    | player          | A city turns one of its own policies on or off  | `policyId` (city policy id), `before`, `after` (on, boolean)                  |
 | `season.ended`           | teacher         | A meeting closes the season                     | `season`                                                                      |
 | `event.triggered`        | teacher         | Teacher sets off a drought, festival or flood   | `kind`, `cities` (flooded city ids; flood only)                               |
 | `commons.collapsed`      | system          | The river or a woods runs nearly empty          | `commons` (`river`, `westWoods`, `eastWoods`)                                 |

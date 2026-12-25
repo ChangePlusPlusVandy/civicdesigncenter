@@ -10,6 +10,7 @@ import type {
 } from "./content.ts";
 import type { CityId, CommonsId, MapId } from "./map.ts";
 import type { NewsItem } from "./news.ts";
+import type { CityPolicyId } from "./policies.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
 // over.
@@ -81,6 +82,9 @@ export interface CityState {
   buildings: Building[];
   goals: GoalId[];
   tradesCompleted: number;
+  // The city's own policies (policies.ts). Missing in games saved before
+  // city policies existed.
+  cityPolicies?: CityPolicyId[];
   seasonStart: SeasonSnapshot;
   lastReport: SeasonReport | null;
   history: HistoryPoint[];
@@ -170,6 +174,7 @@ export type PlayerIntent =
   | { type: "declineTrade"; payload: { offerId: string } }
   | { type: "cancelTrade"; payload: { offerId: string } }
   | { type: "vote"; payload: { policyId: PolicyId; yes: boolean } }
+  | { type: "setCityPolicy"; payload: { policyId: CityPolicyId; on: boolean } }
   | { type: "reflect"; payload: { season: number; text: string } };
 
 // What the teacher can ask to do for the whole game.

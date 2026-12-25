@@ -39,6 +39,7 @@ import {
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
 import { addNews } from "./news.ts";
+import { setCityPolicy } from "./policies.ts";
 import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
 import type {
@@ -88,6 +89,7 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
       ],
       goals: [],
       tradesCompleted: 0,
+      cityPolicies: [],
       seasonStart: { population: 0, coins: 0, happiness: 0, pollution: 0 },
       lastReport: null,
       history: [],
@@ -187,6 +189,7 @@ const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
   acceptTrade: RUNNING,
   declineTrade: RUNNING,
   cancelTrade: RUNNING,
+  setCityPolicy: RUNNING,
   vote: ["meeting"],
   reflect: ["running", "paused", "meeting", "ended"],
 };
@@ -276,6 +279,8 @@ function applyIntent(
     case "declineTrade":
     case "cancelTrade":
       return closeTrade(state, city, intent.payload.offerId, intent.type);
+    case "setCityPolicy":
+      return setCityPolicy(state, city, intent.payload);
     case "vote":
       return vote(state, city, intent.payload.policyId, intent.payload.yes);
     case "reflect":

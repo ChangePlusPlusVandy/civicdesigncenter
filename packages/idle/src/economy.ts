@@ -20,6 +20,7 @@ import {
   type Good,
 } from "./content.ts";
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
+import { buildingPolicyFactors, policyHappiness } from "./policies.ts";
 import type {
   Building,
   CityState,
@@ -189,6 +190,11 @@ export function buildingRates(state: IdleState, building: Building): Rates {
     outputFactor *= 0.5;
     modifiers.push("drought");
   }
+  // The city's own policies, after the class rules (policies.ts).
+  const own = buildingPolicyFactors(state, building);
+  outputFactor *= own.output;
+  takeFactor *= own.take;
+  pollutionFactor *= own.pollution;
 
   const output: Partial<Record<Good, number>> = {};
   for (const good of GOODS) {
@@ -308,6 +314,8 @@ export function happinessFactors(state: IdleState, city: CityState): Factor[] {
   if (state.policies.includes("park-fund")) {
     factors.push({ label: "Shared Park Fund", value: 10 });
   }
+  for (const part of policyHappiness(city))
+    factors.push({ label: part.source, value: part.amount });
 
   for (const commons of ["river", "westWoods", "eastWoods"] as const) {
     if (

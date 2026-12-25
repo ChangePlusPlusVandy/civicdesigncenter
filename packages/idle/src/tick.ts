@@ -39,6 +39,11 @@ import {
 import type { CityId, CommonsId } from "./map.ts";
 import type { BuildingKind } from "./content.ts";
 import { checkGoals } from "./goals.ts";
+import {
+  policyUpkeep,
+  taxRate,
+  type PolicyContribution,
+} from "./policies.ts";
 import type {
   Building,
   BuildingStatus,
@@ -77,7 +82,15 @@ export interface DayLedger {
   // Goods that reached the storage cap, so some of what was made didn't fit.
   storageFull: Good[];
   food: { people: number; wanted: number; eaten: number };
-  taxes: { people: number; happiness: number; coins: number };
+  // Taxes at the city's tax policy's rate (1 = usual), and what its
+  // policies cost (negative amounts, by policy).
+  taxes: {
+    people: number;
+    happiness: number;
+    rate: number;
+    coins: number;
+    upkeep: PolicyContribution[];
+  };
   // Pollution: what buildings added, what cleared by itself, what parks
   // cleaned.
   pollution: {
@@ -436,8 +449,17 @@ function live(
   const starving = goods.food < appetite;
   goods.food = round3(Math.max(goods.food - appetite, 0));
 
-  const taxes = city.population * (city.happiness / 100) * TAX_PER_PERSON;
-  const coins = round3(city.coins + taxes);
+  // Taxes, scaled by the city's tax policy, less what its policies cost.
+  const rate = taxRate(city);
+  const upkeep = policyUpkeep(state, city);
+  const taxes =
+    city.population * (city.happiness / 100) * TAX_PER_PERSON * rate;
+  const coins = round3(
+    Math.max(
+      city.coins + taxes + upkeep.reduce((sum, p) => sum + p.amount, 0),
+      0,
+    ),
+  );
 
   let growth = city.growth;
   let trend: DayLedger["people"]["trend"] = "steady";
@@ -481,7 +503,9 @@ function live(
       taxes: {
         people: city.population,
         happiness: city.happiness,
+        rate,
         coins: round3(taxes),
+        upkeep: upkeep.map((p) => ({ ...p, amount: round3(p.amount) })),
       },
       happiness: { before: city.happiness, target, after: happiness, factors },
       people: {

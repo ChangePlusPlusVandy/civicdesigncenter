@@ -10,6 +10,7 @@ import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
 import { isMuted, setMuted } from "@/lib/sound";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
+import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -217,7 +218,10 @@ export function ProjectorPage() {
           <h2 className="mb-2 text-lg font-semibold">Cities</h2>
           <ul className="divide-y text-lg">
             {state.cities.map((city) => (
-              <li key={city.id} className="flex items-center gap-2.5 py-2">
+              <li
+                key={city.id}
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 py-2"
+              >
                 <span
                   className="size-3.5 rounded-full"
                   style={{ background: city.color }}
@@ -230,6 +234,7 @@ export function ProjectorPage() {
                     {happinessFace(city.happiness)} {city.happiness}
                   </span>
                 </span>
+                <PolicyBadges city={city} className="w-full pl-6" />
               </li>
             ))}
           </ul>

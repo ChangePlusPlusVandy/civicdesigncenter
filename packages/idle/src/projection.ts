@@ -15,6 +15,7 @@ import {
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
 import { forecastDay, type DayLedger } from "./tick.ts";
 import type { NewsItem } from "./news.ts";
+import { policiesOf, type CityPolicyId } from "./policies.ts";
 import type {
   ActiveEvent,
   Building,
@@ -44,6 +45,9 @@ export interface PublicCity {
   buildings: Building[];
   tradesCompleted: number;
   goalCount: number;
+  // The city's own policies: public, so the whole class sees each town's
+  // choices.
+  policies: CityPolicyId[];
   // Students' names: only for the viewer's own city, or every city for the
   // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
@@ -178,6 +182,7 @@ function publicCity(
     buildings: city.buildings,
     tradesCompleted: city.tradesCompleted,
     goalCount: city.goals.length,
+    policies: [...policiesOf(city)],
     players,
   };
 }
