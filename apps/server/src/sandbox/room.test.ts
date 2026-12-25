@@ -395,3 +395,28 @@ describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
     restored.stop();
   });
 });
+
+describe("GameRoom research (IDLE-PROTOTYPE §Research)", () => {
+  it("logs the start and, on a later tick, the idea learned", () => {
+    const { room, ana, cityId } = startedRoom();
+    breakCity(room, cityId, (city) => ({ ...city, population: 8, coins: 100 }));
+    expect(
+      room.act(ana, "r1", {
+        type: "research",
+        payload: { researchId: "public-health" },
+      }).ok,
+    ).toBe(true);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "research.started",
+      city: cityId,
+      payload: { researchId: "public-health", cost: 80 },
+    });
+    for (let i = 0; i < 30; i++) room.tick();
+    expect(room.log.at(-1)).toMatchObject({
+      type: "research.completed",
+      actor: "system",
+      city: cityId,
+      payload: { researchId: "public-health" },
+    });
+  });
+});

@@ -96,13 +96,14 @@ describe("IDLE-PROTOTYPE §Why", () => {
     expect([...SPEEDS]).toEqual([1, 2, 4]);
   });
 
-  it("votes on River Protection, Clean Air Act, Forest Reserve, Shared Park Fund and Free Trade", () => {
+  it("votes on River Protection, Clean Air Act, Forest Reserve, Shared Park Fund, Free Trade and Industry Limits", () => {
     expect(Object.values(POLICIES).map((policy) => policy.name)).toEqual([
       "River Protection",
       "Clean Air Act",
       "Forest Reserve",
       "Shared Park Fund",
       "Free Trade",
+      "Industry Limits",
     ]);
   });
 

@@ -37,6 +37,7 @@ import {
 import { QuickStart } from "@/sandbox/game/play/QuickStart";
 import { LockRoom, PlayerControls } from "@/sandbox/RosterControls";
 import { ProjectsOverview } from "@/sandbox/game/ProjectsOverview";
+import { ResearchOverview } from "@/sandbox/game/ResearchOverview";
 import { loadSession, saveSession } from "@/sandbox/game/session";
 import {
   COIN,
@@ -678,6 +679,12 @@ function Console({
           <section className={cn(surface, "p-4")}>
             <Section title="Civic projects">
               <ProjectsOverview game={state} />
+            </Section>
+          </section>
+
+          <section className={cn(surface, "p-4")}>
+            <Section title="Research">
+              <ResearchOverview game={state} />
             </Section>
           </section>
 

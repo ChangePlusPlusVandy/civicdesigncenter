@@ -45,6 +45,7 @@ import {
   type PolicyContribution,
 } from "./policies.ts";
 import { pollutionDecay, riverCare } from "./projects.ts";
+import { finishResearch } from "./research.ts";
 import type {
   Building,
   BuildingStatus,
@@ -290,6 +291,10 @@ export function runTick(state: IdleState): ReduceResult {
     offers = closeOffer(offers, offer.id, "expired");
   }
 
+  // Studies whose time is up are learned.
+  const learned = finishResearch(state, tick);
+  events.push(...learned.events);
+
   return {
     ok: true,
     state: {
@@ -300,6 +305,7 @@ export function runTick(state: IdleState): ReduceResult {
       market,
       offers,
       regionHistory,
+      research: learned.research,
       events: state.events.filter((event) => event.untilTick > tick),
     },
     events,

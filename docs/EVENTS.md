@@ -297,14 +297,14 @@ added `building.upgraded_all` and the `reward` on `goal.achieved`).
 Payload ids (`playerId`, `buildingId`, `offerId`) are strings from the game
 state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 
-| `type`                   | Actor           | Emitted when                                    | Payload                                                                       |
-| ------------------------ | --------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| `type`                   | Actor           | Emitted when                                    | Payload                                                                                          |
+| ------------------------ | --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `game.started`           | teacher         | Teacher starts the game                         | `cities` (city ids, 2–5)                                                                         |
 | `game.speed_changed`     | teacher         | Teacher changes the speed                       | `before`, `after` (1, 2 or 4)                                                                    |
 | `game.ended`             | teacher         | Teacher ends the game                           | `reason` (`teacher`)                                                                             |
 | `game.restored`          | system          | A saved game is loaded after a restart          | `version`                                                                                        |
 | `phase.advanced`         | teacher, system | Pause or resume, including the pause on restore | `from`, `to` (`lobby`, `running`, `paused`, `meeting`, `ended`)                                  |
-| `player.joined`          | system          | A student joins; see EVT-040 for a refused join | none                                                                          |
+| `player.joined`          | system          | A student joins; see EVT-040 for a refused join | none                                                                                             |
 | `building.built`         | player          | A building is placed                            | `building` (full building), `cost` (bundle)                                                      |
 | `building.upgraded`      | player          | A building goes up a level                      | `buildingId`, `kind`, `before`, `after` (levels 1–3), `cost` (bundle)                            |
 | `building.upgraded_all`  | player          | "Upgrade all" raises a kind by one level        | `kind`, `count` (≥ 1), `upgrades` (each `buildingId`, `before`, `after`), `cost` (bundle, total) |
@@ -321,17 +321,19 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `meeting.voted`          | player          | A city votes or changes its vote                | `policyId`, `before` (boolean or null), `after`                                                  |
 | `meeting.closed`         | teacher         | Teacher closes voting                           | `season`, `passed`, `failed` (policy ids), `tally` (`{ yes, no }` per policy)                    |
 | `policy.passed`          | teacher         | Per policy that passed at a meeting             | `policyId`                                                                                       |
-| `city.policy_changed`    | player          | A city turns one of its own policies on or off  | `policyId` (city policy id), `before`, `after` (on, boolean)                  |
+| `city.policy_changed`    | player          | A city turns one of its own policies on or off  | `policyId` (city policy id), `before`, `after` (on, boolean)                                     |
 | `season.ended`           | teacher         | A meeting closes the season                     | `season`                                                                                         |
 | `event.triggered`        | teacher         | Teacher sets off a drought, festival or flood   | `kind`, `cities` (flooded city ids; flood only)                                                  |
 | `commons.collapsed`      | system          | The river or a woods runs nearly empty          | `commons` (`river`, `westWoods`, `eastWoods`)                                                    |
 | `commons.recovered`      | system          | A collapsed commons regrows enough              | `commons`                                                                                        |
 | `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id), `reward` (bundle paid; absent before version 2)                                |
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                                              |
-| `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)           |
-| `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                             |
+| `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)                              |
+| `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                                                |
+| `research.started`       | player          | A city starts studying an idea                  | `researchId`, `cost` (coins), `doneTick`                                                         |
+| `research.completed`     | system          | A study's time is up and the idea is learned    | `researchId`                                                                                     |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                                         |
 | `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                                               |
-| `teacher.player_renamed` | teacher         | Teacher renames a student                       | `playerId` (no names, EVT-033)                                                |
-| `teacher.room_locked`    | teacher         | Teacher locks or unlocks the game               | `before`, `after` (locked, boolean)                                           |
+| `teacher.player_renamed` | teacher         | Teacher renames a student                       | `playerId` (no names, EVT-033)                                                                   |
+| `teacher.room_locked`    | teacher         | Teacher locks or unlocks the game               | `before`, `after` (locked, boolean)                                                              |
 | `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                                             |

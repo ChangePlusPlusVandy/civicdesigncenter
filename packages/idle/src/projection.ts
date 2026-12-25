@@ -17,6 +17,7 @@ import { forecastDay, type DayLedger } from "./tick.ts";
 import type { NewsItem } from "./news.ts";
 import { policiesOf, type CityPolicyId } from "./policies.ts";
 import { projectViews, type ProjectView } from "./projectView.ts";
+import { researchViews, type ResearchView } from "./researchView.ts";
 import type {
   ActiveEvent,
   Building,
@@ -167,6 +168,8 @@ export interface Projection {
   news: NewsItem[];
   // Civic projects. Everyone sees every project: they are public builds.
   projects: ProjectView[];
+  // Every city's research. Public: choices are for everyone to see.
+  research: ResearchView[];
 }
 
 function publicCity(
@@ -386,5 +389,6 @@ export function project(
     leaderboards: leaderboards(cities),
     news: state.news ?? [],
     projects: projectViews(state),
+    research: researchViews(state),
   };
 }
