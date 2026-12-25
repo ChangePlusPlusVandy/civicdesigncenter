@@ -10,8 +10,10 @@ import {
 } from "@cs/engine";
 import { ScenarioSchema } from "@cs/shared";
 import lc2 from "../../../../../scenarios/lc2-default.json";
-import { SKIP_REASONS } from "../look";
-import { ProjectorScreen } from "./ProjectorScreen";
+import { icon, resourceName, SKIP_REASONS } from "../look";
+import { PHASE_CARD_MS } from "../phaseCue";
+import { Cities, ProjectorScreen } from "./ProjectorScreen";
+import { cityChanges, signed } from "./resolveCue";
 
 const scenario = ScenarioSchema.parse(lc2);
 const teacher: Actor = { kind: "teacher", teacherId: "t" };
@@ -109,5 +111,66 @@ describe("round results (REQ-028)", () => {
     expect(SKIP_REASONS[run!.skipReason!]).toBe(
       "not enough resources to run it",
     );
+  });
+});
+
+describe("change chips when a round resolves (REQ-038)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("window", { location: { host: "class.test" } });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const build = play(
+    createInitialState(scenario, 1),
+    { type: "startGame", payload: {}, actor: teacher },
+    step,
+  );
+  const resolve = play(build, step);
+  const before = project(scenario, build, { kind: "projector" });
+  const after = project(scenario, resolve, { kind: "projector" });
+  const room = { roomCode: "ABCD12", locked: false, counts: {}, players: [] };
+  const text = (html: string) =>
+    html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  it("shows each city's public changes, wiping in one city at a time", () => {
+    const changes = cityChanges(before.cities, after.cities);
+    const html = renderToStaticMarkup(
+      <Cities
+        live={{ scenario, state: after, room, version: 4 }}
+        changes={changes}
+      />,
+    );
+    expect(text(html)).toContain("This round");
+    const shown = Object.values(changes).flat();
+    expect(shown.length).toBeGreaterThan(0);
+    for (const c of scenario.cities) {
+      for (const { id, by } of changes[c.id]!) {
+        expect(text(html)).toContain(
+          `${signed(by)} ${icon(id)} ${resourceName(scenario, id).toLowerCase()}`,
+        );
+      }
+    }
+    // A wipe, never a fade, held back until the phase card has gone.
+    const rows = html.match(/class="[^"]*animate-row-reveal[^"]*"[^>]*/g);
+    expect(rows).toHaveLength(scenario.cities.length);
+    scenario.cities.forEach((_, i) => {
+      expect(rows![i]).toContain(`--row:${i}`);
+      expect(rows![i]).toContain(`--after:${PHASE_CARD_MS}ms`);
+    });
+    expect(html).not.toContain("opacity");
+  });
+
+  it("shows no chips outside resolve or when opened mid-resolve", () => {
+    for (const state of [before, after]) {
+      const html = renderToStaticMarkup(
+        <ProjectorScreen
+          live={{ scenario, state, room, version: 4 }}
+          connected
+        />,
+      );
+      expect(text(html)).not.toContain("This round");
+    }
   });
 });

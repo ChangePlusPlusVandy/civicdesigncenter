@@ -109,7 +109,11 @@ LC2's player screen: only the trading, for a student's own device.
   at a time, after the card has gone. On the city and trade views the build
   card SHOULD name the lots the team won, or say kindly that it won none, and
   a win SHOULD add a short burst of confetti, without sound and never with
-  reduced motion.
+  reduced motion. When the round resolves, the projector SHOULD show beside
+  each city what resolving changed in its public stats and wealth, such as
+  "+3 people", revealed one city at a time after the card has gone, until the
+  next phase. The reveal is a wipe, never a fade. Opening the projector
+  mid-resolve shows no changes.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
