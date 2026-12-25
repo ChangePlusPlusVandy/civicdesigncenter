@@ -874,9 +874,14 @@ describe("moderation (ARCH-042)", () => {
 
   it("kickPlayer disconnects and keeps the player out", async () => {
     const { game, ana, teacher, a, participant } = await classroom();
+    const told = new Promise((r) =>
+      a.socket.once(GAME_SOCKET_EVENTS.closed, r),
+    );
     const closed = new Promise((r) => a.socket.once("disconnect", r));
     await teacher.ok("kickPlayer", { participant });
-    await closed;
+    // ARCH-038: the student is told why, before the server closes the socket.
+    expect(await told).toEqual({ reason: "KICKED" });
+    expect(await closed).toBe("io server disconnect");
     await expect(seat(ana)).rejects.toThrow("UNAUTHORIZED");
     for (const pin of [undefined, ana.pin]) {
       expect(await errorOf(await tryJoin(game, "Ana", pin))).toEqual([
@@ -898,10 +903,14 @@ describe("moderation (ARCH-042)", () => {
 
   it("resetSeat gives the teacher a new PIN once", async () => {
     const { game, ana, teacher, a, participant } = await classroom();
+    const told = new Promise((r) =>
+      a.socket.once(GAME_SOCKET_EVENTS.closed, r),
+    );
     const closed = new Promise((r) => a.socket.once("disconnect", r));
     const reply = await teacher.send("resetSeat", { participant }, "reset");
     expect(reply).toMatchObject({ ok: true, pin: expect.any(String) });
     const { pin } = reply as { pin: string };
+    expect(await told).toEqual({ reason: "SEAT_RESET" }); // ARCH-038
     await closed;
     await expect(seat(ana)).rejects.toThrow("UNAUTHORIZED");
     expect(await teacher.send("resetSeat", { participant }, "reset")).toEqual({

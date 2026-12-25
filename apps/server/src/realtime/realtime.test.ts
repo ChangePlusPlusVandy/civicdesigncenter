@@ -239,6 +239,31 @@ describe("action hook", () => {
   });
 });
 
+describe("closing a player's sockets (ARCH-038)", () => {
+  it("tells each socket why before it closes it", async () => {
+    const old = join({ token: "red-1" });
+    await old.first;
+    const events: unknown[] = [];
+    old.socket.once(GAME_SOCKET_EVENTS.closed, (message: unknown) =>
+      events.push(message),
+    );
+    const closed = new Promise<void>((resolve) =>
+      old.socket.once("disconnect", (reason) => {
+        events.push(reason);
+        resolve();
+      }),
+    );
+
+    expect(realtime.disconnectPlayer(ids.game, ids.redPlayer)).toBeGreaterThan(
+      0,
+    );
+
+    await closed;
+    // A re-join is the default reason (ARCH-035).
+    expect(events).toEqual([{ reason: "REPLACED" }, "io server disconnect"]);
+  });
+});
+
 describe("re-join (ARCH-035)", () => {
   it("disconnects sockets opened with the previous token", async () => {
     const old = join({ token: "red-1" });

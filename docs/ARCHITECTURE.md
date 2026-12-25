@@ -77,6 +77,11 @@ server  auth middleware        -> session { gameId, teamId?, role } + actor { ki
 - ARCH-012: `clientActionId` MUST be de-duplicated per participant; a retried
   action returns the original result and changes nothing, also when its
   payload differs.
+- ARCH-039: A client MUST keep the `clientActionId` of an action whose ack
+  did not arrive (`TIMEOUT`) and reuse it when it sends that action again:
+  once, in order, after a reconnect, for the actions a disconnect cut off,
+  and when the student retries the same action. Any answer ends the hold, so
+  the next try is a new action. Status: Implemented.
 - ARCH-013: The snapshot update MUST be conditional on the expected
   `version`. A version conflict aborts the transaction. The server then
   reloads the snapshot and runs the action once more on it; a second
@@ -197,6 +202,11 @@ socket contract (`Audience`, event names, connect error codes) is
   player is connected. The teacher receives every player, a team receives its
   own players, and the projector receives an empty list. A change of players
   or connections resends the current state with the same `version`.
+- ARCH-038: Before the server closes a player's sockets, it sends each one
+  `closed` with `{ reason }`: `KICKED` for a kick, `SEAT_RESET` for a seat
+  reset and `REPLACED` for a re-join (ARCH-035). The client shows the
+  matching message; a close without a reason reads as `REPLACED`. Status:
+  Implemented.
 
 ### 6.2 Teachers
 

@@ -125,7 +125,8 @@ export async function planModeration(
         ok: true,
         event,
         write: update({ kicked_at: new Date() }),
-        announce: (live) => live.disconnectPlayer(gameId, participant),
+        announce: (live) =>
+          live.disconnectPlayer(gameId, participant, undefined, "KICKED"),
       };
     }
     case "resetSeat": {
@@ -145,7 +146,8 @@ export async function planModeration(
           token_hash: hashToken(newToken()),
           pin_hash: hashPin(secret, participant, pin),
         }),
-        announce: (live) => live.disconnectPlayer(gameId, participant),
+        announce: (live) =>
+          live.disconnectPlayer(gameId, participant, undefined, "SEAT_RESET"),
       };
     }
   }
