@@ -78,7 +78,7 @@ export function runTick(state: IdleState): ReduceResult {
     const lived = live(state, worked.city);
     const checked = checkGoals(lived);
     // Fields of land open as the city grows.
-    const grown = growLand(checked.city);
+    const grown = growLand(map, checked.city);
     cities[id] = grown.city;
     events.push(...checked.events, ...grown.events);
   }

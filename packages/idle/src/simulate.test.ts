@@ -104,9 +104,9 @@ function expand(state: IdleState, city: CityState): Intent | null {
         !landProblem(map, city, x, y) &&
         !city.buildings.some((b) => b.x === x && b.y === y),
     );
-  const next = nextField(city);
+  const next = nextField(map, city);
   if (free || !next || city.coins < next.cost) return null;
-  return { type: "buyLand", payload: {} };
+  return { type: "buyLand", payload: { field: next.field } };
 }
 
 // The next idea on the list the city may study now, if any.
@@ -343,6 +343,13 @@ describe.each(MAP_IDS)("simulation on the %s map", (mapId) => {
     }
   });
 
+  it("grabbing everything empties the river in the first season", () => {
+    // The home land has the cells beside the river, so a class can overfish
+    // from the start and see it in the first season report.
+    // A 5-minute season is about 150 ticks at ×1.
+    expect(play(greedy, 150, mapId).riverCollapsed).toBe(true);
+  });
+
   it("grabbing everything empties the river; sharing it wins over a full game", () => {
     const greedyGame = play(greedy, 450, mapId);
     const sharedGame = play(sustainable, 450, mapId);
@@ -424,12 +431,11 @@ describe.each(MAP_IDS)("research on the %s map", (mapId) => {
   });
 
   it("a class that saves for research reaches tier 3 in a class period", () => {
-    // 600 ticks: 20 minutes at ×1.
     for (const [path, top] of [
       [GREEN_PATH, "solar-power"],
       [INDUSTRY_PATH, "factories"],
     ] as const) {
-      const { state } = play(sharing(path, 3), 600, mapId);
+      const { state } = play(sharing(path, 3), 450, mapId);
       const learned = state.cityIds.filter((id) =>
         state.research[id]?.done.includes(top),
       );

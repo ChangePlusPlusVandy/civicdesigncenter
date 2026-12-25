@@ -656,7 +656,7 @@ function PlayView({
               </h2>
               {tab === "build" ? (
                 <>
-                  <LandPanel city={city} run={run} />
+                  <LandPanel map={map} city={city} run={run} />
                   {placing ? (
                     <SpotPicker
                       map={map}

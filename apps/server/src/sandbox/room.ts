@@ -56,6 +56,8 @@ const CONTRIBUTION_KEYS: Record<string, keyof Contribution> = {
   reflect: "reflections",
   contribute: "civic",
   research: "civic",
+  buyLand: "civic",
+  tapMoment: "civic",
 };
 
 function emptyContribution(): Contribution {

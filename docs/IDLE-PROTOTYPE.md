@@ -103,11 +103,11 @@ spec in `packages/idle/src/map.ts`.
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
   upgraded, traded, used the market, voted, reflected, paid into civic
-  projects or research), and a feed like "Ana built a Farm". Names reach only
-  teammates and the teacher: other cities and the projector see no names, and
-  an event about a city carries a name only when the student who caused it is
-  on that city. Other cities get the event without the student's id either. The
-  research log stays pseudonymous.
+  projects or research, opened land, tapped a moment), and a feed like "Ana
+  built a Farm". Names reach only teammates and the teacher: other cities and
+  the projector see no names, and an event about a city carries a name only
+  when the student who caused it is on that city. Other cities get the event
+  without the student's id either. The research log stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
@@ -155,7 +155,8 @@ that use it stop, and bordering cities lose happiness.
 checks this in CI:
 
 - A greedy class (docks and camps everywhere, never resting them) empties the
-  river within about 75 days and starves.
+  river in the first season (tick 41 on The Valley, 79 in Nashville) and
+  starves.
 - A sharing class (resting docks when fish run low, building parks) grows
   every city past 15 people and outscores the greedy class.
 - Blue City has no woods, so it must buy or trade for wood. That's the
@@ -206,8 +207,8 @@ their next tier-1 or tier-2 research, then keep 200 coins and 40 of each
 good back and pay the rest in) finishes both shared projects within 600
 ticks (20 minutes at ×1) on every map, after its cities have grown, and that
 free riders (the greedy bots) build nothing. One run, studying Green
-growth: the Water Treatment Plant was finished at tick 383 on The Valley and
-432 in Nashville; the Transit Line at 484 and 541; libraries from tick 432.
+growth: the Water Treatment Plant was finished at tick 366 on The Valley and
+423 in Nashville; the Transit Line at 470 and 536; libraries from tick 417.
 Saved games from before projects existed come back with none paid.
 
 All numbers live in `packages/idle/src/projects.ts`.
@@ -253,7 +254,7 @@ branch and the same civic ideas, for 600 ticks. Heavy industry makes more, so
 it pays for the Water Treatment Plant sooner (tick 356 against 366 on The
 Valley, 408 against 423 in Nashville), while Green growth keeps nature
 healthier (region health 93 against 77, and 95 against 83). A class that
-studies nothing pays for the plant sooner still (tick 296 and 348), because
+studies nothing pays for the plant sooner still (tick 296 and 351), because
 research costs coins first. Every city learns tier 2 of its branch, and
 a class that saves for research reaches tier 3 by tick 450.
 
@@ -261,17 +262,25 @@ All numbers live in `packages/idle/src/research.ts`.
 
 ## Land
 
-A city starts with the land around its town hall: the hall and the 8 cells
-next to it. The rest of its fence opens in two outer fields, in order:
+A city starts with its home land: the town hall, the cells next to it, and
+every cell of its fence beside the river or the woods. Every city can use the
+nature it shares from the first day, so a class can overfish, see the river
+collapse in the first season and repair it. The rest of the fence opens in
+two outer fields, in order:
 
 | Field | Which cells                                  | Opens for free at | Or buy it earlier for |
 | ----- | -------------------------------------------- | ----------------- | --------------------- |
-| 1     | The cells two or more rows from the hall     | 8 people          | 40 coins              |
+| 1     | Other cells two or more rows from the hall   | 8 people          | 40 coins              |
 | 2     | The rest (two or more columns from the hall) | 14 people         | 120 coins             |
 
+- Where the river or woods take up all of field 2 (Green City and Blue City
+  on The Valley, East Nashville in Nashville), the city has only field 1.
 - A field opens on the first tick the city has enough people, or at once
   when a student buys it from the top of the **Build** tab. Field 2 can't
   open before field 1.
+- A purchase (`buyLand`) names the field the student saw. If that field is
+  already open, because a teammate bought it or the city grew, the purchase
+  is refused with `NOT_ALLOWED` and costs nothing.
 - Building on a locked cell is refused with `LAND_LOCKED` and a message
   saying what opens it. The spot picker and the map's green tiles leave
   locked cells out, because they use the same check.
@@ -281,9 +290,7 @@ next to it. The rest of its fence opens in two outer fields, in order:
 - Games saved before land unlocking come back with all their land open.
 
 The sharing bots grow into field 1 by tick 150 and field 2 by tick 300
-without buying, so the balance above already includes land. The
-greedy class can't fit its docks and camps on the home land of most
-cities, stays small, and still empties the river.
+without buying, so the balance above already includes land.
 
 ## Moments
 
@@ -296,15 +303,17 @@ taking turns between the two, and each stays for 20 ticks (40 seconds at
 - The schedule comes from the tick, so it is the same on every device and
   replays exactly. The server checks a tap (`tapMoment`) against the moment
   showing now; a late, repeated or made-up tap is refused with `NOT_FOUND`.
-  One tap per moment for the whole team.
-- A moment shows on the city's open land, as a small model with a bobbing
-  marker, and as a button beside the map with the time left, so it works
-  with a keyboard or screen reader. It is only in that city's players'
+  One tap per moment for the whole team. Storage still holds at most 150 of a
+  good, so a nearly full city gains less, and the log records what it gained.
+- A moment shows on the city's home land, on a cell without a building when
+  there is one, as a small model with a bobbing marker, and as a button beside
+  the map with the time left, so it works with a keyboard or screen reader. A
+  screen reader hears each moment once, without the countdown. It is only in that city's players'
   projections: other cities, the teacher and the projector never see it,
   so it is never a race.
 - It's never needed. The simulation plays a class that taps every moment
   (32 taps in 600 ticks) against one that taps none: population ends the
-  same and the shared projects finish about 10 to 18 ticks sooner.
+  same and the shared projects finish 8 to 12 ticks sooner.
 
 All numbers live in `packages/idle/src/land.ts` and
 `packages/idle/src/moments.ts`.

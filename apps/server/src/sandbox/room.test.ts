@@ -2,7 +2,12 @@
 // can't be completed.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CityState, ClientIntent } from "@cs/idle";
+import {
+  momentFor,
+  type CityId,
+  type CityState,
+  type ClientIntent,
+} from "@cs/idle";
 import { GameRoom, type Identity } from "./room.ts";
 
 const teacher: Identity = { kind: "teacher" };
@@ -311,7 +316,9 @@ describe("GameRoom research (IDLE-PROTOTYPE §Research)", () => {
 describe("GameRoom land and moments (IDLE-PROTOTYPE §Land, §Moments)", () => {
   it("logs a bought field and a late tap", () => {
     const { room, ana, cityId } = startedRoom();
-    expect(room.act(ana, "l1", { type: "buyLand", payload: {} }).ok).toBe(true);
+    expect(
+      room.act(ana, "l1", { type: "buyLand", payload: { field: 1 } }).ok,
+    ).toBe(true);
     expect(room.log.at(-1)).toMatchObject({
       type: "land.unlocked",
       city: cityId,
@@ -325,5 +332,47 @@ describe("GameRoom land and moments (IDLE-PROTOTYPE §Land, §Moments)", () => {
       outcome: "rejected",
       errorCode: "NOT_FOUND",
     });
+  });
+
+  it("brings back a save from before land and moments with all land open", () => {
+    const { room, ana, cityId } = startedRoom();
+    const saved = room.snapshot();
+    const { moments: _none, ...old } = saved.state;
+    const cities = Object.fromEntries(
+      Object.entries(old.cities).map(([id, city]) => {
+        const { land: _gone, ...before } = city;
+        return [id, before];
+      }),
+    );
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: { ...saved, state: { ...old, cities } as typeof saved.state },
+        log: [],
+      },
+    });
+    expect(restored.act(teacher, "t2", { type: "resume" }).ok).toBe(true);
+    expect(
+      restored.act(ana, "l1", { type: "buyLand", payload: { field: 1 } }),
+    ).toMatchObject({ ok: false, message: "All your land is open." });
+    // The first moment for this city, and a tap on it.
+    const city = () => {
+      const found = restored.state.cities[cityId as CityId];
+      if (!found) throw new Error("no city");
+      return found;
+    };
+    let moment = momentFor(restored.state, city());
+    for (let tick = 0; !moment && tick < 200; tick++) {
+      restored.state = { ...restored.state, tick };
+      moment = momentFor(restored.state, city());
+    }
+    expect(
+      restored.act(ana, "m1", {
+        type: "tapMoment",
+        payload: { startTick: moment?.startTick ?? -1 },
+      }).ok,
+    ).toBe(true);
+    expect(restored.roster()[0]?.contribution?.civic).toBe(1);
+    restored.stop();
   });
 });
