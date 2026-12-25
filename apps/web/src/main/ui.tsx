@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { openDialog } from "./dialog";
 import { icon, resourceName, signed } from "./look";
 import type { Notice } from "./useNotices";
 
@@ -109,7 +110,8 @@ export function CityDot({ color }: { color: string | undefined }) {
 }
 
 // A modal on the native <dialog>: focus trap, Escape and inertness for free.
-// Render it only while it is open.
+// Render it only while it is open; unmounting closes it and gives focus
+// back to the opener.
 export function Modal({
   title,
   onClose,
@@ -124,7 +126,8 @@ export function Modal({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    return openDialog(dialog, document.activeElement);
   }, []);
   return (
     <dialog

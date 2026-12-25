@@ -16,3 +16,9 @@ export function giftsByRound(
   }
   return [...rounds].map(([round, list]) => ({ round, gifts: list }));
 }
+
+// The city a gift goes to. The picked city can drop out of the list when
+// the teacher moves the player to it mid-game; fall back to the first
+// option, the one the select shows (REQ-025).
+export const giftTarget = (others: { id: string }[], picked: string): string =>
+  others.some((c) => c.id === picked) ? picked : (others[0]?.id ?? "");
