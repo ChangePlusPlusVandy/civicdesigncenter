@@ -156,7 +156,9 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
             id: "wood-trade",
             tone: "idea",
             icon: "🪵",
-            text: "Your city has no woods. Buy wood at the Market, or trade with a city that has some.",
+            text: bordersWoods
+              ? "There's no free spot next to your woods. Buy wood at the Market, or trade for it."
+              : "Your city has no woods. Buy wood at the Market, or trade with a city that has some.",
             action: { label: "Open the Market", tab: "market" },
           },
     );

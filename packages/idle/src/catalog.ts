@@ -139,7 +139,10 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
   ),
   intent("contribute", z.strictObject({ projectId, give: bundle })),
   intent("research", z.strictObject({ researchId })),
-  intent("buyLand", z.strictObject({})),
+  intent(
+    "buyLand",
+    z.strictObject({ field: z.int().min(1).max(LAND_FIELDS.length) }),
+  ),
   intent("tapMoment", z.strictObject({ startTick: count })),
   bare("start"),
   bare("pause"),
@@ -285,7 +288,12 @@ export const EVENT_SCHEMAS = {
   "moment.claimed": z.strictObject({
     kind: z.enum(Object.keys(MOMENTS) as MomentKind[]),
     startTick: count,
-    reward: bundle,
+    // What the city gained: less than offered when its storage is nearly full,
+    // which can leave a fraction.
+    reward: z.strictObject({
+      coins: amount.optional(),
+      food: amount.optional(),
+    }),
   }),
   "teacher.player_moved": z.strictObject({
     playerId: id,

@@ -164,11 +164,12 @@ once per map.
 - **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
-  upgraded, traded, used the market, voted, reflected), and a feed like "Ana
-  built a Farm". Names reach only teammates and the teacher: other cities
-  and the projector see no names, and an event about a city carries a name
-  only when the student who caused it is on that city. The research log
-  stays pseudonymous.
+  upgraded, traded, used the market, voted, reflected, paid into civic
+  projects or research, opened land, tapped a moment), and a feed like "Ana built a Farm". Names reach only teammates and the
+  teacher: other cities and the projector see no names, and an event about a
+  city carries a name only when the student who caused it is on that city.
+  Other cities get the event without the student's id either. The research
+  log stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
@@ -386,28 +387,29 @@ flip while the game runs.
 
 **Balance.** `simulate.test.ts` plays games with every city using the same
 policy, with every other system on (rising costs, land, research, civic
-projects). It measures at tick 300, before the sharing bots start paying
+projects). Sharing classes play 300 ticks, before the bots start paying
 their spare coins into civic projects, which would hide what a policy does
-to coins; the greedy river is followed for a whole class period (900
-ticks):
+to coins. Coins are those at the end; happiness, pollution and score are
+averages over the game, because a single tick depends on whether a city has
+just built a park:
 
-- Fishing limits keep a greedy class's river going until tick 505 instead
-  of 263 on The Valley, and 479 instead of 245 on Nashville (the test asks
-  for 1.8 times as long).
-- A renewable subsidy brings a sharing class's average pollution from 0.2
-  to 0 and the river's pollution from 4.5 to 1.9 on The Valley, for about
-  30% fewer coins and a score about 15% lower (the test asks for at least
-  80% of the plain score).
-- High taxes end with 2.2 (The Valley) to 3.4 (Nashville) times the coins
-  of low taxes, and 6 to 11 less happiness (the test asks for more than 5).
-- Quiet nights make sharing cities 5 to 8 happier. The bots use few mines,
-  so the output cut barely costs them. A city that depends on copper would
-  pay more.
+- Fishing limits keep a greedy class's river going until tick 224 instead
+  of 41 on The Valley, and 384 instead of 85 on Nashville (the test asks for
+  2.5 times as long).
+- A renewable subsidy brings a sharing class's average pollution from 1.8 to
+  1.3 and the river's pollution from 7.1 to 6.0 on The Valley (2.7 to 2.0
+  and 8.0 to 5.9 on Nashville), for 22% to 27% fewer coins and a score 15%
+  to 17% lower (the test asks for at least 80% of the plain score).
+- High taxes end with 2.9 (The Valley) and 2.6 (Nashville) times the coins
+  of low taxes, and average 5.8 and 5.2 less happiness (the test asks for
+  more than 5). The policies differ by 14, but a city with more coins builds
+  more parks.
+- Quiet nights make sharing cities 5 happier. The bots use few mines, so the
+  output cut barely costs them. A city that depends on copper would pay more.
 
 Before the sandbox's other systems were joined, the same checks ran over
-450 ticks and found 199 against 40 days of river, 10% fewer coins for the
-subsidy, and 14 to 16 happiness between the tax policies; the thresholds
-were 2.5 times, 85% and 10.
+450 ticks and found 10% fewer coins for the subsidy, and 14 to 16 happiness
+between the tax policies; those thresholds were 85% and 10.
 
 ## For the teacher
 
@@ -581,25 +583,21 @@ that use it stop, and bordering cities lose happiness.
 `packages/idle/src/simulate.test.ts` plays whole games with bot cities and
 checks this in CI:
 
-- A greedy class (docks and camps everywhere, never resting them, buying
-  land when it runs out of spots) empties the river by about tick 260 and
-  starves.
+- A greedy class (docks and camps everywhere, never resting them, buying land
+  when it runs out of spots) empties the river in the first season (tick 41
+  on The Valley, 85 on Nashville) and starves.
 - A sharing class (resting docks when fish run low, building parks) grows
   every city past 15 people and outscores the greedy class.
 - Blue City has no woods, so it must buy or trade for wood. That's the
   interdependence LC2's workshop asked for.
 - Over a class period (900 ticks: 30 minutes at ×1), every sharing city has
   at least 8 people after the first season, more than 15 by tick 450 and
-  keeps growing; the greedy class empties the river inside the second
-  season and ends with under half the sharing class's people and a sicker
-  region. The test notes each map's numbers at ticks 150, 300, 450 and 900.
-  One run with every system on: sharing cities average 10, 18, 25 and 31
-  people at those ticks on The Valley (9, 17, 24 and 32 on Nashville, never
-  under 8 at tick 150), and greedy ones 7.6, 5.6, 3.4 and 3.6; the greedy
-  river collapses at tick 263 (The Valley) and 245 (Nashville). Before land
-  unlocking it collapsed inside the first season (under 150): greedy cities
-  now stay too small to open their outer fields for free, so most of the
-  river is out of reach until they buy land.
+  keeps growing; the greedy class empties the river inside the first season
+  and ends with under half the sharing class's people and a sicker region.
+  The test notes each map's numbers at ticks 150, 300, 450 and 900. One run
+  with every system on: sharing cities average 10, 18, 25 and 31 people at
+  those ticks on The Valley (9, 17, 24 and 32 on Nashville, never under 8 at
+  tick 150), and greedy ones 8.4, 8, 4.6 and 4.2 (7.8, 6.6, 4.6 and 5).
 
 All numbers live in `packages/idle/src/content.ts`, apart from the Town
 Crier's limits and thresholds (`NEWS` in `packages/idle/src/news.ts`).
@@ -624,6 +622,8 @@ When the last of the price is paid, the project is built for good.
   and scale with the class: a 2-city game pays 2/5, rounded up. Everyone
   sees what share each city paid, so the class can talk about who chipped
   in and who rode free (the commons lesson again).
+- **Named effects.** Tapping a workplace lists what changes its output, such
+  as "Library +10% goods".
 - **Progress** is measured by value: coins, plus goods at the market's base
   prices (food 2, wood 2, clay 3, copper 8).
 - **On the map.** Every project has a site on open land outside the fences:
@@ -645,8 +645,8 @@ their next tier-1 or tier-2 research, then keep 200 coins and 40 of each
 good back and pay the rest in) finishes both shared projects within 600
 ticks (20 minutes at ×1) on every map, after its cities have grown, and that
 free riders (the greedy bots) build nothing. One run, studying Green
-growth: the Water Treatment Plant was finished at tick 383 on The Valley and
-432 in Nashville; the Transit Line at 484 and 541; libraries from tick 432.
+growth: the Water Treatment Plant was finished at tick 368 on The Valley and
+415 on Nashville; the Transit Line at 465 and 543; libraries from tick 412.
 Saved games from before projects existed come back with none paid.
 
 All numbers live in `packages/idle/src/projects.ts`.
@@ -657,25 +657,30 @@ Each city studies ideas from the **Civic** tab, one at a time. An idea is
 paid for in coins when the study starts and is learned a number of days
 later (one day is one tick). Research opens when a city has 8 people.
 
-| Branch         | Tier | Idea              | Cost | Days | What it does                                                                                |
-| -------------- | ---- | ----------------- | ---- | ---- | ------------------------------------------------------------------------------------------- |
-| Green growth   | 1    | Clean Kilns       | 60   | 30   | Clay pits and copper mines make 30% less pollution, but 10% less stuff                      |
-| Green growth   | 2    | Careful Harvest   | 150  | 45   | Fishing docks, lumber camps and hunting lodges take 40% less from nature, but make 20% less |
-| Green growth   | 3    | Solar Power       | 300  | 60   | Every workplace makes 40% less pollution, but 10% less stuff                                |
-| Heavy industry | 1    | Steam Engines     | 60   | 30   | Clay pits and copper mines make 25% more, and 25% more pollution                            |
-| Heavy industry | 2    | Big Nets and Saws | 150  | 45   | Fishing docks, lumber camps and hunting lodges make 30% more, and take 30% more from nature |
-| Heavy industry | 3    | Factories         | 300  | 60   | Every workplace makes 20% more, and 50% more pollution                                      |
-| Civic          | 1    | Public Health     | 80   | 30   | +4 happiness, listed as "Public Health"                                                     |
-| Civic          | 2    | Night School      | 200  | 45   | Every workplace makes 5% more                                                               |
+| Branch         | Tier | Idea              | Cost | Days | What it does                                                                                 |
+| -------------- | ---- | ----------------- | ---- | ---- | -------------------------------------------------------------------------------------------- |
+| Green growth   | 1    | Clean Kilns       | 60   | 30   | Clay pits and copper mines make 30% less pollution, but 10% less stuff                       |
+| Green growth   | 2    | Careful Harvest   | 150  | 45   | Fishing docks, lumber camps and hunting lodges take 40% less from nature, but make 20% less  |
+| Green growth   | 3    | Solar Power       | 300  | 60   | Clay pits and copper mines make 40% less pollution, but every workplace makes 10% less stuff |
+| Heavy industry | 1    | Steam Engines     | 60   | 30   | Clay pits and copper mines make 25% more, and 25% more pollution                             |
+| Heavy industry | 2    | Big Nets and Saws | 150  | 45   | Fishing docks, lumber camps and hunting lodges make 30% more, and take 30% more from nature  |
+| Heavy industry | 3    | Factories         | 300  | 60   | Every workplace makes 20% more, but clay pits and copper mines make 50% more pollution       |
+| Civic          | 1    | Public Health     | 80   | 30   | +4 happiness, listed as "Public Health"                                                      |
+| Civic          | 2    | Night School      | 200  | 45   | Every workplace makes 5% more                                                                |
 
 - **One branch past tier 1.** Within a branch, ideas go in tier order. A
   city may learn tier 1 of both rival branches, but once it studies a tier-2
   idea in Green growth or Heavy industry, the other branch stops at tier 1.
-  Civic is open either way.
-- **Effects add up** as named shares, shown by name: Clean Kilns and Solar
-  Power together make kilns 70% cleaner. A building never makes, pollutes
-  or takes less than nothing. A riverside city's pollution drifts into the
-  river, so industry there hurts the river too.
+  Civic is open either way. The idea that would close a branch asks for a
+  second tap, and names the branch it closes, before the city pays.
+- **Effects add up** as named shares: Clean Kilns and Solar Power together
+  make kilns 70% cleaner. Tapping a building lists the ideas that change its
+  output, its pollution and what it takes from nature. A building never
+  makes, pollutes or takes less than nothing.
+- **Only clay pits and copper mines pollute**, so an idea that changes
+  pollution changes nothing else. No idea changes the runoff of a farm next
+  to the river. A riverside city's pollution drifts into the river, so
+  industry there hurts the river too.
 - **Everyone sees the choices.** Every city's branch, ideas and current
   study are public: students see "What other cities chose", and the teacher
   console has a Research panel.
@@ -683,27 +688,37 @@ later (one day is one tick). Research opens when a city has 8 people.
   industry research past tier 1. What a city already learned stays.
 
 The simulation plays the same sharing class twice, once studying each
-branch, for 600 ticks. Heavy industry makes more, so it pays for the Water
-Treatment Plant sooner (tick 356 against 383 on The Valley, 407 against 432
-in Nashville), while Green growth keeps nature healthier (region health 93
-against 78, and 94 against 83). Every city learns tier 2 of its branch, and
-a class that saves for research reaches tier 3 within the 600 ticks.
+branch and the same civic ideas, for 600 ticks. Heavy industry makes more, so
+it pays for the Water Treatment Plant slightly sooner (tick 363 against 368
+on The Valley, 413 against 415 on Nashville), while Green growth keeps nature
+healthier (region health 93 against 79, and 94 against 85). A class that
+studies nothing pays for the plant sooner still (tick 295 and 350), because
+research costs coins first. Every city learns tier 2 of its branch, and
+a class that saves for research reaches tier 3 by tick 450.
 
 All numbers live in `packages/idle/src/research.ts`.
 
 ## Land
 
-A city starts with the land around its town hall: the hall and the 8 cells
-next to it. The rest of its fence opens in two outer fields, in order:
+A city starts with its home land: the town hall, the cells next to it, and
+every cell of its fence beside the river or the woods. Every city can use the
+nature it shares from the first day, so a class can overfish, see the river
+collapse in the first season and repair it. The rest of the fence opens in
+two outer fields, in order:
 
 | Field | Which cells                                  | Opens for free at | Or buy it earlier for |
 | ----- | -------------------------------------------- | ----------------- | --------------------- |
-| 1     | The cells two or more rows from the hall     | 8 people          | 40 coins              |
+| 1     | Other cells two or more rows from the hall   | 8 people          | 40 coins              |
 | 2     | The rest (two or more columns from the hall) | 14 people         | 120 coins             |
 
+- Where the river or woods take up all of field 2 (Green City and Blue City
+  on The Valley, East Nashville in Nashville), the city has only field 1.
 - A field opens on the first tick the city has enough people, or at once
   when a student buys it from the top of the **Build** tab. Field 2 can't
   open before field 1.
+- A purchase (`buyLand`) names the field the student saw. If that field is
+  already open, because a teammate bought it or the city grew, the purchase
+  is refused with `NOT_ALLOWED` and costs nothing.
 - Building on a locked cell is refused with `LAND_LOCKED` and a message
   saying what opens it. The spot picker and the map's green tiles leave
   locked cells out, because they use the same check.
@@ -713,10 +728,7 @@ next to it. The rest of its fence opens in two outer fields, in order:
 - Games saved before land unlocking come back with all their land open.
 
 The sharing bots grow into field 1 by tick 150 and field 2 by tick 300
-without buying, so the balance above already includes land. The
-greedy class can't fit its docks and camps on the home land of most
-cities and stays small; its bots buy the next field when they have no spot
-left to grab, and still empty the river by about tick 260.
+without buying, so the balance above already includes land.
 
 ## Moments
 
@@ -729,15 +741,18 @@ taking turns between the two, and each stays for 20 ticks (40 seconds at
 - The schedule comes from the tick, so it is the same on every device and
   replays exactly. The server checks a tap (`tapMoment`) against the moment
   showing now; a late, repeated or made-up tap is refused with `NOT_FOUND`.
-  One tap per moment for the whole team.
-- A moment shows on the city's open land, as a small model with a bobbing
-  marker, and as a button beside the map with the time left, so it works
-  with a keyboard or screen reader. It is only in that city's players'
+  One tap per moment for the whole team. Storage still holds at most 150 of a
+  good, so a nearly full city gains less, and the log records what it gained.
+- A moment shows on the city's home land, on a cell without a building when
+  there is one, as a small model with a bobbing marker, and as a button beside
+  the map with the time left, so it works with a keyboard or screen reader. A
+  screen reader hears each moment once, without the countdown. It is only in
+  that city's players'
   projections: other cities, the teacher and the projector never see it,
   so it is never a race.
 - It's never needed. The simulation plays a class that taps every moment
   (32 taps in 600 ticks) against one that taps none: population ends the
-  same and the shared projects finish about 10 to 18 ticks sooner.
+  same and the shared projects finish at most 7 ticks sooner.
 
 All numbers live in `packages/idle/src/land.ts` and
 `packages/idle/src/moments.ts`.

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
 import { buildingRates, happinessFactors, mapOf } from "./economy.ts";
+import type { BuildableKind, Good } from "./content.ts";
 import type { CityId } from "./map.ts";
 import { withDefaults } from "./migrate.ts";
 import { project } from "./projection.ts";
@@ -10,6 +11,7 @@ import {
   PUBLIC_HEALTH_HAPPINESS,
   RESEARCH,
   RESEARCH_MIN_PEOPLE,
+  closesBranch,
   type ResearchId,
 } from "./research.ts";
 import { createGame, reduce } from "./rules.ts";
@@ -193,6 +195,20 @@ describe("studying", () => {
     ).toBe("green");
   });
 
+  it("says which branch an idea would close, until one is chosen", () => {
+    const none = { done: [], current: null };
+    expect(closesBranch(none, "careful-harvest")).toBe("industry");
+    expect(closesBranch(none, "big-nets")).toBe("green");
+    expect(closesBranch(none, "clean-kilns")).toBeNull();
+    expect(closesBranch(none, "night-school")).toBeNull();
+    expect(
+      closesBranch(
+        { done: ["clean-kilns", "careful-harvest"], current: null },
+        "solar-power",
+      ),
+    ).toBeNull();
+  });
+
   it("Industry Limits stops Heavy industry past tier 1", () => {
     const state = {
       ...learn(ready(), "steam-engines"),
@@ -271,6 +287,59 @@ describe("what research does", () => {
       2,
     );
   });
+
+  // Every workplace, on open land with what it needs next door.
+  const WORKPLACES: [BuildableKind, number, number][] = [
+    ["farm", 9, 1],
+    ["fishing-dock", 9, 1],
+    ["lumber-camp", 12, 1],
+    ["hunting-lodge", 12, 1],
+    ["clay-pit", 11, 1],
+    ["copper-mine", 11, 1],
+  ];
+  it.each([
+    ["solar-power", 0.9, 0.6],
+    ["factories", 1.2, 1.5],
+  ] as const)(
+    "%s changes goods everywhere, but pollution only at pits and mines, as its text says",
+    (id, goods, pollution) => {
+      const state = ready();
+      const learned = {
+        ...state,
+        research: { green: { done: [id], current: null } },
+      };
+      const cleaner: string[] = [];
+      for (const [kind, x, y] of WORKPLACES) {
+        const building: Building = {
+          id: "b1",
+          kind,
+          x,
+          y,
+          level: 1,
+          running: true,
+          status: "ok",
+          lastOutput: {},
+        };
+        const before = buildingRates(state, building);
+        const after = buildingRates(learned, building);
+        for (const [good, amount] of Object.entries(before.output))
+          expect(after.output[good as Good], kind).toBeCloseTo(
+            amount * goods,
+            2,
+          );
+        expect(after.pollution, kind).toBeCloseTo(
+          before.pollution * pollution,
+          2,
+        );
+        expect(after.riverPollution, kind).toBe(before.riverPollution);
+        if (before.pollution !== after.pollution) cleaner.push(kind);
+      }
+      expect(cleaner).toEqual(["clay-pit", "copper-mine"]);
+      expect(RESEARCH[id].effect).toMatch(
+        /[Cc]lay pits and copper mines make \d+% (less|more) pollution/,
+      );
+    },
+  );
 
   it("Public Health: +4 happiness, listed by name", () => {
     const state = learn(ready(), "public-health");

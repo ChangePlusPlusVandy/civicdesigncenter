@@ -1,8 +1,10 @@
+import { useState } from "react";
 import {
   RESEARCH,
   RESEARCH_BRANCHES,
   RESEARCH_IDS,
   RESEARCH_MIN_PEOPLE,
+  closesBranch,
   researchProblem,
   type PrivateCity,
   type Projection,
@@ -65,6 +67,7 @@ export function ResearchPanel({
                     problem={
                       mine.current ? "" : researchProblem(state, city, id)
                     }
+                    closes={closesBranch(mine, id)}
                     coins={city.coins}
                     run={run}
                   />
@@ -100,6 +103,7 @@ function Idea({
   done,
   studying,
   problem,
+  closes,
   coins,
   run,
 }: {
@@ -107,10 +111,13 @@ function Idea({
   done: boolean;
   studying: boolean;
   problem: string | null;
+  // The rival branch studying this closes for good, if any.
+  closes: ResearchBranch | null;
   coins: number;
   run: Run;
 }) {
   const def = RESEARCH[id];
+  const [confirming, setConfirming] = useState(false);
   const status = done ? "Learned" : studying ? "Studying…" : null;
   return (
     <li
@@ -140,20 +147,35 @@ function Idea({
         ) : (
           <Button
             variant="outline"
-            className="mt-1.5"
+            className={cn(
+              "mt-1.5 h-auto min-h-9 whitespace-normal text-left",
+              confirming && "border-destructive text-destructive",
+            )}
             disabled={coins < def.cost}
-            onClick={() =>
-              run(
+            onClick={() => {
+              if (closes && !confirming) {
+                setConfirming(true);
+                return;
+              }
+              setConfirming(false);
+              void run(
                 { type: "research", payload: { researchId: id } },
                 `Your city started studying ${def.name}.`,
-              )
-            }
+              );
+            }}
+            onBlur={() => setConfirming(false)}
           >
-            Study for <span aria-hidden="true">{COIN}</span> {def.cost}
-            <span className="sr-only">coins</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              ({def.ticks} days)
-            </span>
+            {confirming && closes ? (
+              `Tap again. This closes ${RESEARCH_BRANCHES[closes].name} for your city.`
+            ) : (
+              <>
+                Study for <span aria-hidden="true">{COIN}</span> {def.cost}
+                <span className="sr-only">coins</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  ({def.ticks} days)
+                </span>
+              </>
+            )}
           </Button>
         )
       ) : null}

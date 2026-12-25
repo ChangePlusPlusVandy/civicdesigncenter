@@ -381,7 +381,7 @@ describe("IDLE-PROTOTYPE §Saving games", () => {
 });
 
 describe("IDLE-PROTOTYPE §Your team", () => {
-  it("counts what each person has done: built, upgraded, traded, used the market, voted, reflected", () => {
+  it("counts what each person has done: built, upgraded, traded, used the market, voted, reflected, civic", () => {
     const { room, ana, ben } = classRoom();
     expect(room.act(ana, "b", farm(room, ana)).ok).toBe(true);
     room.act(ana, "m", {
@@ -390,6 +390,16 @@ describe("IDLE-PROTOTYPE §Your team", () => {
     });
     trade(room, ana, ben);
     if (ana.kind !== "player") throw new Error();
+    const city = room.state.cities[ana.player.cityId];
+    if (!city) throw new Error("no city");
+    room.state = {
+      ...room.state,
+      cities: { ...room.state.cities, [city.id]: { ...city, population: 10 } },
+    };
+    room.act(ana, "c", {
+      type: "contribute",
+      payload: { projectId: "library", give: { coins: 1 } },
+    });
     const counts = room
       .roster()
       .find((entry) => entry.playerId === ana.player.id)?.contribution;
@@ -400,6 +410,7 @@ describe("IDLE-PROTOTYPE §Your team", () => {
       market: 1,
       votes: 0,
       reflections: 0,
+      civic: 1,
     });
   });
 });

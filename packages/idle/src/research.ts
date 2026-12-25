@@ -77,7 +77,8 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     icon: "☀️",
     branch: "green",
     tier: 3,
-    effect: "Every workplace makes 40% less pollution, but 10% less stuff.",
+    effect:
+      "Clay pits and copper mines make 40% less pollution, but every workplace makes 10% less stuff.",
     cost: 300,
     ticks: 60,
   },
@@ -105,7 +106,8 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     icon: "🏭",
     branch: "industry",
     tier: 3,
-    effect: "Every workplace makes 20% more, and 50% more pollution.",
+    effect:
+      "Every workplace makes 20% more, but clay pits and copper mines make 50% more pollution.",
     cost: 300,
     ticks: 60,
   },
@@ -145,7 +147,9 @@ const EXTRACTORS: BuildingKind[] = [
 ];
 const KILNS: BuildingKind[] = ["clay-pit", "copper-mine"];
 
-// What each idea changes, as shares (0.25 = +25%), for which buildings.
+// What each idea changes, as shares (0.25 = +25%), for which buildings. Only
+// clay pits and copper mines pollute, so `pollution` changes nothing else,
+// and it leaves farm runoff into the river alone.
 interface ResearchEffect {
   kinds: BuildingKind[] | "workplaces";
   output?: number;
@@ -187,6 +191,18 @@ export function committedBranch(
     if (def.branch !== "civic" && def.tier >= COMMIT_TIER) return def.branch;
   }
   return null;
+}
+
+// The rival branch this idea would close for the city if studied now, or null
+// if it closes none (civic, tier 1, or a branch already chosen).
+export function closesBranch(
+  research: CityResearch,
+  id: ResearchId,
+): "green" | "industry" | null {
+  const { branch, tier } = RESEARCH[id];
+  if (branch === "civic" || tier < COMMIT_TIER || committedBranch(research))
+    return null;
+  return branch === "green" ? "industry" : "green";
 }
 
 // Why the city can't start this idea now (not counting coins), or null if it

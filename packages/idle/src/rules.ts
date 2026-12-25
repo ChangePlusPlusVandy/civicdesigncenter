@@ -306,7 +306,7 @@ function applyIntent(
     case "research":
       return startResearch(state, city, intent.payload);
     case "buyLand":
-      return buyLand(state, city);
+      return buyLand(state, city, intent.payload);
     case "tapMoment":
       return tapMoment(state, city, intent.payload);
   }

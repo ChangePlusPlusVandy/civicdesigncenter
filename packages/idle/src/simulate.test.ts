@@ -106,9 +106,9 @@ function expand(state: IdleState, city: CityState): Intent | null {
         !landProblem(map, city, x, y) &&
         !city.buildings.some((b) => b.x === x && b.y === y),
     );
-  const next = nextField(city);
+  const next = nextField(map, city);
   if (free || !next || city.coins < next.cost) return null;
-  return { type: "buyLand", payload: {} };
+  return { type: "buyLand", payload: { field: next.field } };
 }
 
 // The next idea on the list the city may study now, if any.
@@ -131,6 +131,8 @@ function studyNext(
   if (!next || city.coins < RESEARCH[next].cost + reserve) return null;
   return { type: "research", payload: { researchId: next } };
 }
+// The two branches with the same civic ideas in the same places, so that a
+// difference between them comes from the branch alone.
 const GREEN_PATH: ResearchId[] = [
   "clean-kilns",
   "careful-harvest",
@@ -138,7 +140,14 @@ const GREEN_PATH: ResearchId[] = [
   "solar-power",
   "night-school",
 ];
-const INDUSTRY_PATH: ResearchId[] = ["steam-engines", "big-nets", "factories"];
+const INDUSTRY_PATH: ResearchId[] = [
+  "steam-engines",
+  "big-nets",
+  "public-health",
+  "factories",
+  "night-school",
+];
+const NO_CIVIC = INDUSTRY_PATH.filter((id) => RESEARCH[id].branch !== "civic");
 
 // Grows steadily, runs extractors only while nature is healthy, builds parks.
 // `path` is the research it follows; it saves for ideas up to tier
@@ -216,14 +225,14 @@ const greedy: Strategy = (state, city) => {
     if (intent) return intent;
   }
   // Nowhere left to grab on its open land: buy more.
-  const field = nextField(city);
+  const field = nextField(mapOf(state), city);
   if (field && city.coins >= field.cost)
-    return { type: "buyLand", payload: {} };
+    return { type: "buyLand", payload: { field: field.field } };
   if (city.goods.food < 5) {
     const farm = buildAnywhere(state, city, "farm");
     if (farm) return farm;
   }
-  const idea = studyNext(state, city, INDUSTRY_PATH, 0);
+  const idea = studyNext(state, city, NO_CIVIC, 0);
   if (idea) return idea;
   if (city.coins > 80 && city.goods.copper < 8) {
     return { type: "marketBuy", payload: { good: "copper", amount: 8 } };
@@ -293,6 +302,9 @@ function play(
   let riverCollapsedAt: number | null = null;
   const log: Intent[] = [];
   const report: Checkpoint[] = [];
+  // Averages over the whole game. A single tick depends on whether a city has
+  // just built a park, so it can't show what a policy does.
+  const mean = { happiness: 0, pollution: 0, riverPollution: 0, score: 0 };
 
   for (let t = 0; t < ticks; t++) {
     for (const id of state.cityIds) {
@@ -314,9 +326,13 @@ function play(
     if (riverCollapsed && riverCollapsedAt === null)
       riverCollapsedAt = state.tick;
     if (checkpoints.includes(state.tick)) report.push(checkpoint(state));
+    mean.happiness += average(state, (c) => c.happiness) / ticks;
+    mean.pollution += average(state, (c) => c.pollution) / ticks;
+    mean.riverPollution += state.commons.river.pollution / ticks;
+    mean.score += score(state) / ticks;
     assertSane(state);
   }
-  return { state, riverCollapsed, riverCollapsedAt, log, report };
+  return { state, riverCollapsed, riverCollapsedAt, log, report, mean };
 }
 
 // Every event a whole game emits matches the catalog (EVT-010).
@@ -350,6 +366,16 @@ function score(state: IdleState): number {
     const city = state.cities[id] as CityState;
     return sum + city.population * (city.happiness / 100);
   }, 0);
+}
+
+// The mean of a number over the cities.
+function average(state: IdleState, value: (city: CityState) => number) {
+  return (
+    state.cityIds.reduce(
+      (sum, id) => sum + value(state.cities[id] as CityState),
+      0,
+    ) / state.cityIds.length
+  );
 }
 
 export const __play = play;
@@ -416,40 +442,31 @@ describe.each(MAP_IDS)("simulation on the %s map", (mapId) => {
   });
 });
 
-// City policies (policies.ts), each turned on in every city. Measured at
-// tick 300, before the sharing bots start paying their spare coins into
-// civic projects (which would hide what a policy does to coins), and the
-// greedy river over a whole class period. Numbers in docs/IDLE-PROTOTYPE.md
-// "City policies".
+// City policies (policies.ts), each turned on in every city. Sharing classes
+// play 300 ticks, before they start paying their spare coins into civic
+// projects (which would hide what a policy does to coins). Coins are those at
+// the end; happiness, pollution and score are averages over the game. Numbers
+// in docs/IDLE-PROTOTYPE.md "City policies".
 describe.each(MAP_IDS)("city policies on the %s map", (mapId) => {
-  const average = (state: IdleState, value: (city: CityState) => number) =>
-    state.cityIds.reduce(
-      (sum, id) => sum + value(state.cities[id] as CityState),
-      0,
-    ) / state.cityIds.length;
-
   it("fishing limits keep a greedy class's river going far longer", () => {
-    const plain = play(greedy, 900, mapId);
-    const limited = play(greedy, 900, mapId, ["fishing-limits"]);
+    const plain = play(greedy, 450, mapId);
+    const limited = play(greedy, 450, mapId, ["fishing-limits"]);
     expect(plain.riverCollapsedAt).not.toBeNull();
-    expect(limited.riverCollapsedAt ?? 900).toBeGreaterThan(
-      (plain.riverCollapsedAt ?? 0) * 1.8,
+    expect(limited.riverCollapsedAt ?? 450).toBeGreaterThan(
+      (plain.riverCollapsedAt ?? 0) * 2.5,
     );
-  }, 60_000);
+  });
 
   it("a renewable subsidy cleans the air and river for coins", () => {
     const plain = play(sustainable, 300, mapId);
     const subsidy = play(sustainable, 300, mapId, ["renewable-subsidy"]);
-    const pollution = (s: IdleState) => average(s, (c) => c.pollution);
-    expect(pollution(subsidy.state)).toBeLessThan(pollution(plain.state));
-    expect(subsidy.state.commons.river.pollution).toBeLessThan(
-      plain.state.commons.river.pollution,
-    );
+    expect(subsidy.mean.pollution).toBeLessThan(plain.mean.pollution);
+    expect(subsidy.mean.riverPollution).toBeLessThan(plain.mean.riverPollution);
     expect(average(subsidy.state, (c) => c.coins)).toBeLessThan(
       average(plain.state, (c) => c.coins),
     );
     // Cleaner, not crippled.
-    expect(score(subsidy.state)).toBeGreaterThan(score(plain.state) * 0.8);
+    expect(subsidy.mean.score).toBeGreaterThan(plain.mean.score * 0.8);
   });
 
   it("high taxes bring more coins and less happiness than low taxes", () => {
@@ -458,17 +475,13 @@ describe.each(MAP_IDS)("city policies on the %s map", (mapId) => {
     expect(average(high.state, (c) => c.coins)).toBeGreaterThan(
       average(low.state, (c) => c.coins) * 1.5,
     );
-    expect(average(high.state, (c) => c.happiness)).toBeLessThan(
-      average(low.state, (c) => c.happiness) - 5,
-    );
+    expect(high.mean.happiness).toBeLessThan(low.mean.happiness - 5);
   });
 
   it("quiet nights make a calmer, happier city", () => {
     const plain = play(sustainable, 300, mapId);
     const quiet = play(sustainable, 300, mapId, ["quiet-nights"]);
-    expect(average(quiet.state, (c) => c.happiness)).toBeGreaterThan(
-      average(plain.state, (c) => c.happiness),
-    );
+    expect(quiet.mean.happiness).toBeGreaterThan(plain.mean.happiness);
   });
 });
 
@@ -498,12 +511,10 @@ describe.each(MAP_IDS)("a class period on the %s map", (mapId) => {
     expect(at(shared, 900).people.min).toBeGreaterThanOrEqual(
       at(shared, 450).people.min,
     );
-    // Grabbing empties the river inside the second season (the first
-    // before land unlocking kept greedy cities on their home land, away
-    // from most of the river), and the greedy class ends the period smaller
-    // and sadder.
+    // Grabbing empties the river inside the first season, and the greedy
+    // class ends the period smaller and sadder.
     expect(greedyGame.riverCollapsedAt).not.toBeNull();
-    expect(greedyGame.riverCollapsedAt ?? Infinity).toBeLessThan(300);
+    expect(greedyGame.riverCollapsedAt ?? Infinity).toBeLessThan(150);
     expect(at(greedyGame, 900).people.mean).toBeLessThan(
       at(shared, 900).people.mean / 2,
     );
@@ -544,8 +555,9 @@ describe.each(MAP_IDS)("civic projects on the %s map", (mapId) => {
 });
 
 // Research (docs/IDLE-PROTOTYPE.md §Research): the same sharing class,
-// studying Green growth or Heavy industry. Industry makes more, so it pays
-// for the water plant sooner; green keeps nature healthier.
+// studying Green growth or Heavy industry and the same civic ideas. Industry
+// makes more, so it pays for the water plant sooner; green keeps nature
+// healthier.
 describe.each(MAP_IDS)("research on the %s map", (mapId) => {
   const done = (state: IdleState, id: ProjectId) =>
     state.projects.find((p) => p.id === id && p.owner === null)
@@ -561,6 +573,13 @@ describe.each(MAP_IDS)("research on the %s map", (mapId) => {
       done(green.state, "water-treatment"),
     );
     expect(health(green.state)).toBeGreaterThan(health(industry.state) + 5);
+    // Both classes learned the same civic ideas, so the branch is the only
+    // difference between them.
+    const civic = (state: IdleState) =>
+      state.cityIds.map((id) =>
+        state.research[id]?.done.filter((r) => RESEARCH[r].branch === "civic"),
+      );
+    expect(civic(industry.state)).toEqual(civic(green.state));
     // Every city got past tier 1 of its branch within the period.
     for (const [game, idea] of [
       [green, "careful-harvest"],
@@ -572,12 +591,11 @@ describe.each(MAP_IDS)("research on the %s map", (mapId) => {
   });
 
   it("a class that saves for research reaches tier 3 in a class period", () => {
-    // 600 ticks: 20 minutes at ×1.
     for (const [path, top] of [
       [GREEN_PATH, "solar-power"],
       [INDUSTRY_PATH, "factories"],
     ] as const) {
-      const { state } = play(sharing(path, 3), 600, mapId);
+      const { state } = play(sharing(path, 3), 450, mapId);
       const learned = state.cityIds.filter((id) =>
         state.research[id]?.done.includes(top),
       );

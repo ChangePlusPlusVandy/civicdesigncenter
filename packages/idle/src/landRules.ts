@@ -1,18 +1,37 @@
 // Buying the next field of land early, and tapping a moment on the map
 // (docs/IDLE-PROTOTYPE.md §Land and §Moments).
 
-import { applyBundle } from "./economy.ts";
+import type { Bundle } from "./content.ts";
+import { applyBundle, mapOf, round3 } from "./economy.ts";
 import { nextField } from "./land.ts";
 import { MOMENTS, momentFor } from "./moments.ts";
 import type { CityState, IdleState, ReduceResult } from "./types.ts";
 
-// Pays for the city's next field of land and opens it.
-export function buyLand(state: IdleState, city: CityState): ReduceResult {
-  const next = nextField(city);
+// Pays for the city's next field of land and opens it. `field` names the one
+// the student saw, so that a teammate's tap or a field that just opened for
+// free never makes them buy the next, dearer one.
+export function buyLand(
+  state: IdleState,
+  city: CityState,
+  { field }: { field: number },
+): ReduceResult {
+  const next = nextField(mapOf(state), city);
   if (!next) {
     return {
       ok: false,
       error: { code: "NOT_ALLOWED", message: "All your land is open." },
+    };
+  }
+  if (field !== next.field) {
+    return {
+      ok: false,
+      error: {
+        code: "NOT_ALLOWED",
+        message:
+          field < next.field
+            ? "That land is already open."
+            : "Open the nearer field first.",
+      },
     };
   }
   if (city.coins < next.cost) {
@@ -52,12 +71,17 @@ export function tapMoment(
       error: { code: "NOT_FOUND", message: "That moment has passed." },
     };
   }
-  const reward = MOMENTS[moment.kind].reward;
+  const offered = MOMENTS[moment.kind].reward;
+  const paid = applyBundle(city, offered, 1);
+  // Storage may hold less than was offered; the log says what was gained.
+  const reward: Bundle = {};
+  if (offered.coins) reward.coins = round3(paid.coins - city.coins);
+  if (offered.food) reward.food = round3(paid.goods.food - city.goods.food);
   return {
     ok: true,
     state: {
       ...state,
-      cities: { ...state.cities, [city.id]: applyBundle(city, reward, 1) },
+      cities: { ...state.cities, [city.id]: paid },
       moments: { ...state.moments, [city.id]: moment.startTick },
     },
     events: [
