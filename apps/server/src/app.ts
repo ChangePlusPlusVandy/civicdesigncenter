@@ -5,6 +5,7 @@ import { ENGINE_VERSION } from "@cs/engine";
 import type { HealthResponse } from "@cs/shared";
 import { cors, parseCorsOrigins, type OriginCheck } from "./cors.ts";
 import { jsonErrors } from "./http-error.ts";
+import { securityHeaders } from "./security-headers.ts";
 import type { Sandbox } from "./sandbox/index.ts";
 
 type AppOptions = {
@@ -16,6 +17,9 @@ type AppOptions = {
   main?: { auth: RequestHandler; api: Router };
   // Browser origins allowed by CORS (ARCH-062). Defaults to CORS_ORIGINS.
   isAllowedOrigin?: OriginCheck;
+  // Send Strict-Transport-Security over HTTPS (ARCH-065). Defaults to
+  // NODE_ENV=production.
+  hsts?: boolean;
 };
 
 export function createApp({
@@ -23,12 +27,15 @@ export function createApp({
   sandbox,
   main,
   isAllowedOrigin = parseCorsOrigins(process.env.CORS_ORIGINS),
+  hsts = process.env.NODE_ENV === "production",
 }: AppOptions = {}) {
   const app = express();
   app.disable("x-powered-by");
   // The deployed server is reached through a proxy on its own host
-  // (deploy/droplet), so X-Forwarded-For counts only from a private address.
+  // (deploy/droplet), so X-Forwarded-For counts only from a private address
+  // (ARCH-066).
   app.set("trust proxy", "loopback, linklocal, uniquelocal");
+  app.use(securityHeaders({ hsts }));
   app.use(cors(isAllowedOrigin));
   if (main) {
     // Before express.json(): both read their own request bodies.
@@ -65,7 +72,9 @@ export function createApp({
     app.use(express.static(webDist));
     // SPA fallback: client-side routes get index.html; /api and /socket.io are left alone.
     app.get(/^(?!\/(?:api|socket\.io)(?:\/|$)).*/, (_req, res) => {
-      res.sendFile(indexHtml);
+      // With `root`, send checks only "index.html" for dotfiles, so a checkout
+      // under a dot-directory (such as ~/.cache/) is still served.
+      res.sendFile(path.basename(indexHtml), { root: webDist });
     });
   }
 
