@@ -8,7 +8,7 @@ import type { Act } from "../useNotices";
 import type { Live } from "../useRoom";
 import { clampBid } from "./bids";
 import { Blocked, Stepper } from "./controls";
-import { giftTarget, giftsByRound, newGifts } from "./gifts";
+import { giftTarget, giftsByRound, newGifts, noGiftTarget } from "./gifts";
 import { blocked, type Situation } from "./rules";
 
 const what = (scenario: Scenario, g: Pick<Gift, "resource" | "amount">) =>
@@ -37,7 +37,7 @@ export function GiftPanel({
   const limits = { min: 1, max: held };
   // The stock can drop under the amount while the form is open.
   const amount = clampBid(wanted, limits);
-  const reason = blocked("giftResource", now);
+  const reason = blocked("giftResource", now) ?? noGiftTarget(others);
 
   return (
     <div className="grid items-start gap-3 md:grid-cols-2">

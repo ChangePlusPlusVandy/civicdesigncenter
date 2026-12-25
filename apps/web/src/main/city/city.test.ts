@@ -12,7 +12,7 @@ import {
 import { ScenarioSchema } from "@cs/shared";
 import lc2 from "../../../../../scenarios/lc2-default.json";
 import { clampBid, overCommitted, shownBid, stepBid } from "./bids";
-import { giftTarget, giftsByRound, newGifts } from "./gifts";
+import { giftTarget, giftsByRound, newGifts, noGiftTarget } from "./gifts";
 import { roundRows } from "./report";
 import { blocked, freeWorkers, shortBy } from "./rules";
 import { contentOf, targetTiles } from "./tiles";
@@ -227,5 +227,10 @@ describe("gifts (REQ-025, REQ-026)", () => {
     // The player was moved into the picked city: it left the list.
     expect(giftTarget(others, "red")).toBe("blue");
     expect(giftTarget([], "red")).toBe("");
+  });
+
+  it("blocks giving when the scenario has no other city", () => {
+    expect(noGiftTarget([])).toBe("There's no other city to give to.");
+    expect(noGiftTarget([{ id: "blue" }])).toBeNull();
   });
 });

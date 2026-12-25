@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RouteErrorBoundary } from "@/components/ErrorBoundary";
 import { HomePage } from "@/pages/HomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
@@ -29,7 +29,7 @@ const SandboxRoutes = lazy(() => import("@/sandbox/SandboxRoutes"));
 function App() {
   return (
     <BrowserRouter>
-      <ErrorBoundary>
+      <RouteErrorBoundary>
         <Suspense fallback={null}>
           <Routes>
             <Route path="city/:code" element={<CityPage />} />
@@ -46,7 +46,7 @@ function App() {
             </Route>
           </Routes>
         </Suspense>
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     </BrowserRouter>
   );
 }

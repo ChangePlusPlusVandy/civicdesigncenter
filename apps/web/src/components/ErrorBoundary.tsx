@@ -1,22 +1,38 @@
 import { Component, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
-type State = { failed: boolean };
+type Props = { children: ReactNode; resetKey?: string };
+type State = { failed: boolean; resetKey?: string };
 
 // Without this, a screen that throws while rendering, or a game screen whose
 // code can't be downloaded (an old tab after a new release), leaves a blank
 // page. A reload fetches the current code and reconnects; the server then
 // sends the full state again (REQ-105, ARCH-021). React logs the error.
-export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
-  state: State = { failed: false };
+// A new `resetKey` (the route) clears the error, so Back or a link leaves the
+// crashed screen instead of showing this one on every page until a reload.
+export class ErrorBoundary extends Component<Props, State> {
+  state: State = { failed: false, resetKey: this.props.resetKey };
 
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromError(): Partial<State> {
     return { failed: true };
+  }
+
+  static getDerivedStateFromProps(props: Props, state: State): State | null {
+    return props.resetKey === state.resetKey
+      ? null
+      : { failed: false, resetKey: props.resetKey };
   }
 
   render() {
     return this.state.failed ? <ErrorScreen /> : this.props.children;
   }
+}
+
+// Mounted above the routes, so it must sit inside the router.
+export function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
 }
 
 export function ErrorScreen() {

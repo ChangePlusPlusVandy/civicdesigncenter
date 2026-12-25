@@ -27,4 +27,20 @@ describe("ErrorBoundary (REQ-105)", () => {
     expect(html).toMatch(/<button[^>]*>Reload<\/button>/);
     expect(html).not.toContain("the game");
   });
+
+  it("clears the error when the route changes, so Back and links work", () => {
+    const crashed = { failed: true, resetKey: "/city/ABCD" };
+    const props = (resetKey: string) => ({ children: null, resetKey });
+    // A re-render on the same page keeps the error screen.
+    expect(
+      ErrorBoundary.getDerivedStateFromProps(props("/city/ABCD"), crashed),
+    ).toBeNull();
+    // Another page renders its own screen again.
+    expect(ErrorBoundary.getDerivedStateFromProps(props("/"), crashed)).toEqual(
+      {
+        failed: false,
+        resetKey: "/",
+      },
+    );
+  });
 });

@@ -22,3 +22,8 @@ export function giftsByRound(
 // option, the one the select shows (REQ-025).
 export const giftTarget = (others: { id: string }[], picked: string): string =>
   others.some((c) => c.id === picked) ? picked : (others[0]?.id ?? "");
+
+// A scenario may have a single city (ScenarioSchema allows it). Then there is
+// nobody to give to, and sending would only be rejected as UNKNOWN_CITY.
+export const noGiftTarget = (others: { id: string }[]): string | null =>
+  others.length === 0 ? "There's no other city to give to." : null;
