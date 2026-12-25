@@ -56,7 +56,8 @@ Out of scope:
 - REQ-011: The form MUST accept a username of 2–24 characters, unique within
   the game and passing a profanity filter (server-side, #24).
 - REQ-012: On success the client MUST store the player token in
-  `localStorage` and open the city view.
+  `localStorage`, show the player's PIN (REQ-013), and then open the city
+  view.
 - REQ-013: On first join the server MUST issue the player a random PIN
   (ARCH-030). A player MUST be able to re-join the same game with the same
   username and PIN.
