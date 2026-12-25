@@ -123,7 +123,9 @@ LC2's player screen: only the trading, for a student's own device.
   show a closing card with whole-class totals from its projection: the round
   reached, buildings running, gifts given, people and pollution in all cities,
   what nature has left of each resource against the start, and why the game
-  ended if nature ran out. It MUST NOT rank or name cities (§1: no win state).
+  ended if nature ran out. It MUST NOT rank or name cities (§1: no win state). It takes the place of
+  the auction results and the nature box, so it covers no city's stats and no
+  gift (REQ-032).
   The card rises in after the title card only when the game ended while the
   page was open; a page opened after the end shows it at once, without
   movement.

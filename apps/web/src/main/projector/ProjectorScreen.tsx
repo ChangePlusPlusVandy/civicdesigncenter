@@ -109,22 +109,29 @@ export function ProjectorScreen({
         />
         <div className="flex min-h-0 flex-col gap-[0.8em]">
           <Cities live={live} changes={next.changes} />
-          <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
-            {showLots ? (
-              <Lots live={live} />
-            ) : (
-              <Results live={live} afterCard={sawLots} />
-            )}
-            <div className="flex min-h-0 flex-col gap-[0.8em]">
-              <Nature live={live} />
+          {state.phase === "ended" ? (
+            // The closing card takes the place of the auction results and
+            // the nature box, whose totals it shows; who gave to whom stays
+            // below it (REQ-032, REQ-038).
+            <div className="flex min-h-0 flex-1 flex-col gap-[0.8em]">
+              <FinaleCard scenario={scenario} state={state} rise={sawPlay} />
               <Gifts live={live} />
             </div>
-          </div>
+          ) : (
+            <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
+              {showLots ? (
+                <Lots live={live} />
+              ) : (
+                <Results live={live} afterCard={sawLots} />
+              )}
+              <div className="flex min-h-0 flex-col gap-[0.8em]">
+                <Nature live={live} />
+                <Gifts live={live} />
+              </div>
+            </div>
+          )}
         </div>
       </div>
-      {state.phase === "ended" ? (
-        <FinaleCard scenario={scenario} state={state} rise={sawPlay} />
-      ) : null}
       <PhaseCard state={state} sound />
     </main>
   );

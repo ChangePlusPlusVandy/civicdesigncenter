@@ -148,11 +148,21 @@ describe("closing card on the projector (REQ-038)", () => {
   });
 
   it("waits for the title card, then rises in, when the game ends while the page is open", () => {
-    expect(
-      renderToStaticMarkup(
-        <FinaleCard scenario={scenario} state={finished(end)} rise />,
-      ),
-    ).toBe("");
+    // Its place is kept, hidden, so nothing jumps when it rises in.
+    const html = renderToStaticMarkup(
+      <FinaleCard scenario={scenario} state={finished(end)} rise />,
+    );
+    expect(html).toMatch(/^<section[^>]*class="[^"]*\binvisible\b/);
+    expect(html).not.toContain("animate-finale-in");
+  });
+
+  it("takes the place of the results and nature, and keeps the gift list in view", () => {
+    const html = screen(finished(end));
+    expect(card(html)).not.toContain("absolute");
+    expect(html).toContain('aria-label="Gifts"');
+    expect(html).toMatch(/gave(<!-- -->)? to/);
+    expect(html).not.toContain('aria-label="Nature"');
+    expect(html).not.toContain('aria-label="Auction results"');
   });
 
   it("says nature ran out when that ended the game", () => {
