@@ -3,7 +3,14 @@ import { Eye, EyeOff, Trash2 } from "lucide-react";
 import type { LotResult } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
-import { buildingName, cityName, cityOf, icon, resourceName } from "../../look";
+import {
+  buildingName,
+  cityName,
+  cityOf,
+  icon,
+  num,
+  resourceName,
+} from "../../look";
 import { CityDot, Confirm, Panel, Select } from "../../ui";
 import { bidOutcome, isRunning } from "./round";
 import type { TabProps } from "./types";
@@ -94,7 +101,7 @@ export function AuctionTab({
                         </ul>
                         {result?.result === "tie" ? (
                           <span className="mt-1 block font-semibold text-accent-foreground">
-                            Tie: nobody wins, each pays {result.cost}
+                            Tie: nobody wins, each pays {num(result.cost)}
                           </span>
                         ) : null}
                       </>
@@ -169,7 +176,7 @@ function Bid({
       <CityDot color={cityOf(scenario, city)?.color} />
       <span className={wins || ties ? "font-semibold" : undefined}>
         {cityName(scenario, city)}{" "}
-        <span className="tabular-nums">{amount}</span>
+        <span className="tabular-nums">{num(amount)}</span>
       </span>
       {wins ? (
         <span className="font-semibold text-positive">wins</span>
@@ -193,7 +200,7 @@ function Result({
       return (
         <span className="flex items-center gap-1.5">
           <CityDot color={cityOf(scenario, r.city)?.color} />
-          {cityName(scenario, r.city)} won it for {r.amount} {resource}
+          {cityName(scenario, r.city)} won it for {num(r.amount)} {resource}
         </span>
       );
     case "tie":
@@ -201,7 +208,7 @@ function Result({
         <span>
           Tie between{" "}
           {r.tiedCities.map((id) => cityName(scenario, id)).join(" and ")}. Each
-          paid {r.cost} {resource}.
+          paid {num(r.cost)} {resource}.
         </span>
       );
     case "no_bids":
