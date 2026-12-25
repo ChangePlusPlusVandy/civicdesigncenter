@@ -1,4 +1,5 @@
 import type { Phase, ProjectorProjection } from "@cs/engine";
+import { num } from "../look";
 
 // What the round's resolution changed in each city, for the projector's
 // change chips (REQ-038). Only the public numbers the projector already shows
@@ -69,5 +70,6 @@ export function nextCue(cue: ResolveCue, { phase, cities }: Seen): ResolveCue {
   return { phase, cities, changes };
 }
 
-// "+3" or "−2", with a true minus sign.
-export const signed = (n: number) => (n > 0 ? `+${n}` : `\u2212${-n}`);
+// "+3" or "−2,400", with a true minus sign.
+export const signed = (n: number) =>
+  n > 0 ? `+${num(n)}` : `\u2212${num(-n)}`;
