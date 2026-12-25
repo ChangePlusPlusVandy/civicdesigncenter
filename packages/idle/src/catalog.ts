@@ -20,11 +20,20 @@ import {
   type PolicyId,
 } from "./content.ts";
 import { CITY_IDS, type CommonsId } from "./map.ts";
+import { isPlainText } from "./text.ts";
 
 // Bumped whenever a payload's shape changes (EVT-010).
 export const SCHEMA_VERSION = 1;
 
-const id = z.string().min(1).max(64);
+const id = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((value) => isPlainText(value));
+const reflectionText = z
+  .string()
+  .max(REFLECTION_MAX_LENGTH)
+  .refine((value) => isPlainText(value, true));
 const count = z.int().nonnegative();
 const amount = z.number().nonnegative();
 const good = z.enum(GOODS);
@@ -110,7 +119,7 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
     "reflect",
     z.strictObject({
       season: z.int().positive(),
-      text: z.string().max(REFLECTION_MAX_LENGTH),
+      text: reflectionText,
     }),
   ),
   bare("start"),
@@ -197,7 +206,7 @@ export const EVENT_SCHEMAS = {
   }),
   "reflection.submitted": z.strictObject({
     season: z.int().positive(),
-    text: z.string().min(1).max(REFLECTION_MAX_LENGTH),
+    text: reflectionText.min(1),
   }),
   "teacher.player_moved": z.strictObject({
     playerId: id,

@@ -1,10 +1,15 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { POLICIES } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
 import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
+import { FinaleCard } from "@/sandbox/game/FinaleCard";
+import { MeetingCard } from "@/sandbox/game/MeetingCard";
+import { SeasonCard } from "@/sandbox/game/SeasonCard";
+import { tourCaption } from "@/sandbox/game/tour";
+import { useTour } from "@/sandbox/game/useTour";
 import { useGame } from "@/sandbox/game/useGame";
 import { cn } from "@/lib/utils";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
@@ -23,6 +28,12 @@ export function ProjectorPage() {
     [code],
   );
   const { state, error } = useGame(auth);
+  const visiting = useTour(state?.cities ?? [], state?.phase === "running");
+  // Whether this page saw the game before it ended (for the finale's fanfare).
+  const [sawPlay, setSawPlay] = useState(false);
+  useEffect(() => {
+    if (state && state.phase !== "ended") setSawPlay(true);
+  }, [state]);
 
   if (error) {
     return (
@@ -43,7 +54,7 @@ export function ProjectorPage() {
   const joinHost = `${window.location.host}/sandbox/join`;
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
+    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
       <div className="absolute inset-y-0 left-0 right-[26rem]">
         <WebGLBoundary>
           <Suspense fallback={null}>
@@ -53,11 +64,47 @@ export function ProjectorPage() {
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
+              beat={state.season}
+              season={state.season}
+              finale={state.phase === "ended"}
+              visit={visiting?.id ?? null}
             />
           </Suspense>
         </WebGLBoundary>
+        <SeasonCard
+          season={state.season}
+          results={state.meetingResults}
+          sound
+        />
+        <MeetingCard ballot={state.meeting?.policyIds ?? null} />
+        {state.phase === "ended" ? (
+          <FinaleCard
+            season={state.season}
+            boards={state.leaderboards}
+            cities={state.cities}
+            fanfare={sawPlay}
+          />
+        ) : null}
+        {visiting ? (
+          <p
+            key={visiting.id}
+            className={cn(
+              panel,
+              "animate-toast-in absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-3 px-5 py-2.5 text-xl font-semibold whitespace-nowrap",
+            )}
+          >
+            <span
+              className="size-3.5 rounded-full"
+              style={{ background: visiting.color }}
+              aria-hidden="true"
+            />
+            {tourCaption(visiting)}
+          </p>
+        ) : null}
         <div className={cn(panel, "absolute left-4 top-4 px-5 py-3")}>
-          <p className="font-semibold text-3xl tracking-tight">City Settlers</p>
+          <h1 className="font-semibold text-3xl tracking-tight">
+            City Settlers
+          </h1>
           <p className="text-lg font-semibold text-muted-foreground">
             Season {state.season} · Day {state.tick}
             {state.phase === "paused"
@@ -170,9 +217,9 @@ export function ProjectorPage() {
 
         <section>
           <h2 className="mb-2 text-lg font-semibold">Leaderboards</h2>
-          <Leaderboards game={state} />
+          <Leaderboards game={state} level={3} />
         </section>
       </aside>
-    </div>
+    </main>
   );
 }

@@ -22,7 +22,10 @@ import type {
 // state (ARCH-023). Every projection except the teacher's is built field by
 // field from an allow-list, so sealed bids (ARCH-024) and anything added later
 // stay out of the other audiences' projections until a projection names them.
-// Each projection is a fresh copy and never shares objects with `state`.
+// A projection is a new top-level object whose leaves may be `state`'s own
+// objects: the engine never mutates a state (reduce.ts) and nothing mutates a
+// projection, so copying them would only cost time on every broadcast. What a
+// client receives is the projection serialized as JSON, unchanged by this.
 
 export type TeacherProjection = { audience: "teacher" } & GameState;
 
@@ -83,22 +86,13 @@ export type TeamProjection = Progress & {
   gifts: Gift[];
 };
 
-// The same data as `team`. No screen uses it: the trade view reads the
-// team projection (ARCH-027).
-export type PlayerProjection = Omit<TeamProjection, "audience"> & {
-  audience: "player";
-};
-
 export type Projection =
-  TeacherProjection | ProjectorProjection | TeamProjection | PlayerProjection;
+  TeacherProjection | ProjectorProjection | TeamProjection;
 
 type ProjectionFor<A extends Audience> = Extract<
   Projection,
   { audience: A["kind"] }
 >;
-
-// GameState is plain JSON (types.ts), so a JSON round trip copies it.
-const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 export function project<A extends Audience>(
   scenario: Scenario,
@@ -113,9 +107,9 @@ export function project(
   switch (audience.kind) {
     case "teacher":
       // Full state, including every sealed bid (ARCH-024).
-      return { audience: "teacher", ...copy(state) };
+      return { audience: "teacher", ...state };
     case "projector":
-      return copy({
+      return {
         audience: "projector",
         ...progress(state),
         cities: Object.fromEntries(
@@ -127,14 +121,13 @@ export function project(
         features: state.features,
         buildings: state.buildings.filter((b) => b.cell),
         gifts: state.gifts.map(({ round, from, to }) => ({ round, from, to })),
-      });
+      };
     case "team":
-    case "player":
-      return copy({
-        audience: audience.kind,
+      return {
+        audience: "team",
         ...progress(state),
         ...cityView(scenario, state, audience.cityId),
-      });
+      };
   }
 }
 
@@ -222,13 +215,13 @@ export function forecast(
     const def = buildingDef(scenario, b.type)!;
     const draws = Object.entries(def.adjacency?.draws ?? {});
     const fed = usableFeatures(scenario, def, b.cell).some((id) =>
-      draws.every(([k, n]) => (state.features[id]!.stocks[k] ?? 0) >= n),
+      draws.every(([k, n]) => (own(state.features[id]!.stocks, k) ?? 0) >= n),
     );
     if (def.adjacency?.required && !fed) continue;
     const { inputs, outputs } = production(def, fed);
     for (const [k, n] of Object.entries(inputs)) change[k]! -= n;
     for (const [k, n] of Object.entries(outputs)) {
-      change[k] = (change[k] ?? 0) + n;
+      change[k] = (own(change, k) ?? 0) + n;
     }
   }
   if (change.food !== undefined) {

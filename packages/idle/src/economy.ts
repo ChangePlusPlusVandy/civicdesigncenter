@@ -11,6 +11,7 @@ import {
   MARKET,
   MAX_LEVEL,
   STORAGE_CAP,
+  TRADE,
   UPGRADE_COPPER,
   UPGRADE_COST_FACTOR,
   type BuildableKind,
@@ -19,7 +20,13 @@ import {
   type Good,
 } from "./content.ts";
 import { getMap, type CommonsId, type GameMap } from "./map.ts";
-import type { Building, CityState, IdleState, RuleError } from "./types.ts";
+import type {
+  Building,
+  CityState,
+  IdleState,
+  RuleError,
+  TradeOffer,
+} from "./types.ts";
 
 // Rounds to 3 decimals so fractional production adds up the same everywhere.
 export function round3(value: number): number {
@@ -317,20 +324,42 @@ export function targetHappiness(state: IdleState, city: CityState): number {
   return Math.min(Math.max(total, 0), 100);
 }
 
-// Today's buy and sell prices for a good. Scarce goods cost more; the fee
-// between buy and sell goes away under Free Trade.
+// Per-unit buy and sell prices for an order of `amount` when the market holds
+// `stock`. Scarce goods cost more; the fee between buy and sell goes away
+// under Free Trade. A buy is priced at the stock it leaves behind and a sale
+// at the stock it makes, so buying and then selling straight back (or the
+// other way round) never earns coins. Whole units of stock only, so the
+// browser, which sees the stock rounded down, quotes what the server charges.
+export function marketQuote(
+  stock: number,
+  good: Good,
+  amount: number,
+  freeTrade: boolean,
+): { buy: number; sell: number } {
+  const whole = Math.floor(stock);
+  const unitPrice = (level: number) =>
+    MARKET.base[good] *
+    Math.min(Math.max(Math.sqrt(MARKET.target / Math.max(level, 1)), 0.4), 3);
+  const fee = freeTrade ? 0 : MARKET.fee;
+  return {
+    buy: Math.max(Math.ceil(unitPrice(whole - amount) * (1 + fee)), 1),
+    sell: Math.max(Math.floor(unitPrice(whole + amount) * (1 - fee)), 1),
+  };
+}
+
+// Today's per-unit buy and sell prices for an order of `amount` (one unit by
+// default) of a good.
 export function marketPrice(
   state: IdleState,
   good: Good,
+  amount = 1,
 ): { buy: number; sell: number } {
-  const stock = Math.max(state.market[good], 1);
-  const scarcity = Math.min(Math.max(Math.sqrt(MARKET.target / stock), 0.4), 3);
-  const price = MARKET.base[good] * scarcity;
-  const fee = state.policies.includes("free-trade") ? 0 : MARKET.fee;
-  return {
-    buy: Math.max(Math.ceil(price * (1 + fee)), 1),
-    sell: Math.max(Math.floor(price * (1 - fee)), 1),
-  };
+  return marketQuote(
+    state.market[good],
+    good,
+    amount,
+    state.policies.includes("free-trade"),
+  );
 }
 
 // How healthy the river or a woods is, from 0 to 100: how full its stocks are,
@@ -405,4 +434,35 @@ export function placementProblem(
     };
   }
   return null;
+}
+
+// Closes an open offer: it moves to the end, so closed offers sit in the
+// order they closed, and only each city's newest closed offers are kept.
+// The log holds every offer, so state stays the same size however long a
+// class trades.
+export function closeOffer(
+  offers: TradeOffer[],
+  id: string,
+  status: Exclude<TradeOffer["status"], "open">,
+): TradeOffer[] {
+  const offer = offers.find((o) => o.id === id);
+  if (!offer) return offers;
+  const next = [...offers.filter((o) => o.id !== id), { ...offer, status }];
+  // Newest first: a closed offer stays while it is one of the newest
+  // closed offers of either city in it.
+  const seen = new Map<string, number>();
+  const keep = new Set<TradeOffer>();
+  for (const o of [...next].reverse()) {
+    if (o.status === "open") {
+      keep.add(o);
+      continue;
+    }
+    const from = seen.get(o.from) ?? 0;
+    const to = seen.get(o.to) ?? 0;
+    if (from < TRADE.keepClosedPerCity || to < TRADE.keepClosedPerCity)
+      keep.add(o);
+    seen.set(o.from, from + 1);
+    seen.set(o.to, to + 1);
+  }
+  return next.filter((o) => keep.has(o));
 }

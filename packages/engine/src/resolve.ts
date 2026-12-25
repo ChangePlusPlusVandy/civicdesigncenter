@@ -5,8 +5,10 @@
 
 import type { BuildingDef, FeatureDef, Scenario } from "@cs/shared";
 import { applyEvent } from "./apply.ts";
+import { own } from "./result.ts";
 import { buildingDef, mapOf, usableFeatures } from "./build.ts";
 import { neighbours } from "./map.ts";
+import { isStat } from "./teacher.ts";
 import type {
   Amounts,
   BuildingState,
@@ -86,7 +88,7 @@ function runBuilding(
     };
   };
 
-  const workers = (employed[building.city] ?? 0) + def.workers;
+  const workers = (own(employed, building.city) ?? 0) + def.workers;
   if (workers > city.stats.population) return skip("no_workers");
   if (!covers(city.resources, def.upkeep)) return skip("upkeep");
 
@@ -100,9 +102,13 @@ function runBuilding(
 
   employed[building.city] = workers;
   const { inputs, outputs } = production(def, feature !== null);
-  // A building can lower pollution, but not below 0 (RULE-041).
-  if (outputs.pollution !== undefined) {
-    outputs.pollution = Math.max(outputs.pollution, -city.stats.pollution);
+  // A negative output takes at most what the city has left after upkeep, so
+  // nothing goes below 0 (RULE-040, RULE-041, RULE-081). The event records
+  // what was applied, so replay matches.
+  for (const [id, n] of Object.entries(outputs)) {
+    if (n >= 0) continue;
+    const have = Math.max(0, amountOf(city, id) - (inputs[id] ?? 0));
+    outputs[id] = Math.max(n, 0 - have);
   }
   const natureBefore = feature ? { ...state.features[feature]!.stocks } : {};
   const natureAfter = { ...natureBefore };
@@ -196,20 +202,28 @@ function cityStats(
   };
 }
 
-// RULE-063: when people leave, the newest running buildings stop first.
+// RULE-063: when people leave, the most recently acquired running buildings
+// stop first, newest to oldest, until the rest fit. Buildings are kept in the
+// order they were acquired. One with no workers always fits.
 export function overstaffed(
   scenario: Scenario,
   state: GameState,
   city: string,
   population: number,
 ): string[] {
-  let used = 0;
+  const running = state.buildings
+    .filter((b) => b.city === city && b.running)
+    .map((b) => ({
+      id: b.id,
+      workers: buildingDef(scenario, b.type)!.workers,
+    }));
+  let used = running.reduce((sum, b) => sum + b.workers, 0);
   const stopped: string[] = [];
-  for (const b of state.buildings) {
-    if (b.city !== city || !b.running) continue;
-    const { workers } = buildingDef(scenario, b.type)!;
-    if (used + workers > population) stopped.push(b.id);
-    else used += workers;
+  for (const b of running.reverse()) {
+    if (used <= population) break;
+    if (b.workers === 0) continue;
+    stopped.push(b.id);
+    used -= b.workers;
   }
   return stopped;
 }
@@ -251,7 +265,10 @@ function regrow(
   }
   for (const [id, factor] of Object.entries(factors)) {
     // The nudge keeps 30 × 1.1 from landing on 32.99….
-    stocks[id] = Math.max(0, Math.floor((stocks[id] ?? 0) * factor + 1e-9));
+    stocks[id] = Math.max(
+      0,
+      Math.floor((own(stocks, id) ?? 0) * factor + 1e-9),
+    );
   }
 
   const spill: Record<string, number> = {};
@@ -282,7 +299,7 @@ export function regrowthFactors(
       for (const p of rule.penalties) {
         switch (p.kind) {
           case "stock":
-            factor -= p.perUnit * (stocks[p.stock] ?? 0);
+            factor -= p.perUnit * (own(stocks, p.stock) ?? 0);
             break;
           case "city-pollution":
             if (cityPollution > p.above) {
@@ -290,7 +307,7 @@ export function regrowthFactors(
             }
             break;
           case "low-stock":
-            if ((stocks[p.stock] ?? 0) < p.below) factor = rule.min;
+            if ((own(stocks, p.stock) ?? 0) < p.below) factor = rule.min;
             break;
         }
       }
@@ -331,16 +348,21 @@ function snapshot(state: GameState): GameEvent {
   };
 }
 
+// A resource or a stat; the two never share an id (scenario.ts).
+function amountOf(city: CityState, key: string): number {
+  return isStat(key) ? city.stats[key] : (city.resources[key] ?? 0);
+}
+
 function summary(city: CityState): CitySummary {
   return { resources: { ...city.resources }, ...city.stats };
 }
 
 function covers(have: Amounts, need: Amounts): boolean {
-  return Object.entries(need).every(([id, n]) => (have[id] ?? 0) >= n);
+  return Object.entries(need).every(([id, n]) => (own(have, id) ?? 0) >= n);
 }
 
 function addInto(target: Amounts, amounts: Amounts, sign: 1 | -1): void {
   for (const [id, n] of Object.entries(amounts)) {
-    target[id] = (target[id] ?? 0) + sign * n;
+    target[id] = (own(target, id) ?? 0) + sign * n;
   }
 }

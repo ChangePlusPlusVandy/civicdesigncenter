@@ -1,4 +1,5 @@
 import { isStat } from "./teacher.ts";
+import { own } from "./result.ts";
 import type {
   BuildingState,
   CityState,
@@ -48,6 +49,8 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
         paused: false,
         endReason: event.payload.reason,
         phaseStartedAt: event.payload.at,
+        // Ending is a phase change too, so ready clears (RULE-052).
+        cities: mapValues(state.cities, (c) => ({ ...c, ready: false })),
       };
     case "trade.gift_sent": {
       const { fromTeam, toTeam, resource, amount } = event.payload;
@@ -294,7 +297,7 @@ function withResource(
     ...city,
     resources: {
       ...city.resources,
-      [resource]: (city.resources[resource] ?? 0) + delta,
+      [resource]: (own(city.resources, resource) ?? 0) + delta,
     },
   };
 }
