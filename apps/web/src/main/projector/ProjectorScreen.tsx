@@ -24,7 +24,8 @@ type Props = { live: Live<ProjectorProjection> };
 
 // The class's shared screen (REQ-030 – REQ-033). Everything is sized in em
 // from one font size that follows the window, so it fills any projector
-// without scrolling. It has no controls.
+// without scrolling. It has no controls. The floor keeps its smallest text
+// (0.8em) at 12 px on an iPad; a portrait screen puts the map on top.
 export function ProjectorScreen({
   live,
   connected,
@@ -48,7 +49,7 @@ export function ProjectorScreen({
   const [sawPlay, setSawPlay] = useState(state.phase !== "ended");
   if (state.phase !== "ended" && !sawPlay) setSawPlay(true);
   return (
-    <main className="relative flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
+    <main className="relative flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(15px,min(2.1vh,1.25vw),40px)] leading-[1.4] portrait:text-[clamp(15px,min(1.5vh,2vw),40px)]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
         <div>
           <p className="text-muted-foreground">
@@ -99,12 +100,12 @@ export function ProjectorScreen({
           </p>
         ) : null}
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-[0.8em]">
+      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-[0.8em] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_auto]">
         <MapView
           scenario={scenario}
           buildings={state.buildings}
           showCityNames
-          className="h-full max-w-[52vw]"
+          className="h-full max-w-[52vw] portrait:max-w-full portrait:justify-self-center"
         />
         <div className="flex min-h-0 flex-col gap-[0.8em]">
           <Cities live={live} changes={next.changes} />

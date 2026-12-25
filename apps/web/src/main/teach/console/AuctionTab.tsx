@@ -102,7 +102,7 @@ export function AuctionTab({
                   </span>
                   <Button
                     variant="ghost"
-                    className="px-3 text-muted-foreground"
+                    className="px-3 text-muted-foreground pointer-coarse:w-11"
                     disabled={!editable}
                     aria-label={`Take ${buildingName(scenario, lot.buildingType)} out of the auction`}
                     onClick={() => setRemoving(lot.id)}

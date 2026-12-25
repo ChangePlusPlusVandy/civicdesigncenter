@@ -80,6 +80,7 @@ Run from the repository root:
 - `npm start` — run the built server (set `NODE_ENV=production` to also serve the client)
 - `npm test` — run all tests (Vitest)
 - `npm run test:e2e` — browser tests with Playwright, also run in CI (run `npx playwright install chromium` once)
+- `npm run test:e2e:devices` — every main-game screen on iPad, Chromebook and phone sizes (REQ-101); slow, so not in CI
 - `npm run bots -- --create --players 30` — simulate a class in the sandbox prototype
 - `npm run load-test -- --players 30` — play the main game with a full class against a running server and measure it (`--url` and `--invite` for staging)
 - `npm run typecheck` — type-check every workspace

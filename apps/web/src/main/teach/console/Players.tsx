@@ -234,7 +234,7 @@ function PlayerRow({
           type="button"
           onClick={onManage}
           aria-label={`Manage ${player.username}`}
-          className="grid size-10 shrink-0 place-items-center rounded-xl text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-10 shrink-0 place-items-center pointer-coarse:size-11 rounded-xl text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
         >
           <EllipsisVertical className="size-4" aria-hidden="true" />
         </button>
@@ -312,7 +312,7 @@ function ManagePlayer({
               maxLength={24}
               autoComplete="off"
               onChange={(e) => setName(e.target.value)}
-              className="h-10 text-sm"
+              className="h-10 text-sm pointer-coarse:h-11 pointer-coarse:text-base"
             />
             <Button
               type="submit"
