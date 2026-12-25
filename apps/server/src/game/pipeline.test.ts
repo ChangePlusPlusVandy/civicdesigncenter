@@ -1,4 +1,4 @@
-// Walking skeleton (#19), end to end over real sockets and an in-memory
+// One action, end to end over real sockets and an in-memory
 // database: a player's gift goes socket -> engine -> DB transaction ->
 // broadcast, and the projector receives the new projection (ARCHITECTURE §4,
 // §5).
@@ -200,7 +200,7 @@ describe("projector sign-in (ARCH-036)", () => {
   });
 });
 
-describe("one action end to end (#19)", () => {
+describe("one action end to end", () => {
   it("gift -> engine -> events + snapshot -> projector projection", async () => {
     const projector = join(projectorAuth());
     const red = join({ token: seat("red").token });

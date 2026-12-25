@@ -102,26 +102,17 @@ html {
   animation: float-up 1.4s ease-out forwards;
 }
 
-/* The main game's phase card (REQ-038): rises and settles in. It never
-   fades, so its text keeps full contrast the whole time it shows; the card
-   simply goes when its time is up. */
-@keyframes phase-card {
+/* TitleCard.tsx: rises and settles in. It never fades, so its text keeps full
+   contrast the whole time it shows; the card simply goes when its time is
+   up. */
+@keyframes title-card {
   from {
     transform: translateY(18px) scale(0.94);
   }
-  22% {
-    transform: none;
-  }
 }
 
-@utility animate-phase-card {
-  animation: phase-card 2.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-phase-card {
-    animation: none;
-  }
+@utility animate-title-card {
+  animation: title-card 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* The projector's auction results, revealed one row at a time (REQ-038): a
@@ -139,13 +130,7 @@ html {
 
 @utility animate-row-reveal {
   animation: row-reveal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--row, 0) * 0.35s);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-row-reveal {
-    animation: none;
-  }
+  animation-delay: calc(var(--after, 0ms) + var(--row, 0) * 0.35s);
 }
 
 @keyframes confetti-fall {
@@ -170,7 +155,9 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-confetti,
-  .animate-toast-in {
+  .animate-toast-in,
+  .animate-title-card,
+  .animate-row-reveal {
     animation: none;
   }
 }

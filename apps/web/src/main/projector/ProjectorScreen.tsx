@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Pause, WifiOff } from "lucide-react";
 import type { ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
@@ -9,6 +9,7 @@ import { CityDot } from "../ui";
 import type { Live } from "../useRoom";
 import { recentGifts } from "./recentGifts";
 import { PhaseCard } from "../PhaseCard";
+import { PHASE_CARD_MS } from "../phaseCue";
 
 type Props = { live: Live<ProjectorProjection> };
 
@@ -22,6 +23,9 @@ export function ProjectorScreen({
   const { scenario, state, room } = live;
   const running = state.phase !== "lobby" && state.phase !== "ended";
   const showLots = state.phase === "auction" || state.phase === "lobby";
+  // Results that are there when the page opens have no phase card to wait for.
+  const [sawLots, setSawLots] = useState(showLots);
+  if (showLots && !sawLots) setSawLots(true);
   return (
     <main className="flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(12px,min(2.1vh,1.25vw),40px)] leading-[1.4]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
@@ -82,7 +86,11 @@ export function ProjectorScreen({
         <div className="flex min-h-0 flex-col gap-[0.8em]">
           <Cities live={live} />
           <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
-            {showLots ? <Lots live={live} /> : <Results live={live} />}
+            {showLots ? (
+              <Lots live={live} />
+            ) : (
+              <Results live={live} afterCard={sawLots} />
+            )}
             <div className="flex min-h-0 flex-col gap-[0.8em]">
               <Nature live={live} />
               <Gifts live={live} />
@@ -238,7 +246,10 @@ function Lots({ live: { scenario, state } }: Props) {
 
 // Winning bids are public only once the auction has resolved, and the
 // projection holds nothing before that (REQ-032, RULE-053).
-function Results({ live: { scenario, state } }: Props) {
+function Results({
+  live: { scenario, state },
+  afterCard,
+}: Props & { afterCard: boolean }) {
   return (
     <Box title="Auction results">
       {state.lotResults.length === 0 ? (
@@ -248,9 +259,14 @@ function Results({ live: { scenario, state } }: Props) {
         {state.lotResults.slice(0, MOST_ROWS).map((r, i) => (
           <li
             key={r.id}
-            // REQ-038: one by one, like an announcement.
+            // REQ-038: one by one, once the phase card is out of the way.
             className="animate-row-reveal py-[0.3em] leading-[1.3]"
-            style={{ "--row": i } as CSSProperties}
+            style={
+              {
+                "--row": i,
+                "--after": `${afterCard ? PHASE_CARD_MS : 0}ms`,
+              } as CSSProperties
+            }
           >
             <span className="block font-semibold">
               <span aria-hidden="true">{icon(r.buildingType)}</span>{" "}

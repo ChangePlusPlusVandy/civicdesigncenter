@@ -1,4 +1,5 @@
 import type { GameState, Phase } from "@cs/engine";
+import type { TitleCardText } from "@/components/TitleCard";
 import { PHASES } from "./look";
 
 // How long a phase's title card stays up (REQ-038).
@@ -10,16 +11,10 @@ export function phaseChanged(previous: Phase | null, phase: Phase): boolean {
   return previous !== null && previous !== phase && phase !== "lobby";
 }
 
-export interface PhaseCardText {
-  eyebrow: string;
-  title: string;
-  line: string;
-}
-
 // What the card says: the round, the phase's name, and what to do now.
 export function phaseCardText(
   state: Pick<GameState, "phase" | "round" | "endReason">,
-): PhaseCardText {
+): TitleCardText {
   const { phase, round } = state;
   return {
     eyebrow: phase === "ended" ? "The end" : `Round ${round}`,

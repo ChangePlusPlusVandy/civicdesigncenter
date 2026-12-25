@@ -159,7 +159,7 @@ test("a teacher customizes a game and a class plays a round", async ({
   await expect(ana.page.getByText(/gave you 1 /).first()).toBeVisible();
   await expectAccessible(ben.page);
 
-  // #26: the raw data shows the gift, and stays shut until bids are shown.
+  // REQ-048: the raw data shows the gift, and stays shut until bids are shown.
   await teacher.getByRole("tab", { name: "Debug" }).click();
   await expect(teacher.getByText("trade.gift_sent")).toHaveCount(0);
   await teacher.getByRole("button", { name: "Show raw data and bids" }).click();
