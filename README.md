@@ -7,7 +7,7 @@ balance resources against population, pollution and happiness. A projector
 shows the whole world; a teacher runs the game from a facilitator console.
 
 The first scenario is set in Nashville, built with Civic Design Center.
-Scenarios are data, so educators can later adapt the game to other cities and
+Scenarios are data, so teachers can adapt the game to other cities and
 classrooms. Scope and requirements: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
 
 ## Project layout
@@ -16,9 +16,14 @@ This is an npm workspaces monorepo written in TypeScript.
 
 ```
 apps/web/         React + Vite client
-apps/server/      Express game server (serves the built client in production)
+apps/server/      Express + Socket.IO game server (serves the built client in production)
 packages/engine/  Pure, deterministic game rules (no I/O)
 packages/shared/  Types and schemas shared by web and server
+packages/idle/    Rules of the idle-builder prototype at /sandbox
+scenarios/        Game data: LC2's original and Nashville
+e2e/              Browser tests (Playwright)
+deploy/           Droplet setup and deployment
+docs/             Specifications
 ```
 
 ## Development
@@ -99,7 +104,7 @@ The specifications in [`docs/`](docs/README.md) define intended behavior:
 - [Architecture](docs/ARCHITECTURE.md): components, action pipeline, sync, identity, environments
 - [Event log](docs/EVENTS.md): research event envelope and catalog
 - [Interactions](docs/INTERACTIONS.md): component, sequence, screen-flow and phase diagrams
-- [Idle-builder prototype](docs/IDLE-PROTOTYPE.md): design, screens and testing of the idle-builder proposal
+- [Idle-builder prototype](docs/IDLE-PROTOTYPE.md): design, screens and testing of the idle-builder prototype
 - [Spec guidelines](docs/SPEC-GUIDELINES.md): how the specs are written and maintained
 - [Contributing](CONTRIBUTING.md): workflow and reviews
 

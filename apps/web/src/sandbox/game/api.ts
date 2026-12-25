@@ -1,7 +1,6 @@
 import type {
   ApiError,
   CreateGameResponse,
-  GameInfoResponse,
   JoinResponse,
   MapId,
 } from "@cs/idle";
@@ -10,7 +9,7 @@ import { API_BASE_URL } from "@/lib/api";
 // Blank locally and when the server serves the client (same origin).
 export const API_URL = API_BASE_URL;
 
-export class RequestError extends Error {
+class RequestError extends Error {
   constructor(
     readonly code: string,
     message: string,
@@ -51,10 +50,6 @@ export function createGame(
     method: "POST",
     body: JSON.stringify({ cityCount, mapId }),
   });
-}
-
-export function getGame(code: string): Promise<GameInfoResponse> {
-  return request(`/games/${encodeURIComponent(code)}`);
 }
 
 export function joinGame(code: string, name: string): Promise<JoinResponse> {

@@ -1,5 +1,5 @@
 // Plays the main game with a full class against a running server and measures
-// it (#30, REQ-103, REQ-104). Makes its own teacher account and game.
+// it (REQ-103, REQ-104). Makes its own teacher account and game.
 //
 //   npm run load-test -- --players 30 --rounds 3
 //   npm run load-test -- --url https://staging.example.org --invite <code>

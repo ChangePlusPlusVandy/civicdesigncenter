@@ -5,13 +5,10 @@ import type { RoomInfo } from "./api.ts";
 
 // Who a projection is for (ARCH-023). `cityId` is the scenario city the
 // team plays, or null for a seat not yet assigned to a team (RULE-021).
-// `player` is reserved for the later per-student trade-only view; today it
-// receives the same data as `team` (ARCHITECTURE §5 table).
 export type Audience =
   | { kind: "teacher" }
   | { kind: "projector" }
-  | { kind: "team"; cityId: string | null }
-  | { kind: "player"; cityId: string | null; participantId: string };
+  | { kind: "team"; cityId: string | null };
 
 export type AudienceKind = Audience["kind"];
 
