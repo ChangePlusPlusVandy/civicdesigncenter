@@ -339,3 +339,40 @@ state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
 | `teacher.player_renamed` | teacher         | Teacher renames a student                       | `playerId` (no names, EVT-033)                                                                   |
 | `teacher.room_locked`    | teacher         | Teacher locks or unlocks the game               | `before`, `after` (locked, boolean)                                                              |
 | `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                                             |
+
+Each intent a student or the teacher sends, and the event types it is
+logged as when accepted. A refused one is logged under the intent's own
+type (EVT-031). Every intent in the catalog's `clientIntentSchema` is listed
+here once.
+
+| Intent          | Actor   | Accepted as                                                         |
+| --------------- | ------- | ------------------------------------------------------------------- |
+| `build`         | player  | `building.built`                                                    |
+| `upgrade`       | player  | `building.upgraded`                                                 |
+| `upgradeAll`    | player  | `building.upgraded_all`                                             |
+| `demolish`      | player  | `building.demolished`                                               |
+| `toggle`        | player  | `building.toggled`                                                  |
+| `marketBuy`     | player  | `market.bought`                                                     |
+| `marketSell`    | player  | `market.sold`                                                       |
+| `proposeTrade`  | player  | `trade.proposed`                                                    |
+| `acceptTrade`   | player  | `trade.accepted`                                                    |
+| `declineTrade`  | player  | `trade.declined`                                                    |
+| `cancelTrade`   | player  | `trade.cancelled`                                                   |
+| `vote`          | player  | `meeting.voted`                                                     |
+| `setCityPolicy` | player  | `city.policy_changed` (one per policy turned on or off)             |
+| `reflect`       | player  | `reflection.submitted`                                              |
+| `contribute`    | player  | `project.contributed`, and `project.completed` when it pays the end |
+| `research`      | player  | `research.started`                                                  |
+| `buyLand`       | player  | `land.unlocked` (`reason` `bought`)                                 |
+| `tapMoment`     | player  | `moment.claimed`                                                    |
+| `start`         | teacher | `game.started`                                                      |
+| `pause`         | teacher | `phase.advanced`                                                    |
+| `resume`        | teacher | `phase.advanced`                                                    |
+| `closeMeeting`  | teacher | `meeting.closed`, `policy.passed` per rule passed, `season.ended`   |
+| `end`           | teacher | `game.ended`                                                        |
+| `setSpeed`      | teacher | `game.speed_changed`                                                |
+| `startMeeting`  | teacher | `meeting.started`                                                   |
+| `triggerEvent`  | teacher | `event.triggered`                                                   |
+| `lockRoom`      | teacher | `teacher.room_locked`                                               |
+
+A player action may also log `goal.achieved` for a goal it completes.
