@@ -19,6 +19,7 @@ import {
   upgradeCost,
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
+import { LAND_FIELDS } from "./land.ts";
 import { createGame, reduce } from "./rules.ts";
 import type {
   Actor,
@@ -60,8 +61,11 @@ function withGreen(state: IdleState, change: Partial<CityState>): IdleState {
   };
 }
 
+// With all of Green's land open (land.ts), so tests can build anywhere on
+// its plot.
 function running(): IdleState {
-  return step(createGame(5), teacher, { type: "start" }).state;
+  const state = step(createGame(5), teacher, { type: "start" }).state;
+  return withGreen(state, { land: LAND_FIELDS.length });
 }
 
 // Green City's plot is x 9–12, y 0–3 with the hall at (10, 1). These cells

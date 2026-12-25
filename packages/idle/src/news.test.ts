@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { COMMONS, type BuildableKind } from "./content.ts";
 import { buildingRates, mapOf, placementProblem } from "./economy.ts";
+import { LAND_FIELDS } from "./land.ts";
 import type { CityId } from "./map.ts";
 import { NEWS, writeNews, type NewsItem } from "./news.ts";
 import { project, type RosterEntry } from "./projection.ts";
@@ -57,6 +58,8 @@ function rich(state: IdleState, id: CityId): IdleState {
     coins: 999,
     goods: { food: 100, wood: 100, clay: 100, copper: 100 },
     population: 20,
+    // Every field of land open (land.ts).
+    land: LAND_FIELDS.length,
   });
 }
 

@@ -34,16 +34,14 @@ import {
   regionHealth,
   round3,
   type Factor,
+  type OutputEffect,
   type RateModifier,
+  type Rates,
 } from "./economy.ts";
 import type { CityId, CommonsId } from "./map.ts";
-import type { BuildingKind } from "./content.ts";
+import type { BuildingKind, GoalId } from "./content.ts";
 import { checkGoals } from "./goals.ts";
-import {
-  policyUpkeep,
-  taxRate,
-  type PolicyContribution,
-} from "./policies.ts";
+import { policyUpkeep, taxRate, type PolicyContribution } from "./policies.ts";
 import { growLand } from "./land.ts";
 import { pollutionDecay, riverCare } from "./projects.ts";
 import { finishResearch } from "./research.ts";
@@ -75,6 +73,16 @@ export interface BuildingGroupLedger {
   riverPollution: number;
   // Passed rules and running events that changed their rates.
   modifiers: RateModifier[];
+  // Every other named change to their goods, pollution and what they take
+  // from nature (Rates.effects), with how many of the group it touched.
+  effects: GroupEffect[];
+  pollutionEffects: GroupEffect[];
+  takeEffects: GroupEffect[];
+}
+
+// A named change to some of a group's buildings: "Library", +10%, on 3.
+export interface GroupEffect extends OutputEffect {
+  count: number;
 }
 
 // Where one city's coins, goods, pollution, happiness and people came from
@@ -94,14 +102,20 @@ export interface DayLedger {
     coins: number;
     upkeep: PolicyContribution[];
   };
-  // Pollution: what buildings added, what cleared by itself, what parks
-  // cleaned.
+  // Goals reached this tick and what their rewards added (up to storage).
+  rewards: { goals: GoalId[]; paid: Partial<Record<Good | "coins", number>> };
+  // Pollution: what buildings added, what cleared by itself (fadeRate of it:
+  // POLLUTION_DECAY, or more with the Transit Line), what parks cleaned.
   pollution: {
     before: number;
     buildings: number;
     fades: number;
+    fadeRate: number;
     parks: number;
     after: number;
+    // Share of the buildings' river runoff that reaches the river (0 once
+    // the Water Treatment Plant is built).
+    runoffReaches: number;
   };
   // Happiness moves a step toward the sum of its reasons.
   happiness: {
@@ -158,7 +172,8 @@ function stepCities(state: IdleState): {
     riverRunoff += worked.riverRunoff;
     const lived = live(state, worked.city);
     const checked = checkGoals(lived.city);
-    // Fields of land open as the city grows.
+    // Fields of land open as the city grows. Land holds no coins or goods,
+    // so it has no line in the ledger.
     const grown = growLand(checked.city);
     cities[id] = grown.city;
     events.push(...checked.events, ...grown.events);
@@ -166,10 +181,21 @@ function stepCities(state: IdleState): {
       Good | "coins",
       number
     >;
+    const paid: DayLedger["rewards"]["paid"] = {};
+    const reward = round3(checked.city.coins - lived.city.coins);
+    if (reward) paid.coins = reward;
     for (const good of GOODS) {
       net[good] = round3(grown.city.goods[good] - city.goods[good]);
+      const got = round3(checked.city.goods[good] - lived.city.goods[good]);
+      if (got) paid[good] = got;
     }
-    ledgers[id] = { ...worked.ledger, ...lived.ledger, net };
+    const rewards = {
+      goals: checked.city.goals.filter(
+        (goal) => !lived.city.goals.includes(goal),
+      ),
+      paid,
+    };
+    ledgers[id] = { ...worked.ledger, ...lived.ledger, rewards, net };
   }
   return { cities, commons, riverRunoff, events, ledgers };
 }
@@ -351,10 +377,13 @@ function work(
     building: Building,
     bonus: boolean,
     rates?: { pollution: number; riverPollution: number },
-    modifiers: RateModifier[] = [],
+    named?: Pick<
+      Rates,
+      "modifiers" | "effects" | "pollutionEffects" | "takeEffects"
+    >,
   ) => {
     const key = `${building.kind}|${building.status}|${bonus}`;
-    const group = groups.get(key) ?? {
+    const group: BuildingGroupLedger = groups.get(key) ?? {
       kind: building.kind,
       status: building.status,
       bonus,
@@ -363,9 +392,17 @@ function work(
       made: {},
       pollution: 0,
       riverPollution: 0,
-      modifiers,
+      modifiers: [],
+      effects: [],
+      pollutionEffects: [],
+      takeEffects: [],
     };
     group.count += 1;
+    for (const modifier of named?.modifiers ?? [])
+      if (!group.modifiers.includes(modifier)) group.modifiers.push(modifier);
+    tally(group.effects, named?.effects);
+    tally(group.pollutionEffects, named?.pollutionEffects);
+    tally(group.takeEffects, named?.takeEffects);
     if (building.level > 1) group.upgraded += 1;
     for (const [good, amount] of Object.entries(building.lastOutput) as [
       Good,
@@ -391,7 +428,7 @@ function work(
         { ...building, status: "ok", lastOutput },
         rates?.bonusActive ?? false,
         undefined,
-        rates?.modifiers,
+        rates,
       );
     }
     if (!building.running)
@@ -422,7 +459,7 @@ function work(
       { ...building, status: "ok", lastOutput: produce(rates.output) },
       rates.bonusActive,
       rates,
-      rates.modifiers,
+      rates,
     );
   });
 
@@ -430,10 +467,7 @@ function work(
   const decay = pollutionDecay(state, POLLUTION_DECAY);
   const fades = city.pollution * decay;
   const parks = parkCleaning(city);
-  const cleaned = Math.max(
-    city.pollution * (1 - decay) + pollution - parks,
-    0,
-  );
+  const cleaned = Math.max(city.pollution * (1 - decay) + pollution - parks, 0);
   const after = round3(cleaned);
   return {
     city: { ...city, goods, buildings, pollution: after },
@@ -445,14 +479,28 @@ function work(
         before: city.pollution,
         buildings: round3(pollution),
         fades: round3(fades),
+        fadeRate: decay,
         // Parks can't clean more than there is.
         parks: round3(
           Math.min(parks, Math.max(city.pollution - fades + pollution, 0)),
         ),
         after,
+        runoffReaches: riverCare(state).runoff,
       },
     },
   };
+}
+
+// Adds each named effect to a group's list, counting the buildings it
+// touched. The same source and percent count as one line.
+function tally(into: GroupEffect[], effects: readonly OutputEffect[] = []) {
+  for (const effect of effects) {
+    const line = into.find(
+      (e) => e.source === effect.source && e.percent === effect.percent,
+    );
+    if (line) line.count += 1;
+    else into.push({ ...effect, count: 1 });
+  }
 }
 
 // People eat, pay taxes, move in or out, and their mood shifts.

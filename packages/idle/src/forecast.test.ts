@@ -1,15 +1,25 @@
 // The "where does it come from?" breakdown (forecastDay) must add up to what
 // the next tick really does, in every kind of state: growing, hungry, full
-// storage, used-up commons, passed rules and running events.
+// storage, used-up commons, passed rules and running events, and with every
+// other system on at once (diminishing returns, adjacency and coverage, city
+// policies, research, civic projects, goal rewards and locked land).
 
 import { describe, expect, it } from "vitest";
 import { BUILDABLE, GOODS, STORAGE_CAP, type Good } from "./content.ts";
 import { mapOf, placementProblem } from "./economy.ts";
+import { LAND_FIELDS, landProblem } from "./land.ts";
 import { MAP_IDS, type CityId, type MapId } from "./map.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
-import { forecastDay } from "./tick.ts";
-import type { Actor, CityState, IdleState, Intent } from "./types.ts";
+import { forecastDay, type DayLedger } from "./tick.ts";
+import type {
+  Actor,
+  Building,
+  CityState,
+  IdleState,
+  Intent,
+  ProjectState,
+} from "./types.ts";
 
 const teacher: Actor = { kind: "teacher" };
 const system: Actor = { kind: "system" };
@@ -69,14 +79,26 @@ function expectForecastMatchesTick(state: IdleState) {
       );
     }
 
-    // And the sources add up to it.
+    // And the sources add up to it: buildings, food eaten, taxes, what the
+    // city's policies cost, and goal rewards.
     const made = (good: Good) =>
       ledger.buildings.reduce((sum, group) => sum + (group.made[good] ?? 0), 0);
-    expect(made("food") - ledger.food.eaten).toBeCloseTo(ledger.net.food, 3);
+    const paid = ledger.rewards.paid;
+    expect(made("food") + (paid.food ?? 0) - ledger.food.eaten).toBeCloseTo(
+      ledger.net.food,
+      3,
+    );
     for (const good of ["wood", "clay", "copper"] as const) {
-      expect(made(good)).toBeCloseTo(ledger.net[good], 3);
+      expect(made(good) + (paid[good] ?? 0)).toBeCloseTo(ledger.net[good], 3);
     }
-    expect(ledger.taxes.coins).toBeCloseTo(ledger.net.coins, 2);
+    const upkeep = ledger.taxes.upkeep.reduce((sum, p) => sum + p.amount, 0);
+    expect(ledger.taxes.coins + upkeep + (paid.coins ?? 0)).toBeCloseTo(
+      ledger.net.coins,
+      2,
+    );
+    expect(after.goals.length - before.goals.length).toBe(
+      ledger.rewards.goals.length,
+    );
 
     // Every building is counted once, in a group that matches its status.
     expect(ledger.buildings.reduce((sum, g) => sum + g.count, 0)).toBe(
@@ -95,6 +117,7 @@ function expectForecastMatchesTick(state: IdleState) {
     expect(p.before).toBe(before.pollution);
     expect(p.after).toBe(after.pollution);
     expect(p.before + p.buildings - p.fades - p.parks).toBeCloseTo(p.after, 2);
+    expect(p.fades).toBeCloseTo(p.before * p.fadeRate, 2);
     expect(ledger.happiness.before).toBe(before.happiness);
     expect(ledger.happiness.after).toBe(after.happiness);
     expect(ledger.people.before).toBe(before.population);
@@ -232,4 +255,163 @@ describe("forecastDay", () => {
     );
     expect(empty.length).toBeGreaterThan(0);
   });
+
+  it("matches with every system on, and names every change", () => {
+    let state = apply(createGame(5), teacher, { type: "start" });
+    for (let turn = 0; turn < 40; turn++) {
+      for (const id of state.cityIds) state = buildSomething(state, id, turn);
+      state = tick(state);
+    }
+    const [a, b, c, d] = state.cityIds as [CityId, CityId, CityId, CityId];
+
+    // City a: five more farms side by side (diminishing returns from the
+    // 4th, and farms next door share tools), its Library and Monument
+    // finished, green and civic research learned, quiet nights and low
+    // taxes on.
+    state = withCity(state, a, { land: LAND_FIELDS.length });
+    const farms = [];
+    for (let i = 0; i < 5; i++) {
+      const spot = freeTile(state, a, farms);
+      farms.push({
+        id: `extra-farm-${i}`,
+        kind: "farm" as const,
+        ...spot,
+        level: 1,
+        running: true,
+        status: "ok" as const,
+        lastOutput: {},
+      });
+    }
+    state = withCity(state, a, {
+      buildings: [...(state.cities[a] as CityState).buildings, ...farms],
+      population: 40,
+      cityPolicies: ["quiet-nights", "low-taxes"],
+    });
+    // City b: industry research, the renewable subsidy, fishing limits and
+    // high taxes, with coins to pay, and its farm goal not yet paid.
+    const cityB = state.cities[b] as CityState;
+    const hasFarm = cityB.buildings.some(
+      (building) => building.kind === "farm",
+    );
+    state = withCity(state, b, {
+      coins: 500,
+      cityPolicies: ["renewable-subsidy", "fishing-limits", "high-taxes"],
+      goals: cityB.goals.filter((goal) => goal !== "first-farm"),
+      buildings: hasFarm
+        ? cityB.buildings
+        : [
+            ...cityB.buildings,
+            { ...(farms[0] as Building), id: "b-farm", ...freeTile(state, b) },
+          ],
+    });
+    // City c keeps only its home land open.
+    state = withCity(state, c, { land: 0 });
+    const done = (id: ProjectState["id"], owner: CityId | null) => ({
+      id,
+      owner,
+      paid: {},
+      shares: {},
+      completedTick: 1,
+    });
+    state = {
+      ...state,
+      projects: [
+        done("library", a),
+        done("monument", a),
+        done("transit-line", null),
+        done("water-treatment", null),
+      ],
+      research: {
+        [a]: {
+          done: [
+            "clean-kilns",
+            "careful-harvest",
+            "public-health",
+            "night-school",
+          ],
+          current: null,
+        },
+        [b]: { done: ["steam-engines", "big-nets"], current: null },
+        [d]: {
+          done: ["steam-engines"],
+          current: { id: "big-nets", doneTick: state.tick + 1 },
+        },
+      },
+    };
+    expectForecastMatchesTick(state);
+
+    const ledgers = forecastDay(state);
+    const ledgerA = ledgers[a] as DayLedger;
+    const ledgerB = ledgers[b] as DayLedger;
+    const sources = (
+      ledger: DayLedger,
+      what: "effects" | "pollutionEffects" | "takeEffects",
+    ) => ledger.buildings.flatMap((group) => group[what].map((e) => e.source));
+    const outputA = sources(ledgerA, "effects");
+    expect(outputA).toContain("Library");
+    expect(outputA).toContain("Night School");
+    expect(outputA.some((s) => s.startsWith("Less output"))).toBe(true);
+    expect(outputA.some((s) => s.startsWith("Farm next door"))).toBe(true);
+    const farmGroup = ledgerA.buildings.find(
+      (group) => group.kind === "farm" && group.status === "ok",
+    );
+    // Only the 4th farm on is cut, so the line says how many it touched.
+    const cut = farmGroup?.effects.filter((e) => e.source.startsWith("Less"));
+    expect(cut?.reduce((sum, e) => sum + e.count, 0)).toBeLessThan(
+      farmGroup?.count ?? 0,
+    );
+    expect(ledgerA.happiness.factors.map((f) => f.label)).toEqual(
+      expect.arrayContaining([
+        "Town Monument",
+        "Public Health",
+        "Quiet nights",
+        "Low taxes",
+      ]),
+    );
+    expect(ledgerA.taxes.rate).toBe(0.6);
+    expect(ledgerB.taxes.rate).toBe(1.4);
+    expect(ledgerA.pollution.fadeRate).toBe(0.08);
+    expect(ledgerA.pollution.runoffReaches).toBe(0);
+    expect(ledgerB.rewards.goals).toEqual(["first-farm"]);
+    expect(ledgerB.rewards.paid.food).toBeGreaterThan(0);
+    const working = (ledger: DayLedger, kinds: string[]) =>
+      ledger.buildings.some(
+        (group) => kinds.includes(group.kind) && group.status === "ok",
+      );
+    if (working(ledgerB, ["clay-pit", "copper-mine"])) {
+      expect(sources(ledgerB, "effects")).toContain("Steam Engines");
+      expect(ledgerB.taxes.upkeep.map((p) => p.source)).toEqual([
+        "Renewable subsidy",
+      ]);
+      expect(sources(ledgerB, "pollutionEffects")).toContain(
+        "Renewable subsidy",
+      );
+    }
+    if (working(ledgerB, ["fishing-dock"]))
+      expect(sources(ledgerB, "takeEffects")).toContain("Fishing limits");
+    // Research that finishes during this tick changes nothing before it.
+    expect(sources(ledgers[d] as DayLedger, "effects")).not.toContain(
+      "Big Nets and Saws",
+    );
+  });
 });
+
+// A free cell on a city's open land, skipping `taken` too.
+function freeTile(
+  state: IdleState,
+  id: CityId,
+  taken: { x: number; y: number }[] = [],
+): { x: number; y: number } {
+  const map = mapOf(state);
+  const city = state.cities[id] as CityState;
+  const used = [...city.buildings, ...taken];
+  const tile = map
+    .plotTiles(map.cityInfo(id))
+    .find(
+      ({ x, y }) =>
+        !landProblem(map, city, x, y) &&
+        !used.some((building) => building.x === x && building.y === y),
+    );
+  if (!tile) throw new Error(`no free tile in ${id}`);
+  return { x: tile.x, y: tile.y };
+}

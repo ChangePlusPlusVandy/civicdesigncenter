@@ -267,10 +267,14 @@ export interface Rates {
   // The passed rules and running events that changed these rates, so the
   // game can say why ("Drought: farms grow half as much").
   modifiers: RateModifier[];
-  // Named changes to its goods, such as diminishing returns or a farm next
-  // door, and to its pollution, such as industry next door.
+  // Every named change to its goods (diminishing returns, a farm next door,
+  // the city's policies, a finished Library, research), to its pollution
+  // (industry next door, the renewable subsidy, research) and to what it
+  // takes from the river or woods (fishing limits, research), in percent,
+  // so the game can say why. Passed rules and events are in `modifiers`.
   effects: OutputEffect[];
   pollutionEffects: OutputEffect[];
+  takeEffects: OutputEffect[];
 }
 
 // A passed rule or a running event that changes what a building makes.
@@ -287,6 +291,7 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   const bonusActive = hasBonusAt(map, building.kind, building.x, building.y);
   const ownerId = map.cityAt(building.x, building.y)?.id;
   const owner = ownerId ? state.cities[ownerId] : undefined;
+  // Rising-cost curve and adjacency effects, which multiply the rates.
   const effects: OutputEffect[] = [];
   const pollutionEffects: OutputEffect[] = [];
   const softCap = owner ? softCapEffect(owner, building) : null;
@@ -342,15 +347,28 @@ export function buildingRates(state: IdleState, building: Building): Rates {
   for (const effect of pollutionEffects)
     pollutionFactor *= 1 + effect.percent / 100;
   // Named boosts and cuts from civic projects and research (modifiers.ts).
-  outputFactor *= Math.max(
-    1 + sumModifiers(outputModifiers(state, building)),
-    0,
-  );
-  pollutionFactor *= Math.max(
-    1 + sumModifiers(pollutionModifiers(state, building)),
-    0,
-  );
-  takeFactor *= Math.max(1 + sumModifiers(takeModifiers(state, building)), 0);
+  const projectOutput = outputModifiers(state, building);
+  const projectPollution = pollutionModifiers(state, building);
+  const projectTake = takeModifiers(state, building);
+  outputFactor *= Math.max(1 + sumModifiers(projectOutput), 0);
+  pollutionFactor *= Math.max(1 + sumModifiers(projectPollution), 0);
+  takeFactor *= Math.max(1 + sumModifiers(projectTake), 0);
+
+  // Name every other change too, for the breakdown (the math is above).
+  const takeEffects: OutputEffect[] = [];
+  for (const part of own.applied) {
+    const named = { source: part.source, percent: part.amount };
+    if (part.stats.includes("output")) effects.push(named);
+    if (part.stats.includes("pollution")) pollutionEffects.push(named);
+    if (part.stats.includes("take")) takeEffects.push(named);
+  }
+  const percent = (modifier: { source: string; amount: number }) => ({
+    source: modifier.source,
+    percent: Math.round(modifier.amount * 100),
+  });
+  effects.push(...projectOutput.map(percent));
+  pollutionEffects.push(...projectPollution.map(percent));
+  takeEffects.push(...projectTake.map(percent));
 
   const output: Partial<Record<Good, number>> = {};
   for (const good of GOODS) {
@@ -398,6 +416,8 @@ export function buildingRates(state: IdleState, building: Building): Rates {
     modifiers,
     effects,
     pollutionEffects,
+    // Only for buildings that take from nature.
+    takeEffects: takes ? takeEffects : [],
   };
 }
 

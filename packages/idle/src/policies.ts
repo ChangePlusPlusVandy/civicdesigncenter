@@ -187,6 +187,12 @@ export function subsidyCost(
   return subsidyWorks(state, city) ? subsidyBill(city) : 0;
 }
 
+// One named part of a policy's effect on a building, and which of its rates
+// it changes, so the "where does it come from?" breakdown can name it.
+export interface BuildingPolicyPart extends PolicyContribution {
+  stats: ("output" | "take" | "pollution")[];
+}
+
 // How a building's city policies change it, as multipliers on top of its
 // level, bonus and the class rules, with each part named. Town Meeting
 // rules take precedence: an effect a passed rule already has on the same
@@ -198,13 +204,13 @@ export function buildingPolicyFactors(
   output: number;
   take: number;
   pollution: number;
-  applied: PolicyContribution[];
+  applied: BuildingPolicyPart[];
 } {
   const factors = {
     output: 1,
     take: 1,
     pollution: 1,
-    applied: [] as PolicyContribution[],
+    applied: [] as BuildingPolicyPart[],
   };
   const owner = mapOf(state).cityAt(building.x, building.y)?.id;
   const city = owner ? state.cities[owner] : undefined;
@@ -222,6 +228,7 @@ export function buildingPolicyFactors(
     factors.applied.push({
       source: CITY_POLICIES["fishing-limits"].name,
       amount: -pct(1 - N.fishingCatch),
+      stats: ["output", "take"],
     });
   }
   if (mine && has(city, "quiet-nights") && !passed("clean-air")) {
@@ -229,6 +236,7 @@ export function buildingPolicyFactors(
     factors.applied.push({
       source: CITY_POLICIES["quiet-nights"].name,
       amount: -pct(1 - N.quietOutput),
+      stats: ["output"],
     });
   }
   if (mine && subsidyWorks(state, city)) {
@@ -236,6 +244,7 @@ export function buildingPolicyFactors(
     factors.applied.push({
       source: CITY_POLICIES["renewable-subsidy"].name,
       amount: -pct(1 - N.subsidyPollution),
+      stats: ["pollution"],
     });
   }
   return factors;
