@@ -32,7 +32,10 @@ type Props = { live: Live<ProjectorProjection> };
 // The class's shared screen (REQ-030 – REQ-033). Everything is sized in em
 // from one font size that follows the window, so it fills any projector
 // without scrolling. It has no controls. The floor keeps its smallest text
-// (0.8em) at 12 px on an iPad; a portrait screen puts the map on top.
+// (0.8em) at 12 px on an iPad; a portrait screen puts the map on top. In
+// landscape the panels keep 38em, room for the cities table with numbers in
+// the thousands, and the map takes what is left, up to half the width, so a
+// 4:3 iPad shows a smaller map rather than a cut-off table (REQ-101).
 export function ProjectorScreen({
   live,
   connected,
@@ -107,12 +110,12 @@ export function ProjectorScreen({
           </p>
         ) : null}
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-[0.8em] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_auto]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,auto)_minmax(38em,1fr)] gap-[0.8em] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_auto]">
         <MapView
           scenario={scenario}
           buildings={state.buildings}
           showCityNames
-          className="h-full max-w-[52vw] portrait:max-w-full portrait:justify-self-center"
+          className="h-full w-full max-w-[52vw] portrait:max-w-full"
         />
         <div className="flex min-h-0 flex-col gap-[0.8em]">
           <Cities live={live} changes={next.changes} />
@@ -207,7 +210,11 @@ export function Cities({
             {CITY_NUMBERS.map((id) => (
               <th key={id} className="pl-[0.8em]">
                 <span aria-hidden="true">{icon(id)}</span>{" "}
-                {resourceName(scenario, id)}
+                {/* A narrow box keeps the column's icon and leaves the name
+                    to screen readers, so "12,450" keeps its room. */}
+                <span className="@max-[44em]:sr-only">
+                  {resourceName(scenario, id)}
+                </span>
               </th>
             ))}
             <th className="pl-[0.8em]">Players</th>
@@ -225,10 +232,14 @@ export function Cities({
                 <CityDot color={c.color} /> {c.name}
               </th>
               {STATS.map((id) => (
-                <td key={id}>{num(city.stats[id])}</td>
+                <td key={id} className="pl-[0.8em] whitespace-nowrap">
+                  {num(city.stats[id])}
+                </td>
               ))}
-              <td>{num(city.wealth)}</td>
-              <td>{room.counts[c.id] ?? 0}</td>
+              <td className="pl-[0.8em] whitespace-nowrap">
+                {num(city.wealth)}
+              </td>
+              <td className="pl-[0.8em]">{room.counts[c.id] ?? 0}</td>
               {canReady ? (
                 <td>
                   {city.ready ? (
