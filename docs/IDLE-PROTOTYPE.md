@@ -368,19 +368,30 @@ flip while the game runs.
   turns off the other, each change is its own event. Teammates see "turned
   on Fishing limits" in the team feed.
 
-**Balance.** `simulate.test.ts` plays 450 ticks with every city using the
-same policy:
+**Balance.** `simulate.test.ts` plays games with every city using the same
+policy, with every other system on (rising costs, land, research, civic
+projects). It measures at tick 300, before the sharing bots start paying
+their spare coins into civic projects, which would hide what a policy does
+to coins; the greedy river is followed for a whole class period (900
+ticks):
 
-- Fishing limits keep a greedy class's river going for 199 ticks instead
-  of 40 on The Valley, and 251 instead of 78 on Nashville.
-- A renewable subsidy brings a sharing class's average pollution from 2 to
-  0 and the river's pollution from 8.8 to 4.3 on The Valley, for about 10%
-  fewer coins.
-- High taxes end with 1.9 (The Valley) to 2.5 (Nashville) times the coins
-  of low taxes, and 14 to 16 less happiness.
-- Quiet nights make sharing cities 3 to 5 happier. The bots use few mines,
+- Fishing limits keep a greedy class's river going until tick 505 instead
+  of 263 on The Valley, and 479 instead of 245 on Nashville (the test asks
+  for 1.8 times as long).
+- A renewable subsidy brings a sharing class's average pollution from 0.2
+  to 0 and the river's pollution from 4.5 to 1.9 on The Valley, for about
+  30% fewer coins and a score about 15% lower (the test asks for at least
+  80% of the plain score).
+- High taxes end with 2.2 (The Valley) to 3.4 (Nashville) times the coins
+  of low taxes, and 6 to 11 less happiness (the test asks for more than 5).
+- Quiet nights make sharing cities 6 to 7 happier. The bots use few mines,
   so the output cut barely costs them. A city that depends on copper would
   pay more.
+
+Before the sandbox's other systems were joined, the same checks ran over
+450 ticks and found 199 against 40 days of river, 10% fewer coins for the
+subsidy, and 14 to 16 happiness between the tax policies; the thresholds
+were 2.5 times, 85% and 10.
 
 ## For the teacher
 
@@ -552,17 +563,25 @@ that use it stop, and bordering cities lose happiness.
 `packages/idle/src/simulate.test.ts` plays whole games with bot cities and
 checks this in CI:
 
-- A greedy class (docks and camps everywhere, never resting them) empties the
-  river within about 75 days and starves.
+- A greedy class (docks and camps everywhere, never resting them, buying
+  land when it runs out of spots) empties the river by about tick 260 and
+  starves.
 - A sharing class (resting docks when fish run low, building parks) grows
   every city past 15 people and outscores the greedy class.
 - Blue City has no woods, so it must buy or trade for wood. That's the
   interdependence LC2's workshop asked for.
 - Over a class period (900 ticks: 30 minutes at ×1), every sharing city has
   at least 8 people after the first season, more than 15 by tick 450 and
-  keeps growing; the greedy class empties the river inside the first season
-  and ends with under half the sharing class's people and a sicker region.
-  The test notes each map's numbers at ticks 150, 300, 450 and 900.
+  keeps growing; the greedy class empties the river inside the second
+  season and ends with under half the sharing class's people and a sicker
+  region. The test notes each map's numbers at ticks 150, 300, 450 and 900.
+  One run with every system on: sharing cities average 10, 18, 25 and 31
+  people at those ticks on The Valley (9, 17, 24 and 32 on Nashville, never
+  under 8 at tick 150), and greedy ones 7.6, 5.6, 3.4 and 3.6; the greedy
+  river collapses at tick 263 (The Valley) and 245 (Nashville). Before land
+  unlocking it collapsed inside the first season (under 150): greedy cities
+  now stay too small to open their outer fields for free, so most of the
+  river is out of reach until they buy land.
 
 All numbers live in `packages/idle/src/content.ts`, apart from the Town
 Crier's limits and thresholds (`NEWS` in `packages/idle/src/news.ts`).
@@ -678,7 +697,8 @@ next to it. The rest of its fence opens in two outer fields, in order:
 The sharing bots grow into field 1 by tick 150 and field 2 by tick 300
 without buying, so the balance above already includes land. The
 greedy class can't fit its docks and camps on the home land of most
-cities, stays small, and still empties the river.
+cities and stays small; its bots buy the next field when they have no spot
+left to grab, and still empty the river by about tick 260.
 
 ## Moments
 
