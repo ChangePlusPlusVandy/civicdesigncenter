@@ -12,3 +12,15 @@ export function recentGifts(
     .slice(-most)
     .reverse();
 }
+
+// The rows that came after the page opened, when `seen` gifts were already
+// there, mapped to their place among the new rows. Only these wipe in; a
+// projector opened mid-game shows the list as it is (REQ-032).
+export function newGiftRows(
+  rows: { id: number }[],
+  seen: number,
+): Map<number, number> {
+  return new Map(
+    rows.filter((r) => r.id >= seen).map((r, place) => [r.id, place]),
+  );
+}

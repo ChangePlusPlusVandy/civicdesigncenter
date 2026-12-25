@@ -156,7 +156,10 @@ test("a teacher customizes a game and a class plays a round", async ({
   await expect(ben.page).toHaveURL(new RegExp(`/play/${code}$`));
   await expect(ben.page.getByRole("group", { name: "Map" })).toHaveCount(0);
   await ben.page.getByRole("button", { name: /^Give 1 / }).click();
-  await expect(ana.page.getByText(/gave you 1 /).first()).toBeVisible();
+  await expect(
+    ana.page.getByRole("heading", { name: /^Gift from / }),
+  ).toBeVisible();
+  await expect(ana.page.getByText(/^You got 1 /)).toBeVisible();
   await expectAccessible(ben.page);
 
   // REQ-048: the raw data shows the gift, and stays shut until bids are shown.

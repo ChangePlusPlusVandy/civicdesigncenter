@@ -115,6 +115,18 @@ html {
   animation: title-card 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* GiftNotice in GiftPanel.tsx: a gift that arrives drops in from above
+   (REQ-025). Transform only, so its text keeps full contrast. */
+@keyframes gift-in {
+  from {
+    transform: translateY(-0.75rem) scale(0.97);
+  }
+}
+
+@utility animate-gift-in {
+  animation: gift-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 /* The projector's auction results, revealed one row at a time (REQ-038): a
    wipe, not a fade, so the text is never shown at partial contrast. */
 @keyframes row-reveal {
@@ -171,6 +183,7 @@ html {
   .animate-float-up,
   .animate-confetti,
   .animate-toast-in,
+  .animate-gift-in,
   .animate-title-card,
   .animate-row-reveal,
   .animate-finale-in {

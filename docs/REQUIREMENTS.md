@@ -73,7 +73,11 @@ The shared team view. Join lands every player here. It MUST provide:
 - REQ-023: A city status panel: resources, population, pollution, happiness.
 - REQ-024: A phase bar: round, phase, paused state, ready toggle and count.
 - REQ-025: Gifting resources to another team, in every running phase (auction, build, resolve),
-  with a notification when the team receives a gift.
+  with a notification when the team receives a gift. The notification SHOULD
+  slide in, headed with the name of each city that gave, and screen readers
+  hear each gift once. A gift that arrives while the projector is open SHOULD
+  wipe into its gift list; gifts listed when the page opens show at once. With
+  reduced motion neither moves, and the text never fades.
 - REQ-026: Gift history for the team.
 - REQ-027: The expected change of each resource and of pollution if the round
   resolved now, as in LC2.
