@@ -1,14 +1,26 @@
 // Plays the main game with a full class against a running server and measures
-// it (#30, REQ-103, REQ-104). Makes its own teacher account and game.
+// it (#30, REQ-103, REQ-104). Makes its own teacher account and game for each
+// class; with --classes, the classes play at once on the one server
+// (ARCHITECTURE §1).
 //
 //   npm run load-test -- --players 30 --rounds 3
+//   npm run load-test -- --classes 3
 //   npm run load-test -- --url https://staging.example.org --invite <code>
 //
 // Options: --url (http://localhost:3000), --invite (the server's
-// TEACHER_INVITE_CODE; any value in development), --players (30), --rounds
-// (3), --seconds (8, per auction and per build phase).
-// Exits with 1 after a timeout, a lost connection, a slow p95 or a client
-// that is not up to date at the end.
+// TEACHER_INVITE_CODE; any value in development), --classes (1), --players
+// (30, per class), --rounds (3), --seconds (8, per auction and per build
+// phase).
+// Prints p50/p95/p99/max per class and overall. Exits with 1 after a timeout,
+// a lost connection, an overall p95 over 500 ms or a client that is not up to
+// date at the end.
+//
+// The server allows 120 joins and 30 teacher sign-ups a minute per address.
+// Each class sends its HTTP requests with its own X-Forwarded-For, which the
+// server believes only from a loopback or private address (app.ts): run
+// against localhost, any number of classes can join. Through the deployed
+// proxy every class comes from this machine's address, so at most 4 classes
+// of 30 can join in one minute there.
 
 import { parseArgs } from "node:util";
 import { io, type Socket } from "socket.io-client";
@@ -27,12 +39,14 @@ const { values } = parseArgs({
   options: {
     url: { type: "string", default: "http://localhost:3000" },
     invite: { type: "string", default: "load-test" },
+    classes: { type: "string", default: "1" },
     players: { type: "string", default: "30" },
     rounds: { type: "string", default: "3" },
     seconds: { type: "string", default: "8" },
   },
 });
 const url = values.url.replace(/\/$/, "");
+const classCount = Number(values.classes);
 const playerCount = Number(values.players);
 const rounds = Number(values.rounds);
 const phaseMs = Number(values.seconds) * 1000;
@@ -42,12 +56,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const pick = <T>(list: readonly T[]): T | undefined =>
   list[Math.floor(Math.random() * list.length)];
 
-// When each version was acked, and how long it took to reach every client.
-const sentAt = new Map<number, number>();
-const acks: number[] = [];
-const arrivals: number[] = [];
-const outcomes = new Map<string, number>();
-const problems: string[] = [];
+// What one class measured.
+class Stats {
+  // When each version was acked, and how long it took to reach every client.
+  readonly sentAt = new Map<number, number>();
+  readonly acks: number[] = [];
+  readonly arrivals: number[] = [];
+  readonly outcomes = new Map<string, number>();
+  readonly problems: string[] = [];
+}
 
 class Client<P> {
   readonly socket: Socket;
@@ -56,6 +73,7 @@ class Client<P> {
   private ids = 0;
 
   constructor(
+    private readonly stats: Stats,
     readonly name: string,
     auth: object,
     headers: Record<string, string> = {},
@@ -71,7 +89,7 @@ class Client<P> {
     });
     this.socket.on("disconnect", (reason) => {
       if (reason !== "io client disconnect") {
-        problems.push(`${name} disconnected: ${reason}`);
+        stats.problems.push(`${name} disconnected: ${reason}`);
       }
     });
   }
@@ -86,6 +104,7 @@ class Client<P> {
   }
 
   async send(type: string, payload: object = {}): Promise<ActionReply | null> {
+    const { acks, outcomes, sentAt } = this.stats;
     const start = Date.now();
     const reply = (await this.socket
       .timeout(5000)
@@ -172,15 +191,24 @@ const percentile = (list: number[], p: number) =>
     Math.min(list.length - 1, Math.floor(list.length * p))
   ] ?? 0;
 
-async function main() {
-  const id = Date.now().toString(36);
-  const { cookie } = await request("/api/auth/sign-up/email", {
-    name: "Load test",
-    email: `load-test-${id}@example.com`,
-    password: `load-${crypto.randomUUID()}`,
-    inviteCode: values.invite,
-  });
-  const auth = { cookie, origin: new URL(url).origin };
+// Plays one class's game; `n` (from 1) tells the classes apart.
+async function playClass(n: number): Promise<Stats> {
+  const stats = new Stats();
+  const { sentAt, arrivals, problems } = stats;
+  // A documentation address per class, so classes do not share join limits.
+  const from = { "x-forwarded-for": `198.51.100.${n % 256}` };
+  const id = `${Date.now().toString(36)}-${n}`;
+  const { cookie } = await request(
+    "/api/auth/sign-up/email",
+    {
+      name: "Load test",
+      email: `load-test-${id}@example.com`,
+      password: `load-${crypto.randomUUID()}`,
+      inviteCode: values.invite,
+    },
+    from,
+  );
+  const auth = { ...from, cookie, origin: new URL(url).origin };
   const { data: list } = await request<ScenariosResponse>(
     "/api/scenarios",
     undefined,
@@ -192,11 +220,12 @@ async function main() {
     auth,
   );
   const teacher = await new Client<TeacherProjection>(
+    stats,
     "teacher",
     { teacherGameId: game.gameId },
     auth,
   ).ready();
-  const projector = await new Client<unknown>("projector", {
+  const projector = await new Client<unknown>(stats, "projector", {
     roomCode: game.roomCode,
     projectorKey: game.projectorKey,
   }).ready();
@@ -208,8 +237,9 @@ async function main() {
       const { data } = await request<JoinGameResponse>(
         `/api/games/${game.roomCode}/join`,
         { username: `Bot ${String(i + 1).padStart(2, "0")}` },
+        from,
       );
-      return new Client<TeamProjection>(data.username, {
+      return new Client<TeamProjection>(stats, data.username, {
         token: data.token,
       }).ready();
     }),
@@ -259,15 +289,48 @@ async function main() {
   }
   await teacher.send("endGame");
   for (const client of everyone) client.socket.disconnect();
+  return stats;
+}
 
-  const line = (name: string, list: number[]) =>
-    `${name}: p50 ${percentile(list, 0.5)} ms, p95 ${percentile(list, 0.95)} ms, max ${percentile(list, 1)} ms`;
+const line = (name: string, list: number[]) =>
+  `${name}: p50 ${percentile(list, 0.5)} ms, p95 ${percentile(list, 0.95)} ms, p99 ${percentile(list, 0.99)} ms, max ${percentile(list, 1)} ms`;
+
+// Prints what `stats` measured under `title`.
+function report(title: string, stats: Stats) {
+  const { outcomes } = stats;
+  const failed =
+    (outcomes.get("TIMEOUT") ?? 0) + (outcomes.get("INTERNAL") ?? 0);
+  console.log(`${title}:`);
   console.log(
-    `actions: ${[...outcomes].map(([k, n]) => `${k} ${n}`).join(", ")}`,
+    `  actions: ${[...outcomes].map(([k, n]) => `${k} ${n}`).join(", ")}`,
   );
-  console.log(line("send to ack", acks));
-  console.log(line("send to state on every client", arrivals));
-  if (percentile(arrivals, 0.95) > TARGET_MS) {
+  console.log(
+    `  errors: ${failed} unanswered, ${stats.problems.length} problems`,
+  );
+  console.log(`  ${line("send to ack", stats.acks)}`);
+  console.log(`  ${line("send to state on every client", stats.arrivals)}`);
+}
+
+async function main() {
+  const classes = await Promise.all(
+    Array.from({ length: classCount }, (_, i) => playClass(i + 1)),
+  );
+  const all = new Stats();
+  classes.forEach((stats, i) => {
+    if (classCount > 1) report(`class ${i + 1}`, stats);
+    // A loop, not push(...list): several classes make long lists.
+    for (const ms of stats.acks) all.acks.push(ms);
+    for (const ms of stats.arrivals) all.arrivals.push(ms);
+    for (const [k, n] of stats.outcomes) {
+      all.outcomes.set(k, (all.outcomes.get(k) ?? 0) + n);
+    }
+    const prefix = classCount > 1 ? `class ${i + 1}: ` : "";
+    all.problems.push(...stats.problems.map((p) => prefix + p));
+  });
+  report(classCount > 1 ? `all ${classCount} classes` : "overall", all);
+
+  const { outcomes, problems } = all;
+  if (percentile(all.arrivals, 0.95) > TARGET_MS) {
     problems.push(`p95 is over ${TARGET_MS} ms (REQ-104)`);
   }
   if (outcomes.has("TIMEOUT") || outcomes.has("INTERNAL")) {
