@@ -1,7 +1,7 @@
 // Where sandbox games are saved so they survive restarts and deploys: a
 // snapshot per game plus the append-only research log. Postgres (Neon) when
 // DATABASE_URL is set, otherwise PGlite on disk, the same drivers as the
-// main schema work (#70). The tables are prefixed `sandbox_` so they never
+// main schema. The tables are prefixed `sandbox_` so they never
 // meet that schema's tables or migrations.
 
 import { PGlite } from "@electric-sql/pglite";

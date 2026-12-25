@@ -1,5 +1,5 @@
 // Plays the main game with a full class against a running server and measures
-// it (#30, REQ-103, REQ-104). Makes its own teacher account and game for each
+// it (REQ-103, REQ-104). Makes its own teacher account and game for each
 // class; with --classes, the classes play at once on the one server
 // (ARCHITECTURE §1).
 //
@@ -51,6 +51,11 @@ const playerCount = Number(values.players);
 const rounds = Number(values.rounds);
 const phaseMs = Number(values.seconds) * 1000;
 const TARGET_MS = 500; // REQ-104
+
+// Without this, 0 or a typo would measure nothing and still pass.
+for (const [name, n] of Object.entries({ classCount, playerCount, rounds })) {
+  if (!Number.isInteger(n) || n < 1) throw new Error(`invalid ${name}: ${n}`);
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const pick = <T>(list: readonly T[]): T | undefined =>
