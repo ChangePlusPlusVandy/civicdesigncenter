@@ -20,7 +20,7 @@ describe("GiftNotice (REQ-025)", () => {
     const html = renderToStaticMarkup(
       <GiftBanner
         scenario={scenario}
-        arrived={[gift("blue", 2), gift("green", 1), gift("blue", 3)]}
+        arrived={[gift("blue", 2), gift("green", 1), gift("blue", 2400)]}
         onDismiss={() => {}}
       />,
     );
@@ -32,7 +32,11 @@ describe("GiftNotice (REQ-025)", () => {
       '<span aria-hidden="true">🎁</span> Gift from Blue City',
       '<span aria-hidden="true">🎁</span> Gift from Green City',
     ]);
-    expect(html).toContain("<li>You got 2 clay.</li><li>You got 3 clay.</li>");
+    // Read out on its own, each gift says who gave it.
+    const from = '<span class="sr-only"> from Blue City</span>.';
+    expect(html).toContain(
+      `<li>You got 2 clay${from}</li><li>You got 2,400 clay${from}</li>`,
+    );
     expect(html).toContain(">OK</button>");
   });
 

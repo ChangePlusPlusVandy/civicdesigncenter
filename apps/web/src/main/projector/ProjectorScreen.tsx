@@ -15,7 +15,7 @@ import {
 import { MapView } from "../MapView";
 import { CityDot } from "../ui";
 import type { Live } from "../useRoom";
-import { newGiftRows, recentGifts } from "./recentGifts";
+import { recentGifts } from "./recentGifts";
 import { PhaseCard } from "../PhaseCard";
 import { NATURE_GONE, PHASE_CARD_MS } from "../phaseCue";
 import { DebriefPanel } from "../debrief/DebriefPanel";
@@ -33,11 +33,12 @@ type Props = { live: Live<ProjectorProjection> };
 
 // The class's shared screen (REQ-030 – REQ-033). Everything is sized in em
 // from one font size that follows the window, so it fills any projector
-// without scrolling. It has no controls. The floor keeps its smallest text
-// (0.8em) at 12 px on an iPad; a portrait screen puts the map on top. In
-// landscape the panels keep 38em, room for the cities table with numbers in
-// the thousands, and the map takes what is left, up to half the width, so a
-// 4:3 iPad shows a smaller map rather than a cut-off table (REQ-101).
+// without scrolling. It has no controls. On a touch screen the floor keeps
+// its smallest text (0.8em) at 12 px, for an iPad in the hand; a laptop's
+// short window keeps its rows instead. A portrait screen puts the map on top.
+// In landscape the panels keep 38em, room for the cities table with numbers
+// in the thousands, and the map takes what is left, up to half the width, so
+// a 4:3 iPad shows a smaller map rather than a cut-off table (REQ-101).
 export function ProjectorScreen({
   live,
   connected,
@@ -66,7 +67,7 @@ export function ProjectorScreen({
   const [sawCard, setSawCard] = useState(!debrief);
   if (!debrief && !sawCard) setSawCard(true);
   return (
-    <main className="relative flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(15px,min(2.1vh,1.25vw),40px)] leading-[1.4] portrait:text-[clamp(15px,min(1.5vh,2vw),40px)]">
+    <main className="relative flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[length:clamp(var(--floor),min(2.1vh,1.25vw),40px)] leading-[1.4] [--floor:12px] pointer-coarse:[--floor:15px] portrait:text-[length:clamp(var(--floor),min(1.5vh,2vw),40px)]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
         <div>
           <p className="text-muted-foreground">
@@ -352,6 +353,11 @@ const MOST_ROWS = 6;
 const WHOLE_ROWS =
   "flex min-h-0 flex-1 flex-col flex-wrap overflow-hidden [&>li]:w-full";
 
+// In the title, so a class knows there are more lots than a short window
+// shows: the "and 2 more" row is the first to go.
+const lotCount = (n: number) =>
+  n > 0 ? `${num(n)} ${n === 1 ? "lot" : "lots"}` : undefined;
+
 function More({ all }: { all: number }) {
   return all > MOST_ROWS ? (
     <li className="py-[0.3em] text-muted-foreground">
@@ -362,7 +368,7 @@ function More({ all }: { all: number }) {
 
 function Lots({ live: { scenario, state } }: Props) {
   return (
-    <Box title="Up for auction">
+    <Box title="Up for auction" note={lotCount(state.lots.length)}>
       {state.lots.length === 0 ? (
         <p className="text-muted-foreground">Nothing yet.</p>
       ) : null}
@@ -395,7 +401,7 @@ function Results({
   afterCard,
 }: Props & { afterCard: boolean }) {
   return (
-    <Box title="Auction results">
+    <Box title="Auction results" note={lotCount(state.lotResults.length)}>
       {state.lotResults.length === 0 ? (
         <p className="text-muted-foreground">No results.</p>
       ) : null}
@@ -489,7 +495,7 @@ function Gifts({ live: { scenario, state } }: Props) {
 }
 
 // Who gave to whom, never how much (REQ-032). A gift that arrives while the
-// page is open wipes in, like the auction results (REQ-025).
+// page is open wipes in once, like the auction results (REQ-025).
 export function GiftList({
   scenario,
   gifts,
@@ -502,26 +508,23 @@ export function GiftList({
   className?: string;
 }) {
   const rows = recentGifts(gifts, 5);
-  const arrived = newGiftRows(rows, seen);
   return (
     <Box title="Gifts" className={className}>
       {gifts.length === 0 ? (
         <p className="text-muted-foreground">No gifts yet.</p>
       ) : null}
       <ul aria-live="polite" className={WHOLE_ROWS}>
-        {rows.map(({ id, from, to }) => {
-          const place = arrived.get(id);
-          return (
-            <li
-              key={id}
-              className={place === undefined ? undefined : "animate-row-reveal"}
-              style={{ "--row": place } as CSSProperties}
-            >
-              <span aria-hidden="true">🎁</span> {cityName(scenario, from)} gave
-              to {cityName(scenario, to)}
-            </li>
-          );
-        })}
+        {rows.map(({ id, from, to }) => (
+          // No --row: a delay that changes as later gifts push a row down
+          // would start its wipe again.
+          <li
+            key={id}
+            className={id >= seen ? "animate-row-reveal" : undefined}
+          >
+            <span aria-hidden="true">🎁</span> {cityName(scenario, from)} gave
+            to {cityName(scenario, to)}
+          </li>
+        ))}
       </ul>
     </Box>
   );

@@ -43,31 +43,40 @@ export function cityChanges(
 // The last projection seen, and the chips to show, if any.
 export type ResolveCue = {
   phase: Phase;
+  round: number;
   cities: Cities;
   changes: Record<string, Change[]> | null;
 };
 
-type Seen = Pick<ProjectorProjection, "phase" | "cities">;
+type Seen = Pick<ProjectorProjection, "phase" | "round" | "cities">;
 
 // The first projection has nothing to compare with, so opening the page
 // mid-resolve shows no chips.
-export function firstCue({ phase, cities }: Seen): ResolveCue {
-  return { phase, cities, changes: null };
+export function firstCue({ phase, round, cities }: Seen): ResolveCue {
+  return { phase, round, cities, changes: null };
 }
 
 // Entering resolve compares with the projection just before it, where the
 // round had not yet resolved (RULE-011). The chips then stay, whatever else
-// changes, until the phase moves on. Returns `cue` itself when nothing new
-// was seen.
-export function nextCue(cue: ResolveCue, { phase, cities }: Seen): ResolveCue {
-  if (phase === cue.phase && cities === cue.cities) return cue;
+// changes, until the phase moves on. A page that was offline and missed the
+// build phase of this round has nothing fair to compare with, so it shows
+// none. Returns `cue` itself when nothing new was seen.
+export function nextCue(
+  cue: ResolveCue,
+  { phase, round, cities }: Seen,
+): ResolveCue {
+  if (phase === cue.phase && round === cue.round && cities === cue.cities) {
+    return cue;
+  }
   const changes =
-    phase !== "resolve"
+    phase !== "resolve" || round !== cue.round
       ? null
       : cue.phase === "resolve"
         ? cue.changes
-        : cityChanges(cue.cities, cities);
-  return { phase, cities, changes };
+        : cue.phase === "build"
+          ? cityChanges(cue.cities, cities)
+          : null;
+  return { phase, round, cities, changes };
 }
 
 // "+3" or "−2,400", with a true minus sign.

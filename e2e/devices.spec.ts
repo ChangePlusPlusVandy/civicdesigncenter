@@ -296,6 +296,18 @@ test("every main-game screen fits iPads, Chromebooks and phones (REQ-100, REQ-10
   const code = /projector\/([A-Z0-9]+)/.exec(projectorUrl)![1]!;
   const storage = JSON.stringify(await teacherContext.storageState());
 
+  // The pages outside a game: home, and an address that does not exist.
+  for (const profile of PROFILES) {
+    const page = await (await context(browser, profile)).newPage();
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /Host a game/ })).toBeVisible();
+    await check(page, profile, "0-home");
+    await page.goto("/no-such-page");
+    await expect(page.getByRole("link", { name: /the teacher/ })).toBeVisible();
+    await check(page, profile, "0-not-found");
+    await page.context().close();
+  }
+
   // Lobby: each device joins with its own player.
   const devices: Device[] = [];
   for (const [i, profile] of PROFILES.entries()) {

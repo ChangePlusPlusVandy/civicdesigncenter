@@ -1,6 +1,6 @@
 import type { EndReason, ProjectorProjection } from "@cs/engine";
 import type { Scenario } from "@cs/shared";
-import { num } from "../look";
+import { num, PHASES } from "../look";
 import { NATURE_GONE } from "../phaseCue";
 
 // What the projector's closing card says (REQ-038). Whole-class totals only:
@@ -18,8 +18,14 @@ export type NatureLeft = {
   start: number;
 };
 
-// "3 rounds together": the round the game ended in.
-export function finaleTitle(round: number): string {
+// "3 rounds together": the round the game ended in. A game ended from the
+// lobby has had no lots, and played no round.
+export function finaleTitle({
+  round,
+  lots,
+  lotResults,
+}: Pick<ProjectorProjection, "round" | "lots" | "lotResults">): string {
+  if (lots.length === 0 && lotResults.length === 0) return PHASES.ended.name;
   return round === 1 ? "1 round together" : `${round} rounds together`;
 }
 

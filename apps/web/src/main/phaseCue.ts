@@ -47,10 +47,10 @@ export function wonNames(
 }
 
 // What the card says: the round, the phase's name, and what to do now. A
-// team's build card names what it won (`won`); the projector passes none.
+// team's build card names what it won (`team`); the projector passes none.
 export function phaseCardText(
   state: Pick<GameState, "phase" | "round" | "endReason">,
-  won?: string[],
+  team?: TeamBuild,
 ): TitleCardText {
   const { phase, round } = state;
   return {
@@ -59,14 +59,26 @@ export function phaseCardText(
     line:
       phase === "ended" && state.endReason === "resources_exhausted"
         ? NATURE_GONE
-        : phase === "build" && won
-          ? wonLine(won)
+        : phase === "build" && team
+          ? wonLine(team)
           : PHASES[phase].student,
   };
 }
 
-function wonLine(won: string[]): string {
+// What a team's build card needs: what the team won (wonNames), whether it has
+// buildings waiting in storage, and whether the page has no map (REQ-004).
+export type TeamBuild = {
+  won: string[];
+  stored?: boolean;
+  tradeOnly?: boolean;
+};
+
+function wonLine({ won, stored, tradeOnly }: TeamBuild): string {
   if (won.length === 0) {
+    if (tradeOnly) return "No new buildings this round.";
+    if (stored) {
+      return "No new buildings this round. Place the ones in storage, then switch on the ones you want to run.";
+    }
     return "No new buildings this round. Switch on the ones you want to run.";
   }
   // The same building twice reads "the Farm ×2", not "the Farm and the Farm".
@@ -79,5 +91,8 @@ function wonLine(won: string[]): string {
     parts.length === 1
       ? parts[0]
       : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-  return `You won ${list}. Place ${won.length === 1 ? "it" : "them"} on your map.`;
+  const it = won.length === 1 ? "it" : "them";
+  return tradeOnly
+    ? `You won ${list}. Your team can place ${it} in the city view.`
+    : `You won ${list}. Place ${it} on your map.`;
 }

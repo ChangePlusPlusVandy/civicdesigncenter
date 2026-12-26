@@ -78,8 +78,8 @@ The shared team view. Join lands every player here. It MUST provide:
   with a notification when the team receives a gift. The notification SHOULD
   slide in, headed with the name of each city that gave, and screen readers
   hear each gift once. A gift that arrives while the projector is open SHOULD
-  wipe into its gift list; gifts listed when the page opens show at once. With
-  reduced motion neither moves, and the text never fades.
+  wipe into its gift list once; gifts listed when the page opens show at once.
+  With reduced motion neither moves, and the text never fades.
 - REQ-026: Gift history for the team.
 - REQ-027: The expected change of each resource and of pollution if the round
   resolved now, as in LC2.
@@ -107,13 +107,16 @@ LC2's player screen: only the trading, for a student's own device.
   SHOULD show the round and the new phase as a title card for about 2.6 s, with
   what to do now. The card MUST NOT block input, screen readers hear it once,
   and with reduced motion it shows without movement. Opening a page mid-phase
-  shows no card. The projector SHOULD play a short sound with each card, unless
-  the device is muted; the city and trade views and the console play none.
+  shows no card. The projector SHOULD play a short sound with each card; the
+  city and trade views and the console play none. The main game has no mute
+  control: the computer's own volume sets it. A browser that was muted in the
+  sandbox (REQ-008) stays silent on the projector too.
   Browsers allow sound only after a click or key press on the page, so the
   projector allows it on any, without adding a control (REQ-033). When the
   auction results first appear, the projector SHOULD reveal them one lot at a
   time, after the card has gone. On the city and trade views the build card
-  SHOULD name the lots the team won, or say kindly that it won none, and a win
+  SHOULD name the lots the team won, or say kindly that it won none, with what
+  to do next in that view (the trade view has no map), and a win
   SHOULD add a short burst of confetti, without sound and never with reduced
   motion. When the round resolves, the projector SHOULD show beside each city
   what resolving changed in its public stats and wealth, such as "+3 people" (on
@@ -121,9 +124,9 @@ LC2's player screen: only the trading, for a student's own device.
   a time after the card has gone, until the next phase. The reveal is a wipe,
   never a fade. Opening the projector mid-resolve shows no changes. Once the
   game has ended, the projector SHOULD show a closing card with whole-class
-  totals from its projection: the round reached, buildings running, gifts given,
-  people and pollution in all cities, what nature has left of each resource
-  against the start, and why the game ended if nature ran out. It MUST NOT rank
+  totals from its projection: the round reached (if a round was played),
+  buildings running, gifts given, people and pollution in all cities, what
+  nature has left of each resource against the start, and why the game ended if nature ran out. It MUST NOT rank
   or name cities (§1: no win state). It takes the place of the auction results
   and the nature box, so it covers no city's stats and no gift (REQ-032). The
   card rises in after the title card only when the game ended while the page was
@@ -131,8 +134,8 @@ LC2's player screen: only the trading, for a student's own device.
   teacher can show the class debrief in its place (§3.7).
 - REQ-039: When a building is placed while a map is open, the projector, the
   city view and the teacher's map SHOULD show it landing: it pops up from its
-  cell and a puff of dust spreads out and fades, in under 1 s. The building
-  never fades, the dust is hidden from screen readers and takes no focus, and
+  cell and a puff of dust spreads out and fades, in under 1 s, once. The
+  building never fades, the dust is hidden from screen readers and takes no focus, and
   with reduced motion the building shows at once with no dust. Buildings
   already on the map when the page opens show without it.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.

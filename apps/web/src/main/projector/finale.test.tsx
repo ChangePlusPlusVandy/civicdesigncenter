@@ -58,8 +58,23 @@ function finished(...more: Omit<Action, "at">[]) {
 
 describe("closing card text (REQ-038)", () => {
   it("counts the rounds", () => {
-    expect(finaleTitle(1)).toBe("1 round together");
-    expect(finaleTitle(4)).toBe("4 rounds together");
+    const { lots, lotResults } = started;
+    expect(finaleTitle({ round: 1, lots, lotResults })).toBe(
+      "1 round together",
+    );
+    expect(finaleTitle({ round: 4, lots, lotResults })).toBe(
+      "4 rounds together",
+    );
+  });
+
+  it("claims no round for a game ended from the lobby", () => {
+    expect(finaleTitle(play(createInitialState(scenario, 1), end))).toBe(
+      "Game over",
+    );
+    // Ended in the auction, or after it: a round was played.
+    for (const state of [started, play(started, step)]) {
+      expect(finaleTitle(play(state, end))).toBe("1 round together");
+    }
   });
 
   it("says why only when nature ran out", () => {
@@ -147,8 +162,8 @@ describe("closing card on the projector (REQ-038)", () => {
     expect(card(screen(finished()))).toBeUndefined();
   });
 
-  it("waits for the title card, then rises in, when the game ends while the page is open", () => {
-    // Its place is kept, hidden, so nothing jumps when it rises in.
+  it("keeps its place, hidden, when the game ends while the page is open", () => {
+    // It rises in after the title card (FinaleCard.test.tsx). Its place is kept, hidden, so nothing jumps when it rises in.
     const html = renderToStaticMarkup(
       <FinaleCard scenario={scenario} state={finished(end)} rise />,
     );
