@@ -13,6 +13,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
+import { joinAndWait } from "./join.ts";
 
 const SIZES = {
   phone: { width: 390, height: 844 },
@@ -207,10 +208,7 @@ test("the sandbox screens", async ({ browser }) => {
   const student = await newPage(browser);
   await student.goto(`/sandbox/join?code=${code}`);
   await check(student, "sandbox join");
-  await student.getByLabel("Your name").fill("Ana");
-  await student.getByRole("button", { name: "Join game" }).click();
-  await expect(student).toHaveURL(new RegExp(`/sandbox/play/${code}$`));
-  await expect(student.getByText(/You're on/)).toBeVisible();
+  await joinAndWait(student, code, "Ana");
   await expect(teacher.getByText("1 student")).toBeVisible();
 
   await teacher.getByRole("button", { name: "Start game" }).click();
