@@ -32,6 +32,7 @@ import {
   isBundle,
   mapOf,
   marketPrice,
+  marketProblem,
   missing,
   placementProblem,
   round3,
@@ -508,18 +509,18 @@ function marketOrder(
   }
   const price = marketPrice(state, good, amount);
   const stock = state.market[good];
+  const problem = marketProblem(
+    city,
+    stock,
+    good,
+    amount,
+    side,
+    state.policies.includes("free-trade"),
+  );
+  if (problem) return fail(problem.code, problem.message);
 
   if (side === "buy") {
     const total = price.buy * amount;
-    if (stock < amount)
-      return fail(
-        "SOLD_OUT",
-        `The market only has ${Math.floor(stock)} ${good}.`,
-      );
-    if (city.coins < total)
-      return fail("CANT_AFFORD", `That costs ${total} coins.`);
-    if (city.goods[good] + amount > STORAGE_CAP)
-      return fail("STORAGE_FULL", "Your storage is full.");
     const next = applyBundle(
       applyBundle(city, { coins: total }, -1),
       { [good]: amount },
@@ -540,12 +541,6 @@ function marketOrder(
     );
   }
 
-  if (city.goods[good] < amount) {
-    return fail(
-      "CANT_AFFORD",
-      `You only have ${Math.floor(city.goods[good])} ${good}.`,
-    );
-  }
   const total = price.sell * amount;
   const next = applyBundle(
     applyBundle(city, { [good]: amount }, -1),

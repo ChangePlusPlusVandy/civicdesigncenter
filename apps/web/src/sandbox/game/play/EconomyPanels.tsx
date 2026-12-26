@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   GOODS,
   GOOD_INFO,
+  marketProblem,
   marketQuote,
   type Bundle,
   type CityId,
@@ -68,12 +69,17 @@ export function MarketPanel({
       <ul className="space-y-2">
         {GOODS.map((good) => {
           const price = game.market[good];
+          const freeTrade = game.policies.includes("free-trade");
           // Bigger orders move the price more, so quote this order's size.
-          const quote = marketQuote(
-            price.stock,
-            good,
-            amount,
-            game.policies.includes("free-trade"),
+          const quote = marketQuote(price.stock, good, amount, freeTrade);
+          // The game's own check: an order it would refuse isn't offered,
+          // and the reason shows under the buttons.
+          const problem = (side: "buy" | "sell") =>
+            marketProblem(city, price.stock, good, amount, side, freeTrade);
+          const buyProblem = problem("buy");
+          const sellProblem = problem("sell");
+          const reasons = [buyProblem?.message, sellProblem?.message].filter(
+            Boolean,
           );
           const info = GOOD_INFO[good];
           return (
@@ -92,7 +98,7 @@ export function MarketPanel({
                 <Button
                   variant="outline"
                   className="h-9"
-                  disabled={!live}
+                  disabled={!live || buyProblem !== null}
                   onClick={() =>
                     run(
                       { type: "marketBuy", payload: { good, amount } },
@@ -105,7 +111,7 @@ export function MarketPanel({
                 <Button
                   variant="outline"
                   className="h-9"
-                  disabled={!live}
+                  disabled={!live || sellProblem !== null}
                   onClick={() =>
                     run(
                       { type: "marketSell", payload: { good, amount } },
@@ -116,6 +122,11 @@ export function MarketPanel({
                   Sell · {quote.sell * amount} {COIN}
                 </Button>
               </div>
+              {live && reasons.length ? (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {reasons.join(" ")}
+                </p>
+              ) : null}
             </li>
           );
         })}

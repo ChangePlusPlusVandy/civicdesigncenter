@@ -1024,7 +1024,11 @@ work; the teacher console, the projector and the join page leave the map out.
   game runs, so before it starts, while it is paused, during a Town Meeting
   and once it has ended, every button that changes the city is disabled
   (buildings, land, upgrades, the market, trades, policies, research and
-  projects), and a building being placed is put away.
+  projects), and a building being placed is put away. While it runs, a
+  market order the city can't pay for, doesn't hold enough to sell, can't
+  store, or the market doesn't have enough for is disabled, with the game's
+  reason under its buttons (`marketProblem`, the check the game itself
+  runs); so is an upgrade the city can't pay for.
 - **Reloads.** The tutorial remembers the step a student reached on that
   device, so a reload carries on from there. iPad Safari reloads a tab it
   put to sleep when the student comes back to it.

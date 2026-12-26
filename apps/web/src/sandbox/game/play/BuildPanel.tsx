@@ -447,7 +447,9 @@ export function TileDetails({
                   `${def?.name} upgraded!`,
                 )
               }
-              disabled={game.phase !== "running"}
+              // The game refuses an upgrade the city can't pay for; the
+              // cost chips show what's short.
+              disabled={game.phase !== "running" || !canAfford(city, next)}
             >
               <span>Upgrade to level {building.level + 1}</span>
               <CostChips cost={next} have={city} />

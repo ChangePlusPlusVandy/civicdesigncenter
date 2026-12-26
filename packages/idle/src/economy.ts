@@ -579,6 +579,38 @@ export function marketQuote(
 
 // Today's per-unit buy and sell prices for an order of `amount` (one unit by
 // default) of a good.
+// Why a market order would be refused for what the city holds and what the
+// market has, or null. The reducer and the Market tab run the same check, so
+// the tab never offers an order the game would refuse.
+export function marketProblem(
+  city: { coins: number; goods: Record<Good, number> },
+  stock: number,
+  good: Good,
+  amount: number,
+  side: "buy" | "sell",
+  freeTrade: boolean,
+): RuleError | null {
+  if (side === "sell") {
+    return city.goods[good] < amount
+      ? {
+          code: "CANT_AFFORD",
+          message: `You only have ${Math.floor(city.goods[good])} ${good}.`,
+        }
+      : null;
+  }
+  if (stock < amount)
+    return {
+      code: "SOLD_OUT",
+      message: `The market only has ${Math.floor(stock)} ${good}.`,
+    };
+  const total = marketQuote(stock, good, amount, freeTrade).buy * amount;
+  if (city.coins < total)
+    return { code: "CANT_AFFORD", message: `That costs ${total} coins.` };
+  if (city.goods[good] + amount > STORAGE_CAP)
+    return { code: "STORAGE_FULL", message: "Your storage is full." };
+  return null;
+}
+
 export function marketPrice(
   state: IdleState,
   good: Good,
