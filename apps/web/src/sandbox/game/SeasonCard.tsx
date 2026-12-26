@@ -3,7 +3,7 @@ import type { MeetingResult } from "@cs/idle";
 import { TitleCard, type TitleCardText } from "@/components/TitleCard";
 import { useTimed } from "@/lib/useTimed";
 import { SEASON_CARD_MS, seasonLine, seasonStarted } from "./seasonCue";
-import { play } from "./sound";
+import { play } from "@/lib/sound";
 
 // A title card across the map when a new season starts.
 export function SeasonCard({

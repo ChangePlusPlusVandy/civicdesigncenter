@@ -71,6 +71,20 @@
   input {
     font: inherit;
   }
+
+  /* No double-tap zoom on controls, so a tap on an iPad or phone acts at
+     once and a quick second tap does not zoom the page (REQ-101). */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
 }
 
 html {
@@ -113,6 +127,18 @@ html {
 
 @utility animate-title-card {
   animation: title-card 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* GiftNotice in GiftPanel.tsx: a gift that arrives drops in from above
+   (REQ-025). Transform only, so its text keeps full contrast. */
+@keyframes gift-in {
+  from {
+    transform: translateY(-0.75rem) scale(0.97);
+  }
+}
+
+@utility animate-gift-in {
+  animation: gift-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* The projector's auction results, revealed one row at a time (REQ-038): a
@@ -167,20 +193,70 @@ html {
   animation: finale-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* MapView.tsx (REQ-039): a building placed while the page is open pops up
+   from its tile. Scale only, never a fade, so the building keeps full
+   contrast. */
+@keyframes building-pop {
+  from {
+    transform: scale(0.2);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@utility animate-building-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: building-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* MapView.tsx: the dust thrown up as it lands. Each cloud's start, middle
+   and end come from puffStyle in main/landing.ts, which also sets the
+   length (PUFF_SECONDS). Decorative only; it ends invisible. */
+@keyframes dust-puff {
+  0% {
+    opacity: var(--o0);
+    transform: translate(var(--x0), var(--y0)) scale(var(--s0));
+  }
+  50% {
+    opacity: var(--o1);
+    transform: translate(var(--x1), var(--y1)) scale(var(--s1));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x2), var(--y2)) scale(var(--s2));
+  }
+}
+
+@utility animate-dust-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dust-puff 0.9s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-confetti,
   .animate-toast-in,
+  .animate-gift-in,
   .animate-title-card,
   .animate-row-reveal,
-  .animate-finale-in {
+  .animate-finale-in,
+  .animate-building-pop {
     animation: none;
+  }
+  .animate-dust-puff {
+    display: none;
   }
 }
 
 body {
   min-width: 320px;
   min-height: 100vh;
+  /* The visible height on iPad and phone browsers, whose toolbars cover
+     part of 100vh. */
+  min-height: 100dvh;
   margin: 0;
   background: var(--background);
   color: var(--foreground);

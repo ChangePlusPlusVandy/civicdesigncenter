@@ -32,7 +32,7 @@ function CopyJoinLink({ code }: { code: string }) {
         aria-label="Join link"
         value={joinUrl(code)}
         onFocus={(e) => e.currentTarget.select()}
-        className="h-10 w-64 rounded-xl border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-10 w-64 max-w-full rounded-xl border border-input bg-card px-3 text-sm outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring"
       />
     );
   }

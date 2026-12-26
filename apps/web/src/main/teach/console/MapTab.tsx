@@ -192,7 +192,7 @@ function EmptyTilePanel({
                 <li key={def.id}>
                   <Button
                     variant="outline"
-                    className="h-auto min-h-10 w-full justify-start text-left whitespace-normal disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100"
+                    className="h-auto min-h-10 w-full pointer-coarse:min-h-11 justify-start text-left whitespace-normal disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100"
                     disabled={error !== null}
                     onClick={() =>
                       void act({

@@ -173,5 +173,10 @@ const ERRORS: Record<AckCode | "ROOM_LOCKED", string> = {
 export const errorText = (code: string): string =>
   (ERRORS as Record<string, string>)[code] ?? "That didn't work. Try again.";
 
+// Every number a game screen shows, with a thousands separator, so a value a
+// teacher pushed into the thousands reads as "12,450" (REQ-101, RULE-132).
+const NUMBER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+export const num = (n: number): string => NUMBER.format(n);
+
 export const signed = (n: number): string =>
-  n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
+  n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Toast } from "./format";
-import { play } from "./sound";
+import { play } from "@/lib/sound";
 
 // Counts smoothly toward `value` so ticking numbers feel alive.
 export function useTween(value: number, duration = 600): number {

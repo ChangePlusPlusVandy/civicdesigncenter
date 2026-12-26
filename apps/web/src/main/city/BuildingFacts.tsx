@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Scenario } from "@cs/shared";
 import { cn } from "@/lib/utils";
-import { buildingOf, icon, kindLook, resourceName, signed } from "../look";
+import { buildingOf, icon, kindLook, num, resourceName, signed } from "../look";
 
 // "🪵 2 lumber": the icon helps to scan, the word says what it is.
 export function Things({
@@ -24,7 +24,7 @@ export function Things({
     <span className="inline-flex flex-wrap gap-x-3 tabular-nums">
       {entries.map(([id, n]) => (
         <span key={id} className="whitespace-nowrap">
-          <span aria-hidden="true">{icon(id)}</span> {plus ? signed(n) : n}{" "}
+          <span aria-hidden="true">{icon(id)}</span> {plus ? signed(n) : num(n)}{" "}
           {resourceName(scenario, id).toLowerCase()}
         </span>
       ))}

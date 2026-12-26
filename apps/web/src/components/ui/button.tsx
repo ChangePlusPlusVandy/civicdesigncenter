@@ -13,7 +13,7 @@ const buttonVariants = cva(
         ghost: "text-foreground hover:bg-secondary",
       },
       size: {
-        default: "h-10 px-4 py-2",
+        default: "h-10 px-4 py-2 pointer-coarse:h-11",
         lg: "h-12 px-6 text-base",
       },
     },

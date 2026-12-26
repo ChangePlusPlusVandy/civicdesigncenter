@@ -22,19 +22,21 @@ requirements. Game mechanics are in [`GAME-RULES.md`](GAME-RULES.md).
 Out of scope:
 
 - Native mobile apps; the product runs in a browser only.
-- 3D graphics; the product is a dashboard and map UI.
-- A win state.
+- 3D graphics in the main game, which is a dashboard and map UI. The idle
+  sandbox (REQ-008) draws a 3D map ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
+- A win state in the main game. The sandbox has leaderboards and a finale
+  ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
 - Hex grids.
 - Research operations: IRB, consent and study design.
 
 ## 2. Users
 
-| User       | Context                                                               | Account                           |
-| ---------- | --------------------------------------------------------------------- | --------------------------------- |
-| Player     | High-school or middle-school student, 2–5 per team, up to 30 per game | None; room code + username + PIN  |
-| Teacher    | Runs and moderates the game from a laptop                             | Invite-only account               |
-| Audience   | The whole classroom, watching the projector                           | None; read-only display           |
-| Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports |
+| User       | Context                                                               | Account                                            |
+| ---------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| Player     | High-school or middle-school student, 2–5 per team, up to 30 per game | None; room code + username + PIN                   |
+| Teacher    | Runs and moderates the game from a laptop                             | Invite-only account; none in the sandbox (REQ-008) |
+| Audience   | The whole classroom, watching the projector                           | None; read-only display                            |
+| Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports                  |
 
 ## 3. Interfaces
 
@@ -73,12 +75,17 @@ The shared team view. Join lands every player here. It MUST provide:
 - REQ-023: A city status panel: resources, population, pollution, happiness.
 - REQ-024: A phase bar: round, phase, paused state, ready toggle and count.
 - REQ-025: Gifting resources to another team, in every running phase (auction, build, resolve),
-  with a notification when the team receives a gift.
+  with a notification when the team receives a gift. The notification SHOULD
+  slide in, headed with the name of each city that gave, and screen readers
+  hear each gift once. A gift that arrives while the projector is open SHOULD
+  wipe into its gift list once; gifts listed when the page opens show at once.
+  With reduced motion neither moves, and the text never fades.
 - REQ-026: Gift history for the team.
 - REQ-027: The expected change of each resource and of pollution if the round
   resolved now, as in LC2.
 - REQ-028: After the auction, the result of every lot; after resolution, what
-  each of the team's buildings made or why it was skipped.
+  each of the team's buildings made or why it was skipped. The lots the team
+  won SHOULD be marked as its own.
 
 ### 3.2.1 Trade view (REQ-004)
 
@@ -97,11 +104,39 @@ LC2's player screen: only the trading, for a student's own device.
   LC2, it shows who gave to whom, newest first, without amounts.
 - REQ-033: MUST NOT accept input.
 - REQ-038: When the phase changes, the projector and the city and trade views
-  SHOULD show the round and the new phase as a title card for about 2.6 s,
-  with what to do now. The card MUST NOT block input, screen readers hear it
-  once, and with reduced motion it shows without movement. Opening a page
-  mid-phase shows no card. When the auction results first appear, the
-  projector SHOULD reveal them one lot at a time, after the card has gone.
+  SHOULD show the round and the new phase as a title card for about 2.6 s, with
+  what to do now. The card MUST NOT block input, screen readers hear it once,
+  and with reduced motion it shows without movement. Opening a page mid-phase
+  shows no card. The projector SHOULD play a short sound with each card; the
+  city and trade views and the console play none. The main game has no mute
+  control: the computer's own volume sets it. A browser that was muted in the
+  sandbox (REQ-008) stays silent on the projector too.
+  Browsers allow sound only after a click or key press on the page, so the
+  projector allows it on any, without adding a control (REQ-033). When the
+  auction results first appear, the projector SHOULD reveal them one lot at a
+  time, after the card has gone. On the city and trade views the build card
+  SHOULD name the lots the team won, or say kindly that it won none, with what
+  to do next in that view (the trade view has no map), and a win
+  SHOULD add a short burst of confetti, without sound and never with reduced
+  motion. When the round resolves, the projector SHOULD show beside each city
+  what resolving changed in its public stats and wealth, such as "+3 people" (on
+  a narrow screen, the column's icon in place of the name), revealed one city at
+  a time after the card has gone, until the next phase. The reveal is a wipe,
+  never a fade. Opening the projector mid-resolve shows no changes. Once the
+  game has ended, the projector SHOULD show a closing card with whole-class
+  totals from its projection: the round reached (if a round was played),
+  buildings running, gifts given, people and pollution in all cities, what
+  nature has left of each resource against the start, and why the game ended if nature ran out. It MUST NOT rank
+  or name cities (§1: no win state). It takes the place of the auction results
+  and the nature box, so it covers no city's stats and no gift (REQ-032). The
+  card rises in after the title card only when the game ended while the page was
+  open; a page opened after the end shows it at once, without movement.
+- REQ-039: When a building is placed while a map is open, the projector, the
+  city view and the teacher's map SHOULD show it landing: it pops up from its
+  cell and a puff of dust spreads out and fades, in under 1 s, once. The
+  building never fades, the dust is hidden from screen readers and takes no focus, and
+  with reduced motion the building shows at once with no dust. Buildings
+  already on the map when the page opens show without it.
 - REQ-034, REQ-036, REQ-037: Withdrawn (#91), with REQ-007.
 
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
@@ -144,21 +179,24 @@ Status: Implemented in the facilitator console.
 - REQ-060: The teacher MUST be able to download, per game, the event log
   (`events.csv`) and the per-round snapshots (`snapshots.csv`) as CSV files
   (EVENTS §5.3).
-- REQ-061: Exports MUST identify players only by pseudonymous
-  `participant_id`.
+- REQ-061: Research exports MUST identify players only by pseudonymous
+  `participant_id`: the main game's `events.csv` and `snapshots.csv`, and the
+  sandbox's event log. The sandbox's activity, reflection and JSON downloads
+  name students, for the teacher's own records
+  ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) §For the teacher).
 
 ## 4. Non-functional requirements
 
-| ID      | Category      | Requirement                                                                                                                                                                                        |
-| ------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and phones.                   |
-| REQ-101 | Layout        | Every view MUST be usable at 1366×768 (Chromebook) and at tablet size. Player views SHOULD be usable at 360 px wide.                                                                               |
-| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The map MUST render with DOM or SVG, not WebGL.                                                |
-| REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                                          |
-| REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                                               |
-| REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                                      |
-| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA. The browser tests check them with axe. A map is one Tab stop; arrow keys move between tiles. A tab list or radio group is one Tab stop; arrow keys move the choice. |
-| REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username. Logs use pseudonymous IDs (EVENTS §2).                                                                           |
-| REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                                            |
-| REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                                   |
-| REQ-110 | Cost          | All hosting and services MUST run on free tiers or stakeholder-provided infrastructure.                                                                                                            |
+| ID      | Category      | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REQ-100 | Platform      | The product MUST run in the latest Chrome with no install. Other current browsers (Edge, Safari, Firefox) SHOULD work. Target devices: Chromebooks, tablets, laptops and (main game) phones.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| REQ-101 | Layout        | Every view MUST be usable at 1366×768 and 1280×800 (Chromebook) and on an iPad in portrait and landscape (768 px wide and up). Main-game player views SHOULD be usable at 360 px wide; the sandbox blocks phones (REQ-008). On a touch screen, controls SHOULD be at least 44×44 CSS px and form fields use 16 px text, so the page does not zoom in. A hint MUST NOT show only on hover, since a touch screen has none. Every view MUST reflow live when the window is resized or the device turned, without a reload. Numbers show a thousands separator (12,450) and fit their boxes up to the largest values a teacher can set (RULE-132). `npm run test:e2e:devices` checks every main-game view at these sizes, and resizes each one through them during a game. |
+| REQ-102 | Performance   | Initial JavaScript SHOULD stay under 250 KB gzipped; the web build reports it and fails above that. The main game's map MUST render with DOM or SVG, not WebGL; the sandbox's is 3D (REQ-008).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| REQ-103 | Capacity      | One game MUST support 30 concurrent clients on one server instance (`npm run load-test`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| REQ-104 | Latency       | An accepted action SHOULD reach every audience within 500 ms on a classroom network.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| REQ-105 | Resilience    | A server restart MUST NOT lose an accepted action. Clients MUST resynchronize on reconnect (ARCHITECTURE §5).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| REQ-106 | Accessibility | Views SHOULD meet WCAG 2.2 AA; the browser tests run axe. A main-game map is one Tab stop; arrow keys move between tiles. A tab list or a radio group is one Tab stop; arrow keys move the choice.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| REQ-107 | Privacy       | The system MUST NOT store personal information about players beyond the username and, in the sandbox, reflection answers. Logs use pseudonymous IDs (EVENTS §2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| REQ-108 | Security      | The server MUST validate every action and MUST NOT send any client data it is not allowed to see (ARCHITECTURE §4, §5).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| REQ-109 | Moderation    | Usernames MUST pass a profanity filter. Teachers MUST be able to kick, rename and lock the room.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| REQ-110 | Cost          | All hosting and services MUST run on free tiers or stakeholder-provided infrastructure.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

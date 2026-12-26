@@ -5,6 +5,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { mapOf, neighbours, type BuildingState, type Cell } from "@cs/engine";
 import type { Rect, Scenario } from "@cs/shared";
+import { PUFF_COUNT, puffStyle, useLandingIds } from "./landing";
 import { buildingName, cityOf, icon, kindLook } from "./look";
 import { isArrow, tileInDirection } from "./tile-keys";
 
@@ -72,6 +73,9 @@ export function MapView({
   const placed = buildings.filter(
     (b): b is BuildingState & { cell: Cell } => b.cell !== null,
   );
+  // Buildings placed while the page is open land with a pop and a puff of
+  // dust; those already there on the first draw just show (REQ-039).
+  const landing = useLandingIds(placed.map((b) => b.id));
   const buttons = onCell
     ? tiles.filter((t) => !isClickable || isClickable(t))
     : [];
@@ -172,39 +176,47 @@ export function MapView({
           transform={`translate(${b.cell.x} ${b.cell.y})`}
           opacity={b.running ? 1 : 0.55}
         >
-          <rect
-            x={0.1}
-            y={0.1}
-            width={0.8}
-            height={0.8}
-            rx={0.16}
-            fill="#fff"
-            stroke={cityOf(scenario, b.city)?.color}
-            strokeWidth={0.06}
-            strokeDasharray={b.running ? undefined : "0.1 0.08"}
-          />
-          <text
-            x={0.5}
-            y={0.52}
-            fontSize={0.48}
-            textAnchor="middle"
-            dominantBaseline="central"
-            aria-hidden="true"
-          >
-            {icon(b.type)}
-          </text>
-          {b.running ? (
-            <circle
-              cx={0.84}
-              cy={0.16}
-              r={0.11}
-              fill="#247b50"
-              stroke="#fff"
-              strokeWidth={0.04}
+          <g className={landing.has(b.id) ? "animate-building-pop" : undefined}>
+            <rect
+              x={0.1}
+              y={0.1}
+              width={0.8}
+              height={0.8}
+              rx={0.16}
+              fill="#fff"
+              stroke={cityOf(scenario, b.city)?.color}
+              strokeWidth={0.06}
+              strokeDasharray={b.running ? undefined : "0.1 0.08"}
             />
-          ) : null}
+            <text
+              x={0.5}
+              y={0.52}
+              fontSize={0.48}
+              textAnchor="middle"
+              dominantBaseline="central"
+              aria-hidden="true"
+            >
+              {icon(b.type)}
+            </text>
+            {b.running ? (
+              <circle
+                cx={0.84}
+                cy={0.16}
+                r={0.11}
+                fill="#247b50"
+                stroke="#fff"
+                strokeWidth={0.04}
+              />
+            ) : null}
+          </g>
         </g>
       ))}
+      {/* Over every building, so the dust drifts across its neighbours. */}
+      {placed
+        .filter((b) => landing.has(b.id))
+        .map((b) => (
+          <DustPuff key={`d${b.id}`} cell={b.cell} />
+        ))}
       {selected ? (
         <rect
           x={selected.x + 0.03}
@@ -283,5 +295,28 @@ export function MapView({
           })
         : null}
     </svg>
+  );
+}
+
+// Decorative only: hidden from screen readers and never focusable or
+// clickable, so the tile buttons drawn above it keep working (tile-keys.ts).
+function DustPuff({ cell }: { cell: Cell }) {
+  return (
+    <g
+      transform={`translate(${cell.x + 0.5} ${cell.y + 0.5})`}
+      aria-hidden="true"
+      pointerEvents="none"
+    >
+      {Array.from({ length: PUFF_COUNT }, (_, i) => (
+        <circle
+          key={i}
+          r={1}
+          fill="#e9dcc3"
+          opacity={0}
+          className="animate-dust-puff"
+          style={puffStyle(i)}
+        />
+      ))}
+    </g>
   );
 }

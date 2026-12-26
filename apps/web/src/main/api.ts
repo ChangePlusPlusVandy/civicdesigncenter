@@ -88,6 +88,8 @@ export const signUp = (body: {
   inviteCode: string;
 }) => send("/api/auth/sign-up/email", post(body));
 
+// The server refuses an auth request with no JSON body (ARCH-044), so even
+// sign-out sends one.
 export const signOut = () => send("/api/auth/sign-out", post({}));
 
 export const getScenarios = () => request<ScenariosResponse>("/api/scenarios");

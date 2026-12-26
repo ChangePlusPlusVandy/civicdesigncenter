@@ -38,7 +38,7 @@ import { getScenario } from "../game/scenarios.ts";
 
 export const SECRET = "test-session-secret-that-is-long-enough";
 const INVITE = "test-invite";
-const WEB = "https://web.example.org";
+export const WEB = "https://web.example.org";
 
 export class Client<P> {
   readonly socket: Socket;

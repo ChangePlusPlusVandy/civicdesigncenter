@@ -56,6 +56,8 @@ export function createApp({
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "not_found" });
   });
+  // ARCH-064: a body that is not JSON gets a JSON error, not Express's page.
+  app.use("/api", jsonErrors);
 
   if (webDist && existsSync(webDist)) {
     const indexHtml = path.join(webDist, "index.html");

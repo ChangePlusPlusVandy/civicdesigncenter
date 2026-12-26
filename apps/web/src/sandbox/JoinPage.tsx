@@ -68,7 +68,7 @@ export function JoinPage() {
       <div className="mx-auto grid w-full max-w-6xl content-start items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1fr_430px] lg:content-center lg:py-20">
         <section className="max-w-xl">
           <h1 className="text-5xl font-semibold tracking-[-0.04em] sm:text-6xl">
-            Join your city.
+            Join your city
           </h1>
           <p className="mt-5 max-w-md text-lg leading-8 text-foreground/80">
             Your class shares a river, the woods and one market. Grow your city

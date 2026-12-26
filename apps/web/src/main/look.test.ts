@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { errorText } from "./look";
+import { errorText, num, signed } from "./look";
 
 const root = new URL("../../../../", import.meta.url);
 const source = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -50,4 +50,21 @@ describe("errorText (RULE-006, ARCH-016)", () => {
       expect(errorText(code)).not.toBe(FALLBACK);
     },
   );
+});
+
+// REQ-101: numbers up to the largest a teacher can set (RULE-132) and the
+// totals built from them read with a thousands separator.
+describe("number formatting", () => {
+  it("groups thousands", () => {
+    expect(num(0)).toBe("0");
+    expect(num(999)).toBe("999");
+    expect(num(9999)).toBe("9,999");
+    expect(num(12450)).toBe("12,450");
+  });
+
+  it("signs a change and groups it", () => {
+    expect(signed(4995)).toBe("+4,995");
+    expect(signed(-4999)).toBe("−4,999");
+    expect(signed(0)).toBe("0");
+  });
 });

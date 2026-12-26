@@ -34,7 +34,9 @@ and the input to replay (RULE-004) and export (§5.3).
   outcome, such as a building skipped for lack of workers.
 - EVT-007: A full `round.snapshot` MUST be written at the end of every round.
 - EVT-008: Events MUST NOT contain personal information. Players appear only
-  as pseudonymous `participant_id`s; usernames are never logged.
+  as pseudonymous `participant_id`s; usernames are never logged. The one
+  exception is the sandbox's `reflection.submitted` (§7.3): it keeps the
+  student's answer as written, so it holds whatever the student types.
 - EVT-009: Coverage MUST be at least equivalent to LC2's logger (its live
   `acts` collection), verified by a test that plays a game with every event type.
 - EVT-010: Each payload type has one zod schema in the event catalog. A

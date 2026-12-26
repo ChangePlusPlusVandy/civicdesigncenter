@@ -6,7 +6,7 @@ import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { openDialog } from "./dialog";
-import { icon, resourceName, signed } from "./look";
+import { icon, num, resourceName, signed } from "./look";
 import type { Notice } from "./useNotices";
 
 export function Panel({
@@ -38,7 +38,7 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
   return (
     <select
       className={cn(
-        "h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+        "h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
         className,
       )}
       {...props}
@@ -67,7 +67,7 @@ export function Amounts({
     <span className="inline-flex flex-wrap gap-x-2.5 gap-y-1 tabular-nums">
       {entries.map(([id, n]) => (
         <span key={id} className="whitespace-nowrap">
-          <span aria-hidden="true">{icon(id)}</span> {plus ? signed(n) : n}
+          <span aria-hidden="true">{icon(id)}</span> {plus ? signed(n) : num(n)}
           <span className="sr-only"> {resourceName(scenario, id)}</span>
         </span>
       ))}
@@ -138,7 +138,7 @@ export function Modal({
         onClose();
       }}
       className={cn(
-        "m-auto w-full max-w-md rounded-2xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/40",
+        "m-auto w-[calc(100%-1.5rem)] max-w-md rounded-2xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/40",
         className,
       )}
     >
@@ -148,7 +148,7 @@ export function Modal({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-m-2 rounded-lg p-2 text-muted-foreground hover:bg-secondary"
+          className="-m-2 rounded-lg p-2 text-muted-foreground hover:bg-secondary pointer-coarse:p-3"
         >
           <X className="size-5" aria-hidden="true" />
         </button>
@@ -211,7 +211,7 @@ export function Notices({
           type="button"
           onClick={() => onDismiss(n.id)}
           className={cn(
-            "animate-toast-in pointer-events-auto max-w-lg rounded-xl border bg-card px-4 py-2.5 text-left text-sm font-medium shadow-lg",
+            "animate-toast-in pointer-events-auto max-w-lg rounded-xl border pointer-coarse:min-h-11 bg-card px-4 py-2.5 text-left text-sm font-medium shadow-lg",
             n.tone === "good" && "border-positive/40 text-positive",
             n.tone === "bad" && "border-destructive/40 text-destructive",
           )}

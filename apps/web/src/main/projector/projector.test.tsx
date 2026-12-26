@@ -10,7 +10,7 @@ import {
 } from "@cs/engine";
 import { ScenarioSchema } from "@cs/shared";
 import lc2 from "../../../../../scenarios/lc2-default.json";
-import { ProjectorScreen } from "./ProjectorScreen";
+import { GiftList, ProjectorScreen } from "./ProjectorScreen";
 import { takeProjectorKey } from "./useProjectorKey";
 
 const scenario = ScenarioSchema.parse(lc2);
@@ -154,5 +154,39 @@ describe("ProjectorScreen (REQ-030 – REQ-033)", () => {
       '<span aria-hidden="true">🎁</span> Red City gave to Blue City',
     );
     expect(html).not.toContain("gave 3");
+  });
+
+  it("lists the gifts there on opening without a wipe (REQ-025)", () => {
+    const row = /<li[^>]*><span aria-hidden="true">🎁<\/span> Red City/.exec(
+      render(),
+    );
+    expect(row?.[0]).toBe('<li><span aria-hidden="true">🎁</span> Red City');
+  });
+
+  it("wipes in a gift that arrives later, still without amounts", () => {
+    const gifts = project(scenario, state, { kind: "projector" }).gifts;
+    const more = [
+      ...gifts,
+      { round: 1, from: "blue", to: "green" },
+      { round: 1, from: "green", to: "pink" },
+    ];
+    const html = renderToStaticMarkup(
+      <GiftList scenario={scenario} gifts={more} seen={1} />,
+    );
+    // Both new rows wipe in, with no --row: a row's delay must not change
+    // when a later gift pushes it down, or its wipe starts again.
+    for (const text of [
+      "Green City gave to Pink City",
+      "Blue City gave to Green City",
+    ]) {
+      expect(html).toContain(
+        `<li class="animate-row-reveal"><span aria-hidden="true">🎁</span> ${text}</li>`,
+      );
+    }
+    expect(html).toContain(
+      '<li><span aria-hidden="true">🎁</span> Red City gave to Blue City</li>',
+    );
+    // No amounts: the text has no numbers at all.
+    expect(html.replace(/<[^>]*>/g, "")).not.toMatch(/\d/);
   });
 });

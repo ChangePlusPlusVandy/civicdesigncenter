@@ -349,3 +349,77 @@ describe("player tokens (ARCH-032)", () => {
     byAuth.socket.disconnect();
   });
 });
+
+describe("teams (RULE-021)", () => {
+  it("RULE-021: a joining player goes to a team with the fewest players; the teacher moves players between and off teams until the game ends", async () => {
+    const game = await h.newGame(getScenario("lc2-default")!);
+    const cities = game.scenario.cities.map((c) => c.id);
+    const teacher = await h.teacherOf(game);
+    const roster = async () => {
+      const rows = await h.db
+        .select({ participant: players.participant_id, city: teams.city_key })
+        .from(players)
+        .leftJoin(teams, eq(teams.team_id, players.team_id))
+        .where(eq(players.game_id, game.gameId));
+      return new Map(rows.map((r) => [r.participant, r.city]));
+    };
+    const sizes = async () => {
+      const count = new Map(cities.map((c) => [c, 0]));
+      for (const city of (await roster()).values()) {
+        if (city !== null) count.set(city, count.get(city)! + 1);
+      }
+      return count;
+    };
+    // Joins one player and checks the team they got had the fewest players.
+    const join = async (name: string) => {
+      const before = await sizes();
+      const fewest = Math.min(...before.values());
+      const { participantId } = await h.join(game, name);
+      const city = (await roster()).get(participantId)!;
+      expect(city, name).not.toBeNull();
+      expect(before.get(city), `${name} joined ${city}`).toBe(fewest);
+      return { participantId, city };
+    };
+
+    // One per city, then a sixth shares a city.
+    const first = [];
+    for (const name of ["Ann", "Ben", "Cat", "Dev", "Eve"]) {
+      first.push(await join(name));
+    }
+    expect(first.map((p) => p.city).sort()).toEqual([...cities].sort());
+    await join("Fay");
+
+    // Moving the only player out of a city makes it the smallest.
+    const [ann, ben] = first;
+    await teacher.ok("assignTeam", {
+      participant: ben!.participantId,
+      city: ann!.city,
+    });
+    expect((await join("Gus")).city).toBe(ben!.city);
+
+    // Off every team: not counted anywhere, so their old city fills next.
+    await teacher.ok("startGame");
+    const cat = first[2]!;
+    await teacher.ok("assignTeam", {
+      participant: cat.participantId,
+      city: null,
+    });
+    expect((await roster()).get(cat.participantId)).toBeNull();
+    expect((await join("Hal")).city).toBe(cat.city);
+
+    // Still allowed mid-game, refused once it has ended.
+    await teacher.ok("advancePhase");
+    await teacher.ok("assignTeam", {
+      participant: cat.participantId,
+      city: ann!.city,
+    });
+    expect((await roster()).get(cat.participantId)).toBe(ann!.city);
+    await teacher.ok("endGame");
+    expect(
+      await teacher.send("assignTeam", {
+        participant: cat.participantId,
+        city: null,
+      }),
+    ).toEqual({ ok: false, code: "GAME_ENDED" });
+  });
+});

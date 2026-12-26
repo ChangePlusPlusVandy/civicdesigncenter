@@ -3,7 +3,7 @@ import type { PolicyId } from "@cs/idle";
 import { TitleCard, type TitleCardText } from "@/components/TitleCard";
 import { useTimed } from "@/lib/useTimed";
 import { SEASON_CARD_MS, ballotLine, meetingOpened } from "./seasonCue";
-import { play } from "./sound";
+import { play } from "@/lib/sound";
 
 // On the projector, a title card when the teacher opens a Town Meeting: the
 // moment the class stops building and talks. It goes early if the meeting

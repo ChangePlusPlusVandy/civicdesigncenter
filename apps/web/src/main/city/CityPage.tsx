@@ -110,7 +110,12 @@ function ConnectedCity({ seat, tradeOnly }: View & { seat: Seat }) {
         {...{ live, seat, connected, act, notify }}
       />
       <Notices notices={notices} onDismiss={dismiss} />
-      <PhaseCard state={live.state} />
+      <PhaseCard
+        state={live.state}
+        scenario={live.scenario}
+        cityId={live.state.cityId}
+        tradeOnly={tradeOnly}
+      />
     </>
   );
 }

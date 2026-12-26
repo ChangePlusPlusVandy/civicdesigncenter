@@ -39,11 +39,11 @@ export function ErrorScreen() {
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div role="alert" className="max-w-md">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Something went wrong
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Something went wrong on this screen
         </h1>
-        <p className="mt-3 leading-7 text-muted-foreground">
-          Reload the page to try again.
+        <p className="mt-3 text-lg leading-7">
+          Your game is kept on the server. Reload to pick up where you left off.
         </p>
         <Button
           size="lg"

@@ -1,6 +1,6 @@
 import { STAT_IDS } from "@cs/shared";
 import { wealthOf } from "@cs/engine";
-import { icon, resourceName } from "../../look";
+import { icon, num, resourceName } from "../../look";
 import { Change, CityDot, Panel } from "../../ui";
 import { ReadyMark } from "./Header";
 import { NumberCell } from "./NumberCell";
@@ -93,7 +93,7 @@ export function CitiesTab({ live, act }: TabProps) {
                   ))}
                   <td className="px-1 py-2 text-center font-semibold tabular-nums">
                     <span className="grid h-10 place-items-center">
-                      {wealthOf(city.resources)}
+                      {num(wealthOf(city.resources))}
                     </span>
                     {change ? (
                       <span className="block pt-0.5">

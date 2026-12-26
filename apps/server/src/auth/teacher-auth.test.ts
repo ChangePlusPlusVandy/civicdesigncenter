@@ -16,7 +16,7 @@ describe("teacher sign-in rate limit", () => {
       inviteCode: "invite",
     });
     const addressOf = (ip: string) => {
-      const req = { ip, headers: {} } as unknown as Request;
+      const req = { method: "GET", ip, headers: {} } as unknown as Request;
       void handler(req, {} as Response, () => {});
       return req.headers["x-citysettlers-client-ip"];
     };
