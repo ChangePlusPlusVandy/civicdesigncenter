@@ -458,4 +458,28 @@ test("every main-game screen fits iPads, Chromebooks and phones (REQ-100, REQ-10
     }
     if (projector) await check(projector, profile, "projector-5-ended");
   }
+
+  // REQ-071, REQ-072: the debrief in the console and on the projector.
+  await teacher.getByRole("tab", { name: "Debrief" }).click();
+  await teacher.getByRole("button", { name: "Show on projector" }).click();
+  for (const { profile, console, projector } of devices) {
+    if (console) {
+      await press(profile, console.getByRole("tab", { name: "Debrief" }));
+      await expect(
+        console.getByText("The projector shows this debrief."),
+      ).toBeVisible();
+      await check(console, profile, "console-6-debrief");
+    }
+    if (projector) {
+      await expect(
+        projector.getByRole("heading", { name: "How nature changed" }),
+      ).toBeVisible();
+      // It rises in, row by row (REQ-071).
+      await projector.bringToFront();
+      await projector.waitForFunction(() =>
+        document.getAnimations().every((a) => a.playState !== "running"),
+      );
+      await check(projector, profile, "projector-6-debrief");
+    }
+  }
 });

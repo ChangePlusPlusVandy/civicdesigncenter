@@ -125,11 +125,11 @@ socket contract (`Audience`, event names, connect error codes) is
 - ARCH-023: `project(scenario, state, audience)` is the only producer of client-bound
   state.
 
-| Audience    | Receives                                                                                                                                                      | Room                                |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `team`      | Own resources, stats, plot, storage, buildings, own sealed bids, visible map window, public auction state, own gift history, a forecast of the round          | per team; per player without a team |
-| `projector` | Whole map, every city's public stats and wealth, round, phase, ready count, lots and their results, who gave to whom; no open bids, resources or gift amounts | per game                            |
-| `teacher`   | Full state, including all sealed bids                                                                                                                         | per game                            |
+| Audience    | Receives                                                                                                                                                                                                     | Room                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `team`      | Own resources, stats, plot, storage, buildings, own sealed bids, visible map window, public auction state, own gift history, a forecast of the round; once ended, its own round recap (REQ-070)              | per team; per player without a team |
+| `projector` | Whole map, every city's public stats and wealth, round, phase, ready count, lots and their results, who gave to whom; once ended, the public round record (REQ-070); no open bids, resources or gift amounts | per game                            |
+| `teacher`   | Full state, including all sealed bids                                                                                                                                                                        | per game                            |
 
 - ARCH-024: Sealed bids MUST appear only in the owning team's and the
   teacher's projections until the lot resolves.
@@ -250,7 +250,9 @@ socket contract (`Audience`, event names, connect error codes) is
   replay (the `round.snapshot` event, EVT-007).
 - ARCH-053: On boot the server rehydrates every game whose phase is not
   `ended` from its latest snapshot and keeps it in memory; a game created
-  after boot is loaded on first use. The action that ends a game unloads it
+  after boot is loaded on first use. An ended game accepts only
+  `showDebrief` (RULE-137), which the pipeline runs like any action on the
+  game loaded from the database. The action that ends a game unloads it
   and its lock once it commits; reads of an ended game (exports, the teacher
   console, the projector, a reconnect) load it from the database and do not
   keep it. `replay(scenario, seed, events)` (RULE-004) rebuilds the same

@@ -1,3 +1,4 @@
+import { historyOf, roundRecord } from "./history.ts";
 import { isStat } from "./teacher.ts";
 import { own } from "./result.ts";
 import type {
@@ -208,8 +209,11 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       };
     }
     case "round.snapshot":
-      // A copy of the state for research; it changes nothing.
-      return state;
+      // A copy of the state for research. The round's record is kept for
+      // the class debrief (RULE-079).
+      return { ...state, history: [...historyOf(state), roundRecord(state)] };
+    case "teacher.debrief_shown":
+      return { ...state, debrief: event.payload.after };
     case "teacher.lot_removed": {
       const { [event.payload.lot]: _bids, ...bids } = state.bids;
       return {

@@ -130,7 +130,8 @@ LC2's player screen: only the trading, for a student's own device.
   or name cities (§1: no win state). It takes the place of the auction results
   and the nature box, so it covers no city's stats and no gift (REQ-032). The
   card rises in after the title card only when the game ended while the page was
-  open; a page opened after the end shows it at once, without movement.
+  open; a page opened after the end shows it at once, without movement. The
+  teacher can show the class debrief in its place (§3.7).
 - REQ-039: When a building is placed while a map is open, the projector, the
   city view and the teacher's map SHOULD show it landing: it pops up from its
   cell and a puff of dust spreads out and fades, in under 1 s, once. The
@@ -184,6 +185,47 @@ Status: Implemented in the facilitator console.
   sandbox's event log. The sandbox's activity, reflection and JSON downloads
   name students, for the teacher's own records
   ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) §For the teacher).
+
+### 3.7 Class debrief
+
+Once the game has ended, the class talks about how nature changed. There is
+no win state (§1), so the debrief MUST NOT rank cities or single out a city's
+choices to the class. Status: Implemented.
+
+- REQ-070: Once the game has ended, the projector and team projections MUST
+  carry the record of every resolved round (RULE-079), cut to what each
+  audience may see: for the projector, each feature's stocks, each city's
+  public stats and wealth, the buildings placed in all cities, and what each
+  kind of building took from or added to each feature, summed over all
+  cities (REQ-032); for a team, its own city's part and the features in its
+  view (ARCH-029). Before the game ends both are `null`.
+- REQ-071: When the teacher shows the debrief (RULE-137), the projector MUST
+  show it in place of the closing card, and the closing card again when the
+  teacher hides it; the projector takes no input (REQ-033). The debrief is a
+  chart of each harvestable nature resource and of water pollution, summed
+  over the features that hold it, at the start and at the end of each round,
+  on one shared round axis, each row labelled directly with its name, where
+  it is, the kind of building that took or added the most, and its value at
+  the end, and marked where a feature's stock ran out; below it, the
+  buildings placed and the gifts given in each round; and beside it up to 4
+  questions for the class, each stating something that happened, such as
+  "Fish in the Lake dropped from 50 to 12 by round 3. Which buildings used
+  it most?" The map and the cities' public stats stay in view, smaller,
+  below it (REQ-030, REQ-031). The chart MUST render with SVG and DOM
+  (REQ-102), and screen readers get its numbers as a table. When the
+  teacher shows it while the page is open, it SHOULD rise in, its rows wipe
+  in one at a time and then each question; never a fade, and with reduced
+  motion it shows at once. A page opened while it is shown shows it at once.
+- REQ-072: Once the game has ended, the facilitator console MUST open on a
+  Debrief tab with the same chart and questions, and a "Show on projector"
+  control that shows or hides it on the projector, saying which one the
+  projector shows.
+- REQ-073: Once the game has ended, the city view's report MUST list the
+  team's own city round by round: the buildings it won, how many of its
+  buildings ran or were skipped, what they took from nature and where, the
+  gifts it gave and got, and its people, happiness and pollution; and, for
+  up to 2 resources beside it that fell over the game, how much the whole
+  class's stock fell and how much of that its buildings took.
 
 ## 4. Non-functional requirements
 

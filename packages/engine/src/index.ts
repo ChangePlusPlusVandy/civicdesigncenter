@@ -10,7 +10,10 @@ export { reduce } from "./reduce.ts";
 export { replay } from "./replay.ts";
 export { forecast, project } from "./project.ts";
 export { buildingDef, mapOf, placementError, usableFeatures } from "./build.ts";
-export { adjacentCities, wealthOf } from "./resolve.ts";
+export { adjacentCities } from "./resolve.ts";
+export { wealthOf } from "./wealth.ts";
+export { cityHistory, publicHistory } from "./history.ts";
+export type { CityRound, PublicRound } from "./history.ts";
 export type {
   ProjectorProjection,
   Projection,

@@ -103,6 +103,13 @@ export const ResetIntent = z.strictObject({
   }),
 });
 
+// Shows the class debrief on the projector, or the closing card again
+// (RULE-137). The only action an ended game accepts.
+export const ShowDebriefIntent = z.strictObject({
+  type: z.literal("showDebrief"),
+  payload: z.strictObject({ shown: z.boolean() }),
+});
+
 // Teacher: moderation (ARCH-043). These change server rows, not engine
 // state, so the pipeline handles them and the engine never sees them.
 
@@ -192,6 +199,7 @@ export const ActionIntentSchema = z.discriminatedUnion("type", [
   AdjustCityIntent,
   AdjustFeatureIntent,
   ResetIntent,
+  ShowDebriefIntent,
 ]);
 export type ActionIntent = z.infer<typeof ActionIntentSchema>;
 export type ActionType = ActionIntent["type"];

@@ -118,6 +118,7 @@ scenario or the game state.
 | `teacher.cities_reset`      | teacher         | `reset` cities                             | `start` (`{ resources, stats }`)                                                                                                                                                     | (new)                | Implemented |
 | `teacher.features_reset`    | teacher         | `reset` features                           | `features` (feature → stocks)                                                                                                                                                        | (new)                | Implemented |
 | `teacher.buildings_cleared` | teacher         | `reset` buildings                          | `count`                                                                                                                                                                              | (new)                | Implemented |
+| `teacher.debrief_shown`     | teacher         | `showDebrief` (ended games only)           | `before`, `after` (`debrief`: the projector shows the class debrief, RULE-137)                                                                                                       | (new)                | Implemented |
 
 - EVT-020: `auction.bid_changed.delta` MUST equal `after − before`.
   `requested` is the bid the player asked for; on a rejected attempt

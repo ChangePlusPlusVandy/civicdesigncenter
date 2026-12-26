@@ -1,7 +1,14 @@
 import type { Audience, Scenario, StatId } from "@cs/shared";
 import { buildingDef, mapOf, usableFeatures, workersUsed } from "./build.ts";
 import { visibleTiles } from "./map.ts";
-import { foodNeed, production, wealthOf } from "./resolve.ts";
+import {
+  cityHistory,
+  publicHistory,
+  type CityRound,
+  type PublicRound,
+} from "./history.ts";
+import { foodNeed, production } from "./resolve.ts";
+import { wealthOf } from "./wealth.ts";
 import { own } from "./result.ts";
 import type {
   Amounts,
@@ -56,6 +63,9 @@ export type ProjectorProjection = Progress & {
   buildings: BuildingState[];
   // Who gave to whom, without the amounts.
   gifts: Pick<Gift, "round" | "from" | "to">[];
+  // Once the game has ended: every round's public record and whether the
+  // teacher shows it (REQ-071). Null before then.
+  debrief: { shown: boolean; rounds: PublicRound[] } | null;
 };
 
 export type TeamProjection = Progress & {
@@ -84,6 +94,9 @@ export type TeamProjection = Progress & {
   spill: number;
   // Gifts the city sent or received.
   gifts: Gift[];
+  // Once the game has ended: the city's part of every round (REQ-073). Null
+  // before then.
+  recap: CityRound[] | null;
 };
 
 export type Projection =
@@ -121,6 +134,10 @@ export function project(
         features: state.features,
         buildings: state.buildings.filter((b) => b.cell),
         gifts: state.gifts.map(({ round, from, to }) => ({ round, from, to })),
+        debrief:
+          state.phase === "ended"
+            ? { shown: state.debrief, rounds: publicHistory(state) }
+            : null,
       };
     case "team":
       return {
@@ -170,6 +187,7 @@ function cityView(
       change: null,
       spill: 0,
       gifts: [],
+      recap: null,
     };
   }
   const map = mapOf(scenario);
@@ -199,6 +217,7 @@ function cityView(
         0,
       ) ?? 0,
     gifts: state.gifts.filter((g) => g.from === cityId || g.to === cityId),
+    recap: state.phase === "ended" ? cityHistory(state, cityId, inView) : null,
   };
 }
 

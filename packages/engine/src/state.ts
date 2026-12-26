@@ -38,5 +38,7 @@ export function createInitialState(
     lotResults: [],
     report: null,
     gifts: [],
+    history: [],
+    debrief: false,
   };
 }
