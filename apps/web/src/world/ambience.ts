@@ -212,6 +212,34 @@ interface Bus {
   pan: StereoPannerNode;
 }
 
+// iPad Safari starts audio only inside the end of a touch or a key press,
+// never on pointerdown or from an effect.
+export const AUDIO_GESTURES = [
+  "pointerup",
+  "touchend",
+  "click",
+  "keydown",
+] as const;
+
+// Calls `attempt` on every gesture until it reports that audio is running,
+// so a gesture the browser did not accept does not use up the chance.
+// Returns a function that stops listening.
+export function untilAudioRuns(
+  target: EventTarget,
+  attempt: () => boolean,
+): () => void {
+  const handle = () => {
+    if (attempt()) stop();
+  };
+  const stop = () => {
+    for (const event of AUDIO_GESTURES) {
+      target.removeEventListener(event, handle);
+    }
+  };
+  for (const event of AUDIO_GESTURES) target.addEventListener(event, handle);
+  return stop;
+}
+
 export class Ambience {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -242,6 +270,10 @@ export class Ambience {
 
   get started(): boolean {
     return this.context !== null;
+  }
+
+  get running(): boolean {
+    return this.context?.state === "running";
   }
 
   setOn(on: boolean): void {

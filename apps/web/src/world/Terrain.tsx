@@ -33,7 +33,7 @@ import {
   type Tile,
 } from "@cs/idle";
 import { Ball } from "./parts";
-import { MapContext, MotionContext, hash, toWorld } from "./scene";
+import { MapContext, MotionContext, hash, toWorld, wasDrag } from "./scene";
 import { WATER_LEVEL, terrainOf } from "./terrainField";
 import {
   SCATTER_LIMITS,
@@ -190,7 +190,7 @@ function tileEvents(map: GameMap, { onTileHover, onTileClick }: TileHandlers) {
     onClick: (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation();
       // A drag that pans the map should not also select a tile.
-      if (event.delta > 6) return;
+      if (wasDrag(event)) return;
       const tile = pick(event);
       if (tile) onTileClick?.(tile);
     },

@@ -55,51 +55,96 @@ describe("unlockOnGesture", () => {
     vi.resetModules();
   });
 
-  // A fresh module each time, so no audio is left from another test.
-  async function load(muted = false) {
+  // A fresh module each time, so no audio is left from another test. The
+  // fake context starts running on resume unless `refuse` is set, as Safari
+  // does when the gesture does not count.
+  async function load(muted = false, refuse = false) {
     vi.resetModules();
+    let mutedNow = muted;
     vi.stubGlobal("localStorage", {
-      getItem: () => (muted ? "1" : null),
-      setItem() {},
+      getItem: () => (mutedNow ? "1" : null),
+      setItem(_key: string, value: string) {
+        mutedNow = value === "1";
+      },
     });
-    const resume = vi.fn(() => Promise.resolve());
     const made = vi.fn();
+    const resume = vi.fn();
     vi.stubGlobal(
       "AudioContext",
       class {
         state = "suspended";
-        resume = resume;
         constructor() {
           made();
         }
+        resume = () => {
+          resume();
+          if (!refuse) this.state = "running";
+          return Promise.resolve();
+        };
       },
     );
     return { ...(await import("./sound")), resume, made };
   }
 
-  it("starts audio on the first click or key, once", async () => {
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+
+  it.each(["pointerup", "touchend", "click", "keydown"])(
+    "starts audio on %s, which iPad Safari counts as a gesture",
+    async (event) => {
+      const { unlockOnGesture, resume } = await load();
+      const page = new EventTarget();
+      unlockOnGesture(page);
+      expect(resume).not.toHaveBeenCalled();
+      page.dispatchEvent(new Event(event));
+      expect(resume).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("does not count pointerdown, which Safari ignores", async () => {
+    const { unlockOnGesture, made } = await load();
+    const page = new EventTarget();
+    unlockOnGesture(page);
+    page.dispatchEvent(new Event("pointerdown"));
+    expect(made).not.toHaveBeenCalled();
+  });
+
+  it("stops listening once audio is running", async () => {
     const { unlockOnGesture, resume } = await load();
     const page = new EventTarget();
     unlockOnGesture(page);
-    expect(resume).not.toHaveBeenCalled();
+    page.dispatchEvent(new Event("click"));
+    await settle();
     page.dispatchEvent(new Event("keydown"));
-    page.dispatchEvent(new Event("pointerdown"));
+    page.dispatchEvent(new Event("touchend"));
     expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps listening while the browser refuses to start audio", async () => {
+    const { unlockOnGesture, resume } = await load(false, true);
+    const page = new EventTarget();
+    unlockOnGesture(page);
+    page.dispatchEvent(new Event("pointerup"));
+    await settle();
+    page.dispatchEvent(new Event("touchend"));
+    expect(resume).toHaveBeenCalledTimes(2);
   });
 
   it("stops listening when the page goes away", async () => {
     const { unlockOnGesture, made } = await load();
     const page = new EventTarget();
     unlockOnGesture(page)();
-    page.dispatchEvent(new Event("pointerdown"));
+    page.dispatchEvent(new Event("click"));
     expect(made).not.toHaveBeenCalled();
   });
 
-  it("starts nothing on a muted device", async () => {
-    const { unlockOnGesture, made } = await load(true);
+  it("starts nothing while muted, then starts on a tap after unmuting", async () => {
+    const { unlockOnGesture, setMuted, made, resume } = await load(true);
     const page = new EventTarget();
     unlockOnGesture(page);
-    page.dispatchEvent(new Event("pointerdown"));
+    page.dispatchEvent(new Event("click"));
     expect(made).not.toHaveBeenCalled();
+    setMuted(false);
+    page.dispatchEvent(new Event("click"));
+    expect(resume).toHaveBeenCalledTimes(1);
   });
 });

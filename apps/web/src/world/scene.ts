@@ -7,6 +7,15 @@ export function toWorld(x: number, y: number): [number, number] {
   return [x - (MAP_WIDTH - 1) / 2, y - (MAP_HEIGHT - 1) / 2];
 }
 
+// How far, in pixels, a pointer may move between press and release and still
+// count as a tap. Further is a drag that pans the map, and should not also
+// select a tile or claim a moment.
+export const DRAG_PX = 6;
+
+export function wasDrag(event: { delta: number }): boolean {
+  return event.delta > DRAG_PX;
+}
+
 // False when the viewer asked for reduced motion: the world renders, but
 // nothing drifts, walks or puffs.
 export const MotionContext = createContext(true);

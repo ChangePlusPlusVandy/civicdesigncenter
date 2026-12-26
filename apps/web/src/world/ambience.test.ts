@@ -11,6 +11,7 @@ import {
   NEAR_HEAR,
   placeSound,
   townHum,
+  untilAudioRuns,
   type Listener,
   type Soundscape,
 } from "./ambience";
@@ -149,5 +150,46 @@ describe("buildingSites", () => {
     ]);
     expect(buildingSites(seen, 21)).toEqual([[2, 2]]);
     expect(buildingSites(seen, 20 + BUILDING_SECONDS)).toEqual([]);
+  });
+});
+
+// The soundscape must start on iPads too, where only the end of a touch or a
+// key press may start audio, and Safari can refuse one.
+describe("untilAudioRuns", () => {
+  it.each(["pointerup", "touchend", "click", "keydown"])(
+    "tries to start audio on %s",
+    (event) => {
+      const page = new EventTarget();
+      let tries = 0;
+      untilAudioRuns(page, () => (tries++, true));
+      page.dispatchEvent(new Event(event));
+      expect(tries).toBe(1);
+    },
+  );
+
+  it("ignores pointerdown, which iPad Safari does not count", () => {
+    const page = new EventTarget();
+    let tries = 0;
+    untilAudioRuns(page, () => (tries++, true));
+    page.dispatchEvent(new Event("pointerdown"));
+    expect(tries).toBe(0);
+  });
+
+  it("keeps trying until audio runs, then stops", () => {
+    const page = new EventTarget();
+    let tries = 0;
+    untilAudioRuns(page, () => ++tries >= 2);
+    page.dispatchEvent(new Event("click"));
+    page.dispatchEvent(new Event("touchend"));
+    page.dispatchEvent(new Event("keydown"));
+    expect(tries).toBe(2);
+  });
+
+  it("stops when the map goes away", () => {
+    const page = new EventTarget();
+    let tries = 0;
+    untilAudioRuns(page, () => (tries++, false))();
+    page.dispatchEvent(new Event("click"));
+    expect(tries).toBe(0);
   });
 });

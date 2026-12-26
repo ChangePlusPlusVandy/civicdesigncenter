@@ -85,6 +85,10 @@ function Fence({ city, rank }: { city: PublicCity; rank: number }) {
   );
 }
 
+// Scratch points for the walkers' frame loop.
+const HERE: [number, number] = [0, 0];
+const AHEAD: [number, number] = [0, 0];
+
 // Citizens strolling along their city's fence. More people, more walkers.
 // They cast no shadow, so the game map's shadows need no redraw every frame
 // (shadowsFollowMotion). Every city's walkers are two instanced meshes (bodies
@@ -146,8 +150,8 @@ function Walkers({ cities }: { cities: PublicCity[] }) {
         const speed = 0.2 + hash(i, path.seedX, path.seedY) * 0.14;
         const distance =
           (i / path.count) * path.perimeter + direction * speed * time;
-        const [x, z] = pointAt(path, distance);
-        const [ax, az] = pointAt(path, distance + direction * 0.05);
+        const [x, z] = pointAt(path, distance, HERE);
+        const [ax, az] = pointAt(path, distance + direction * 0.05, AHEAD);
         walkerAt.set(x, Math.abs(Math.sin(time * 9 + i)) * 0.02, z);
         walkerTurn.setFromAxisAngle(Y_AXIS, Math.atan2(ax - x, az - z));
         walkerMatrix.compose(walkerAt, walkerTurn, walkerScale);
@@ -232,11 +236,15 @@ function Appear({
 function DustPuff() {
   const parts = useRef<(Mesh | null)[]>([]);
   const start = useRef<number | null>(null);
+  // Frames can run before the re-render that removes the puff; the ref
+  // stops them from asking for it again and again.
+  const finished = useRef(false);
   const [done, setDone] = useState(false);
   useFrame(({ clock }) => {
-    if (done) return;
+    if (finished.current) return;
     const t = secondsSince(start, clock.elapsedTime);
     if (t >= PUFF_SECONDS) {
+      finished.current = true;
       setDone(true);
       return;
     }

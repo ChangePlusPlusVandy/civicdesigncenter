@@ -214,6 +214,13 @@ async function press(locator: Locator, device: Device) {
   else await locator.click();
 }
 
+// Raw touch events go through Chromium's DevTools protocol, which other
+// engines don't have; there the drag, pinch and swipe checks are skipped and
+// every other check still runs.
+function canSendTouches(page: Page): boolean {
+  return page.context().browser()?.browserType().name() === "chromium";
+}
+
 // Touch gestures sent as real touch events (Input.dispatchTouchEvent).
 async function touchGesture(
   page: Page,
@@ -407,7 +414,7 @@ test.describe("sandbox on classroom devices", () => {
             `${name} console map lets the page scroll`,
           )
           .toBe("pan-y");
-        if (box && box.y < device.height - 40) {
+        if (box && box.y < device.height - 40 && canSendTouches(teacher)) {
           const x = box.x + box.width / 2;
           const y = Math.min(box.y + box.height / 2, device.height - 20);
           await touchGesture(teacher, [
@@ -448,7 +455,7 @@ test.describe("sandbox on classroom devices", () => {
       await expectTouchTargets(ana, device, `${name} play, build tab`);
       await shot(ana, info, `${name}-play-build`);
 
-      if (device.touch) {
+      if (device.touch && canSendTouches(ana)) {
         const box = await canvas.boundingBox();
         if (box) {
           const cx = box.x + box.width / 2;

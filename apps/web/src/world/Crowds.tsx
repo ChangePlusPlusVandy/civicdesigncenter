@@ -20,6 +20,7 @@ import {
 } from "three";
 import type { CityId, Good, PublicCity } from "@cs/idle";
 import { mulberry32, type LifeTier, type Rng } from "./boids";
+import { keepInPlace } from "./inPlace";
 import {
   assignRoles,
   buildNavGrid,
@@ -396,10 +397,7 @@ export function Crowds({
         stepWalker(cart, crowd.grid, crowd.stops, dt);
       // A cart that has arrived has unloaded. Dropped in place, so the frame
       // makes no new array.
-      let kept = 0;
-      for (const cart of crowd.carts)
-        if (cart.state === "walk") crowd.carts[kept++] = cart;
-      crowd.carts.length = kept;
+      keepInPlace(crowd.carts, (cart) => cart.state === "walk");
     }
     draw();
   });

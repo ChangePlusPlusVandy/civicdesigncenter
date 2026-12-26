@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
+import { STORAGE_CAP } from "./content.ts";
 import { placementProblem } from "./economy.ts";
 import { LAND_FIELDS, fieldOf, fieldTiles, landProblem } from "./land.ts";
 import { MAP_IDS, MAPS, type CityId } from "./map.ts";
@@ -222,6 +223,45 @@ describe("moments", () => {
         payload: { startTick: start + 1 },
       })?.code,
     ).toBe("NOT_FOUND");
+  });
+
+  // Harvest help pays food, which stops at the storage cap.
+  function harvestHelp(): { state: IdleState; tap: Intent } {
+    let start = 0;
+    while (momentFor(at(start), city(at(start)))?.kind !== "harvest-help")
+      start++;
+    const state = at(start);
+    return {
+      state,
+      tap: { type: "tapMoment", payload: { startTick: start } },
+    };
+  }
+
+  it("log only the part of the bonus that fit in storage", () => {
+    const { state, tap } = harvestHelp();
+    const full = withCity(state, {
+      goods: { ...city(state).goods, food: STORAGE_CAP - 2 },
+    });
+    const result = step(full, green, tap);
+    expect(result.events[0]?.payload).toMatchObject({ reward: { food: 2 } });
+    expect(city(result.state).goods.food).toBe(STORAGE_CAP);
+  });
+
+  it("refuse a tap that would add nothing, and stay to tap later", () => {
+    const { state, tap } = harvestHelp();
+    const full = withCity(state, {
+      goods: { ...city(state).goods, food: STORAGE_CAP },
+    });
+    expect(errorOf(full, green, tap)?.code).toBe("STORAGE_FULL");
+    expect(momentFor(full, city(full))).not.toBeNull();
+    // Once there is room, the same moment pays.
+    const room = withCity(full, {
+      goods: { ...city(full).goods, food: STORAGE_CAP - 10 },
+    });
+    const result = step(room, green, tap);
+    expect(result.events[0]?.payload).toMatchObject({
+      reward: MOMENTS["harvest-help"].reward,
+    });
   });
 
   it("reach only the player's own projection, never the projector", () => {

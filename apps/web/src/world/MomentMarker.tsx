@@ -7,7 +7,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import type { Group } from "three";
 import type { Moment } from "@cs/idle";
 import { Box, Cone, Cylinder } from "./parts";
-import { MotionContext, toWorld } from "./scene";
+import { MotionContext, toWorld, wasDrag } from "./scene";
 
 function Cart() {
   return (
@@ -71,11 +71,15 @@ export function MomentMarker({
   const [x, z] = toWorld(moment.x, moment.y);
   const tap = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
+    // Panning the map across the moment should not claim it.
+    if (wasDrag(event)) return;
     onTap?.();
   };
   return (
     <group position={[x + 0.25, 0, z + 0.25]} onClick={tap}>
       {moment.kind === "trade-cart" ? <Cart /> : <Basket />}
+      {/* It bobs, so it casts no shadow: the shadow map redraws only once a
+          tick, and the shadow would lag behind. */}
       <group ref={marker}>
         <Cone
           radius={0.09}
@@ -85,6 +89,7 @@ export function MomentMarker({
           color="#e2ad2c"
           emissive="#8a5a00"
           sides={4}
+          shadow={false}
         />
       </group>
       {/* A larger, invisible target so a finger can hit it. */}

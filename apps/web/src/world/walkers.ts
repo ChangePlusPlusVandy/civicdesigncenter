@@ -40,12 +40,26 @@ export function walkPath(
 }
 
 // The point `distance` along the path, clockwise from its top-left corner.
-export function pointAt(path: WalkPath, distance: number): [number, number] {
+// Written into `out` when given, so a frame loop makes no garbage.
+export function pointAt(
+  path: WalkPath,
+  distance: number,
+  out: [number, number] = [0, 0],
+): [number, number] {
   const { minX, minZ, width, depth, perimeter } = path;
   const d = ((distance % perimeter) + perimeter) % perimeter;
-  if (d < width) return [minX + d, minZ];
-  if (d < width + depth) return [minX + width, minZ + d - width];
-  if (d < 2 * width + depth)
-    return [minX + width - (d - width - depth), minZ + depth];
-  return [minX, minZ + depth - (d - 2 * width - depth)];
+  if (d < width) {
+    out[0] = minX + d;
+    out[1] = minZ;
+  } else if (d < width + depth) {
+    out[0] = minX + width;
+    out[1] = minZ + d - width;
+  } else if (d < 2 * width + depth) {
+    out[0] = minX + width - (d - width - depth);
+    out[1] = minZ + depth;
+  } else {
+    out[0] = minX;
+    out[1] = minZ + depth - (d - 2 * width - depth);
+  }
+  return out;
 }

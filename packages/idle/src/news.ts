@@ -135,11 +135,12 @@ export function writeNews(
     ...cityStories(ctx),
   );
 
-  const recent = new Set(
-    (before.news ?? [])
-      .filter((item) => after.tick - item.tick < NEWS.cooldown)
-      .map((item) => item.key),
-  );
+  // Keys still waiting. The feed covers games saved before newsKeys.
+  const recent = new Set<string>();
+  for (const item of before.news ?? [])
+    if (after.tick - item.tick < NEWS.cooldown) recent.add(item.key);
+  for (const [key, tick] of Object.entries(before.newsKeys ?? {}))
+    if (after.tick - tick < NEWS.cooldown) recent.add(key);
   const chosen: NewsItem[] = [];
   // Stable sort: equal priorities keep the order they were written in.
   for (const draft of [...drafts].sort((a, b) => b.priority - a.priority)) {
@@ -165,9 +166,14 @@ export function addNews(
 ): IdleState {
   const fresh = writeNews(before, after, events);
   if (!fresh.length) return after;
+  const newsKeys: Record<string, number> = {};
+  for (const [key, tick] of Object.entries(after.newsKeys ?? {}))
+    if (after.tick - tick < NEWS.cooldown) newsKeys[key] = tick;
+  for (const item of fresh) newsKeys[item.key] = item.tick;
   return {
     ...after,
     news: [...(after.news ?? []), ...fresh].slice(-NEWS.keep),
+    newsKeys,
   };
 }
 

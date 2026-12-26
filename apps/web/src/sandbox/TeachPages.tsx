@@ -418,8 +418,10 @@ function Console({
         </div>
       </header>
 
+      {/* min-w-0 on the columns: the wide cities table scrolls in its own box
+          instead of widening the page (iPad mini in Safari). */}
       <main className="grid gap-5 p-5 xl:grid-cols-[1fr_26rem]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {state.meetingResults.length < 2 ? (
             <QuickStart state={state} joinUrl={joinUrl} />
           ) : null}
@@ -553,7 +555,7 @@ function Console({
           </section>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <section className={cn(surface, "space-y-3 p-4")}>
             <h2 className="font-semibold">Town Meeting</h2>
             {state.meeting ? (
