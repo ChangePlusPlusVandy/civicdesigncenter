@@ -89,12 +89,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     plural: "town halls",
     icon: "🏛️",
     blurb:
-      "The heart of your city. Gives homes for 6 people, and its garden grows a little food.",
+      "The heart of your city. Gives homes for 6 people; its garden grows a little food and its woodlot a little wood.",
     cost: {},
     workers: 0,
     // The town garden: enough to feed the first few people while students
-    // learn, never enough to grow on.
-    output: { food: 0.5 },
+    // learn, never enough to grow on. The woodlot keeps a city without woods
+    // building slowly; growing fast still takes trade or the market.
+    output: { food: 0.5, wood: 0.2 },
     housing: 6,
   },
   house: {
@@ -219,7 +220,7 @@ export const LEVEL_POLLUTION = [1, 1.6, 2.2];
 export const LEVEL_HOUSING = [1, 1.8, 2.8];
 export const LEVEL_HAPPINESS = [1, 1.5, 2];
 export const UPGRADE_COST_FACTOR = [0, 1.5, 2.5];
-export const UPGRADE_COPPER = [0, 3, 8];
+export const UPGRADE_COPPER = [0, 2, 8];
 
 // Rising cost: every building of a kind a city already has makes the next
 // one of that kind cost this many times more (each amount rounded up). The
@@ -302,6 +303,9 @@ export const COVERAGE = {
 // Demand: "N people have no job" shows when this many people or more have no job
 // (the same line as the "People need jobs" happiness reason).
 export const JOBLESS_LIMIT = 4;
+// "People need jobs" costs `base` happiness at JOBLESS_LIMIT people without a
+// job, and `perExtra` more for each one past it, down to `cap`.
+export const JOBLESS_PENALTY = { base: 5, perExtra: 1, cap: 10 };
 
 // What every city starts the game with.
 export const START = {
@@ -368,17 +372,21 @@ export const COLLAPSED = 0.05;
 export const RECOVERED = 0.2;
 
 // The class market: base prices, the stock it aims for, the fee between buying
-// and selling, and the largest order.
+// and selling, the largest order, and the coin step prices are rounded to
+// (buys up, sales down; never under 1 coin).
 export const MARKET = {
   base: { food: 2, wood: 2, clay: 3, copper: 8 } satisfies Record<Good, number>,
   target: 100,
   fee: 0.1,
   maxPerOrder: 20,
+  priceStep: 0.5,
   // Share of the gap to `target` the market stock closes each tick.
   restock: 0.01,
 };
 
 // Limits on trade offers between cities.
+// expiresAfterTicks: how long an open offer lasts at ×1; it lasts that many
+// times the game's speed in ticks, so the same 3 minutes at any speed.
 // keepClosedPerCity: closed offers the game keeps for each city's Trade
 // tab; older ones are only in the research log.
 export const TRADE = {
@@ -479,7 +487,7 @@ export const GOALS: Record<
   "ten-people": {
     name: "Growing Town",
     hint: "Reach 10 people.",
-    reward: { wood: 15, clay: 10 },
+    reward: { wood: 15, clay: 10, copper: 3 },
   },
   "twenty-people": {
     name: "Bustling City",

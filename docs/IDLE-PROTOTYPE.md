@@ -42,13 +42,16 @@ This prototype keeps the commons lesson and changes the rest:
   everyone. Ending
   the game during a meeting closes it without a result.
 - **Trades between cities.** A city offers a swap to another, which accepts
-  or declines; an open offer expires after 90 ticks. The game keeps every
+  or declines; an open offer lasts 3 minutes of real time at any speed (90
+  ticks at ×1, 180 at ×2, 360 at ×4), then expires. The game keeps every
   open offer and each city's 4 most recently closed ones for its Trade tab;
   older offers are only in the research log, so a long game doesn't grow.
 - **A class market.** Cities buy and sell goods for coins. Prices rise as
   the market runs low. A buy is priced at the stock it leaves behind and a
   sale at the stock it makes, so buying and selling straight back always
-  costs coins.
+  costs coins. Prices are rounded to half a coin (buys up, sales down, never
+  under 1 coin): with the market at its usual 100 food, 10 food cost 25
+  coins and sell for 15.
 - **Several ways to win.** Biggest, Happiest, Greenest and Best Trader, plus a
   shared Region Health bar.
 
@@ -62,7 +65,8 @@ the rules and balance carry over. Teachers pick one when creating a game.
   Germantown, East Nashville and The Gulch; Percy Warner Woods line the west
   for Sylvan Park and 12 South; Shelby Bottoms sits by East Nashville; The
   Gulch has rail-yard copper and 12 South has clay.
-  Germantown and The Gulch have no woods, so they must trade for wood.
+  Germantown and The Gulch have no woods: their town hall's woodlot keeps
+  them building slowly, but to grow fast they must buy or trade for wood.
   Downtown is a skyline nobody builds on, joined to East Nashville by a
   pedestrian bridge.
 - **The Valley:** LC2's original map.
@@ -204,8 +208,11 @@ once per map.
     away from homes, research once it is open and nothing is being studied,
     buying the next field when no house or farm fits on the open land, and
     the Water Treatment Plant when the river's pollution is 8 or more.
-- **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
-  its first people while students learn, but it needs farms to grow.
+- **A town garden and woodlot.** The town hall grows 0.5 food and 0.2 wood
+  a day, so a new city feeds its first people and keeps building slowly
+  while students learn, but it needs farms to grow, and lumber camps, the
+  market or trades to build fast. The "Where does it come from?" panel calls
+  them "Town Hall garden" and "Town Hall woodlot".
 - **Your team.** Who shares your city, what each person has done (built,
   upgraded, traded, used the market, voted, reflected), and a feed like "Ana
   built a Farm". Names reach only teammates and the teacher: other cities
@@ -475,18 +482,29 @@ their spare coins into civic projects, which would hide what a policy does
 to coins; the greedy river is followed for a whole class period (900
 ticks):
 
-- Fishing limits keep a greedy class's river going until tick 505 instead
-  of 263 on The Valley, and 479 instead of 245 on Nashville (the test asks
+- Fishing limits keep a greedy class's river going until tick 429 instead
+  of 213 on The Valley, and 394 instead of 184 on Nashville (the test asks
   for 1.8 times as long).
-- A renewable subsidy brings a sharing class's average pollution from 0.2
-  to 0 and the river's pollution from 4.5 to 1.9 on The Valley, for about
-  30% fewer coins and a score about 15% lower (the test asks for at least
+- A renewable subsidy brings a sharing class's average pollution from 0.12
+  to 0 and the river's pollution from 3.7 to 2.7 on The Valley, for about
+  20% fewer coins and a score about 8% lower (the test asks for at least
   80% of the plain score).
-- High taxes end with 2.2 (The Valley) to 3.4 (Nashville) times the coins
-  of low taxes, and 6 to 11 less happiness (the test asks for more than 5).
-- Quiet nights make sharing cities 5 to 8 happier. The bots use few mines,
+- High taxes bring in 1.9 (The Valley) and 1.8 (Nashville) times the coins
+  of low taxes over the 300 ticks, and 6 to 7 less happiness (the test asks
+  for 1.5 times and more than 5). The test counts the coins the days bring
+  in (taxes less policy costs, plus goal rewards), not the coins in hand,
+  because what a city has spent by tick 300 depends on when it could pay
+  for research and wood; in hand, high taxes have 1.75 and 1.4 times the
+  coins.
+- Quiet nights make sharing cities 6 to 7 happier. The bots use few mines,
   so the output cut barely costs them. A city that depends on copper would
   pay more.
+
+These are the numbers after the playtest balance pass (§Balance targets).
+Before it they were 505 against 263 and 479 against 245 days of river; 0.2
+to 0 pollution, 4.5 to 1.9 river pollution, 30% fewer coins and a 15% lower
+score for the subsidy; 2.2 to 3.4 times the coins in hand and 6 to 11 less
+happiness for high taxes; 5 to 8 happier with quiet nights.
 
 Before the sandbox's other systems were joined, the same checks ran over
 450 ticks and found 199 against 40 days of river, 10% fewer coins for the
@@ -673,7 +691,9 @@ in `packages/idle/src/content.ts`.
   has, each amount rounded up. A first farm costs 20 coins and 5 wood, a
   second 23 and 6, a third 27 and 7. Removing one brings the price back
   down. The Build tab shows what the next one costs and says "You have 2.
-  Each new one costs 15% more." Upgrades keep their usual cost.
+  Each new one costs 15% more." Upgrades keep their usual cost: level 2
+  costs 1.5 times the building's list price and 2 copper, level 3 costs 2.5
+  times and 8 copper.
 - **Too many of one kind make less (diminishing returns).** A city's 4th,
   5th and 6th working building of one kind make 85% of the usual goods; the
   7th and later make 70%. Buildings are counted in build order, and only
@@ -689,16 +709,16 @@ in `packages/idle/src/content.ts`.
   reward. `goal.achieved` logs what was paid, which is less than the reward
   when storage is nearly full.
 
-  | Goal           | Reward           |
-  | -------------- | ---------------- |
-  | First Harvest  | 10 food          |
-  | Growing Town   | 15 wood, 10 clay |
-  | Bustling City  | 5 copper         |
-  | Green Space    | 15 coins         |
-  | Master Builder | 40 coins         |
-  | Deal Maker     | 20 coins         |
-  | Joyful City    | 30 coins         |
-  | Clean Machine  | 3 copper         |
+  | Goal           | Reward                     |
+  | -------------- | -------------------------- |
+  | First Harvest  | 10 food                    |
+  | Growing Town   | 15 wood, 10 clay, 3 copper |
+  | Bustling City  | 5 copper                   |
+  | Green Space    | 15 coins                   |
+  | Master Builder | 40 coins                   |
+  | Deal Maker     | 20 coins                   |
+  | Joyful City    | 30 coins                   |
+  | Clean Machine  | 3 copper                   |
 
 - **Upgrade all.** When two or more of a city's buildings of one kind are
   below level 3, the building's info offers "Upgrade all farms" with the
@@ -749,7 +769,9 @@ The rules are in `packages/idle/src/zoning.ts` and the numbers in
   jobs have no worker" when there are more worker places than people, and
   otherwise "Homes and jobs are balanced". Two can show at once, such as
   "Homes are full · 9 people have no job". It is only a summary: it changes
-  nothing by itself.
+  nothing by itself. The "People need jobs" happiness reason costs 5 at 4
+  people without a job and 1 more for each one past that, down to −10 at 9
+  or more (`JOBLESS_PENALTY`).
 
 ## The commons, and proof the lesson works
 
@@ -762,24 +784,27 @@ that use it stop, and bordering cities lose happiness.
 checks this in CI:
 
 - A greedy class (docks and camps everywhere, never resting them, buying
-  land when it runs out of spots) empties the river by about tick 260 and
-  starves.
+  land when it runs out of spots) empties the river by about tick 185 to
+  215 and starves.
 - A sharing class (resting docks when fish run low, building parks) grows
   every city past 15 people and outscores the greedy class.
-- Blue City has no woods, so it must buy or trade for wood. That's the
-  interdependence LC2's workshop asked for.
+- Blue City has no woods, so beyond its town hall's woodlot it must buy or
+  trade for wood. That's the interdependence LC2's workshop asked for.
 - Over a class period (900 ticks: 30 minutes at ×1), every sharing city has
   at least 8 people after the first season, more than 15 by tick 450 and
   keeps growing; the greedy class empties the river inside the second
   season and ends with under half the sharing class's people and a sicker
   region. The test notes each map's numbers at ticks 150, 300, 450 and 900.
-  One run with every system on: sharing cities average 10, 18, 25 and 31
-  people at those ticks on The Valley (9, 17, 24 and 32 on Nashville, never
-  under 8 at tick 150), and greedy ones 7.6, 5.6, 3.4 and 3.6; the greedy
-  river collapses at tick 263 (The Valley) and 245 (Nashville). Before land
-  unlocking it collapsed inside the first season (under 150): greedy cities
-  now stay too small to open their outer fields for free, so most of the
-  river is out of reach until they buy land.
+  One run with every system on: sharing cities average 10.4, 18.2, 25.4 and
+  35 people at those ticks on The Valley (10, 17.4, 25 and 37 on Nashville,
+  never under 9 at tick 150), and greedy ones 7, 4.8, 3.2 and 3;
+  the greedy river collapses at tick 213 (The Valley) and 184 (Nashville).
+  Before the playtest balance pass the sharing cities averaged 10, 18, 25
+  and 31 and the river collapsed at 263 and 245: the town hall's woodlot
+  lets greedy cities build docks and camps sooner. Before land unlocking it
+  collapsed inside the first season (under 150): greedy cities now stay too
+  small to open their outer fields for free, so most of the river is out of
+  reach until they buy land.
 
 All numbers live in `packages/idle/src/content.ts`, apart from the Town
 Crier's limits and thresholds (`NEWS` in `packages/idle/src/news.ts`).
@@ -796,8 +821,8 @@ When the last of the price is paid, the project is built for good.
 | --------------------- | ------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Library               | Each city its own   | 200 coins, 30 wood, 20 clay   | Every workplace in that city makes 10% more ("Library +10%")                                             |
 | Town Monument         | Each city its own   | 500 coins, 60 clay, 10 copper | +6 happiness in that city, listed as "Town Monument"                                                     |
-| Transit Line          | The class, together | 900 coins, 80 wood, 60 clay   | Every city's pollution clears at 8% a day instead of 5%                                                  |
-| Water Treatment Plant | The class, together | 800 coins, 40 wood, 100 clay  | The river cleans itself twice as fast (on top of River Protection), and farm runoff no longer reaches it |
+| Transit Line          | The class, together | 600 coins, 60 wood, 40 clay   | Every city's pollution clears at 8% a day instead of 5%                                                  |
+| Water Treatment Plant | The class, together | 550 coins, 30 wood, 70 clay   | The river cleans itself twice as fast (on top of River Protection), and farm runoff no longer reaches it |
 
 - **Shared projects** are one build the whole class pays into, and their
   effect reaches every city, whoever paid. Their prices are for 5 cities
@@ -825,8 +850,12 @@ their next tier-1 or tier-2 research, then keep 200 coins and 40 of each
 good back and pay the rest in) finishes both shared projects within 600
 ticks (20 minutes at ×1) on every map, after its cities have grown, and that
 free riders (the greedy bots) build nothing. One run, studying Green
-growth: the Water Treatment Plant was finished at tick 383 on The Valley and
-432 in Nashville; the Transit Line at 484 and 541; libraries from tick 432.
+growth: the Water Treatment Plant was finished at tick 386 on The Valley and
+420 in Nashville; the Transit Line at 475 and 511; libraries from tick 436
+(before the playtest balance pass: 383 and 432, 484 and 541, from 432). The
+sharing bots save for research first, so cheaper shared projects finish
+them only a little sooner; the class of playtest bots (§Balance targets) is
+where the lower prices count.
 Saved games from before projects existed come back with none paid.
 
 All numbers live in `packages/idle/src/projects.ts`.
@@ -866,9 +895,9 @@ later (one day is one tick). Research opens when a city has 8 people.
 
 The simulation plays the same sharing class twice, once studying each
 branch, for 600 ticks. Heavy industry makes more, so it pays for the Water
-Treatment Plant sooner (tick 356 against 383 on The Valley, 407 against 432
+Treatment Plant sooner (tick 360 against 386 on The Valley, 395 against 420
 in Nashville), while Green growth keeps nature healthier (region health 93
-against 78, and 94 against 83). Every city learns tier 2 of its branch, and
+against 81, and 94 against 80). Every city learns tier 2 of its branch, and
 a class that saves for research reaches tier 3 within the 600 ticks.
 
 All numbers live in `packages/idle/src/research.ts`.
@@ -898,7 +927,7 @@ The sharing bots grow into field 1 by tick 150 and field 2 by tick 300
 without buying, so the balance above already includes land. The
 greedy class can't fit its docks and camps on the home land of most
 cities and stays small; its bots buy the next field when they have no spot
-left to grab, and still empty the river by about tick 260.
+left to grab, and still empty the river by about tick 185 to 215.
 
 ## Moments
 
@@ -922,10 +951,69 @@ taking turns between the two, and each stays for 20 ticks (40 seconds at
   so it is never a race.
 - It's never needed. The simulation plays a class that taps every moment
   (32 taps in 600 ticks) against one that taps none: population ends the
-  same and the shared projects finish about 10 to 18 ticks sooner.
+  same and the shared projects finish within 4 ticks of when they would
+  anyway (10 to 18 ticks sooner before the playtest balance pass made them
+  cheaper).
 
 All numbers live in `packages/idle/src/land.ts` and
 `packages/idle/src/moments.ts`.
+
+## Balance targets
+
+A 10-student class playtest (900 days at ×4 on Nashville, two bots per
+city) found that cities without woods stalled (Germantown at 6 people with
+0 to 5 wood and 476 to 812 unspent coins), The Gulch starved at 5 people,
+East Nashville ran away with 26 to 32 people, no shared project was
+finished, upgrades were rare (2 a game), 47 of 52 trade offers expired
+unanswered, and selling 10 food paid 10 coins while buying 10 cost 30.
+
+**A class of playtest bots.** Besides the sharing and greedy classes,
+`simulate.test.ts` plays a class modelled on the playtest: two students per
+city, each with a habit (grabbing nature, building, policies and research,
+paying into projects, trading), each acting in about one tick in 5 (the
+playtest's pace at ×4) and picking at random among what its habit does,
+from a seeded generator so every game replays exactly. The teacher puts the
+playtest's rules to a vote at day 160 and 480 and sets off a drought and a
+flood. It plays 10 games per map, moving the pairs of habits one city on
+each game, so every spot on the map gets every pair twice.
+
+The simulation checks these targets on both maps (before and after are The
+Valley / Nashville):
+
+| Class    | Target                                                                                                             | Before the pass                      | After         |
+| -------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------ | ------------- |
+| Sharing  | Every city has 12 or more people at tick 900, and the biggest at most 2.5 times the smallest                       | 30–35 / 35                           | 34–39 / 34–39 |
+| Sharing  | A shared project is built by tick 900                                                                              | Tick 401 / 447                       | 386 / 420     |
+| Sharing  | Every city makes 3 or more upgrades with copper it holds (goal rewards), never mining or buying it                 | 2 each                               | 5 each        |
+| Greedy   | The river collapses before tick 300, and the class ends with under half the sharing class's people and less health | Tick 263 / 245                       | 213 / 184     |
+| Playtest | Every spot on the map averages 12 or more people at tick 900                                                       | Lowest 8.9 (Blue) / 8.9 (Germantown) | 17.2 / 13.6   |
+| Playtest | The best spot averages at most 2.5 times the worst                                                                 | 2.8 / 2.5                            | 1.5 / 1.7     |
+| Playtest | A shared project is built in at least half of the 10 games                                                         | 5 / 0                                | 7 / 7         |
+
+Also measured in the playtest class, not checked: 11.2 / 4.9 upgrades a
+game before and 19.1 / 15.6 after; 38 / 39 of the 50 cities reached 10
+people (and so saw every unlock card) before, 45 / 45 after. Bigger cities
+lean harder on the river: it collapsed in 5 of the 20 games after the pass
+(none before), each time in a class that voted River Protection down; once
+River Protection passes the river stays near full.
+
+**What changed.**
+
+| Number                                 | Before                               | After                                             |
+| -------------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| Town hall output a day                 | 0.5 food                             | 0.5 food and 0.2 wood (`BUILDINGS.hall`)          |
+| Transit Line price (5 cities)          | 900 coins, 80 wood, 60 clay          | 600 coins, 60 wood, 40 clay                       |
+| Water Treatment Plant price (5 cities) | 800 coins, 40 wood, 100 clay         | 550 coins, 30 wood, 70 clay                       |
+| Copper to upgrade to level 2           | 3                                    | 2 (`UPGRADE_COPPER`)                              |
+| Growing Town reward                    | 15 wood, 10 clay                     | 15 wood, 10 clay, 3 copper                        |
+| Market price step                      | Whole coins                          | Half coins (`MARKET.priceStep`)                   |
+| "People need jobs"                     | −5 at 4 or more without a job        | −5 at 4, 1 more each past that, to −10            |
+| Trade offer life                       | 90 ticks at every speed (45 s at ×4) | 90 ticks times the speed (3 minutes at any speed) |
+
+The woodlot is what makes the map fair, the cheaper shared projects are
+what get them built, and the copper gives every city that reaches 10 people
+an upgrade. The market, jobs and trade changes answer what the playtest's
+students ran into; no balance target checks them.
 
 ## Layout
 

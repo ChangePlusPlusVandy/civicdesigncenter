@@ -6,6 +6,7 @@ import {
   COST_GROWTH,
   GOODS,
   JOBLESS_LIMIT,
+  JOBLESS_PENALTY,
   LEVEL_HAPPINESS,
   LEVEL_HOUSING,
   LEVEL_OUTPUT,
@@ -510,8 +511,12 @@ export function happinessFactors(state: IdleState, city: CityState): Factor[] {
   if (city.population >= housing(city)) {
     factors.push({ label: "Crowded homes", value: -10 });
   }
-  if (city.population - jobs(city) >= JOBLESS_LIMIT) {
-    factors.push({ label: "People need jobs", value: -5 });
+  const jobless = city.population - jobs(city);
+  if (jobless >= JOBLESS_LIMIT) {
+    factors.push({
+      label: "People need jobs",
+      value: -joblessPenalty(jobless),
+    });
   }
   // Adjacency and coverage of homes (zoning.ts).
   factors.push(...zoningHappiness(city));
@@ -548,6 +553,13 @@ export function targetHappiness(state: IdleState, city: CityState): number {
   return happinessTarget(happinessFactors(state, city));
 }
 
+// The happiness "People need jobs" costs with this many people out of work
+// (at least JOBLESS_LIMIT): more people out of work cost more.
+export function joblessPenalty(jobless: number): number {
+  const { base, perExtra, cap } = JOBLESS_PENALTY;
+  return Math.min(base + (jobless - JOBLESS_LIMIT) * perExtra, cap);
+}
+
 // The sum of a list of happiness reasons, from 0 to 100.
 export function happinessTarget(factors: Factor[]): number {
   const total = factors.reduce((sum, factor) => sum + factor.value, 0);
@@ -571,9 +583,18 @@ export function marketQuote(
     MARKET.base[good] *
     Math.min(Math.max(Math.sqrt(MARKET.target / Math.max(level, 1)), 0.4), 3);
   const fee = freeTrade ? 0 : MARKET.fee;
+  // Rounded to the price step: buys up and sales down, never under 1 coin.
+  const step = MARKET.priceStep;
+  const steps = (price: number) => round3(price / step);
   return {
-    buy: Math.max(Math.ceil(unitPrice(whole - amount) * (1 + fee)), 1),
-    sell: Math.max(Math.floor(unitPrice(whole + amount) * (1 - fee)), 1),
+    buy: Math.max(
+      Math.ceil(steps(unitPrice(whole - amount) * (1 + fee))) * step,
+      1,
+    ),
+    sell: Math.max(
+      Math.floor(steps(unitPrice(whole + amount) * (1 - fee))) * step,
+      1,
+    ),
   };
 }
 

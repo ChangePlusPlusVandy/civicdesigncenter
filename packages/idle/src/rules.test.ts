@@ -317,6 +317,23 @@ describe("market", () => {
     }
   });
 
+  it("rounds prices to half coins, so a small order isn't a loss", () => {
+    expect(MARKET.priceStep).toBe(0.5);
+    for (const good of ["food", "wood", "clay", "copper"] as const) {
+      for (let stock = 10; stock <= 200; stock += 7) {
+        const quote = marketQuote(stock, good, 5, false);
+        expect(quote.buy % 0.5).toBe(0);
+        expect(quote.sell % 0.5).toBe(0);
+      }
+    }
+    // 10 food with the market at its target of 100: 25 coins to buy and
+    // 15 to sell (it was 30 and 10 with whole-coin prices).
+    expect(marketQuote(100, "food", 10, false)).toEqual({
+      buy: 2.5,
+      sell: 1.5,
+    });
+  });
+
   it("charges what marketPrice quotes for the order's size", () => {
     const state = {
       ...rich(running()),
