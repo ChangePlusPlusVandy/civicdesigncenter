@@ -218,6 +218,29 @@ function momentsFrom(
   return moments;
 }
 
+// At most STORY.moments. A commons near empty can collapse and recover
+// again and again; those repeats go first (each commons' first collapse
+// stays), so they never push out the votes and projects. Then the oldest.
+function capMoments(moments: StoryMoment[]): StoryMoment[] {
+  const out = [...moments];
+  while (out.length > STORY.moments) {
+    const first = new Set<CommonsId>();
+    let drop = 0;
+    for (let i = 0; i < out.length; i++) {
+      const m = out[i];
+      if (m?.kind !== "collapse" && m?.kind !== "recovery") continue;
+      if (m.kind === "collapse" && !first.has(m.commons)) {
+        first.add(m.commons);
+        continue;
+      }
+      drop = i;
+      break;
+    }
+    out.splice(drop, 1);
+  }
+  return out;
+}
+
 // The state with this change written into its story: a sample on every
 // `every`th day, the moments its events mark, and a last sample when the
 // game ends.
@@ -233,10 +256,7 @@ export function addStory(
     story = withPoint(story, storyPoint(after));
   const moments = momentsFrom(before, after, events);
   if (moments.length)
-    story = {
-      ...story,
-      moments: [...story.moments, ...moments].slice(-STORY.moments),
-    };
+    story = { ...story, moments: capMoments([...story.moments, ...moments]) };
   return story === after.story ? after : { ...after, story };
 }
 
@@ -381,15 +401,21 @@ export function debriefPrompts(state: IdleState): string[] {
   }
 
   // 4. A recovery, an event, or the region's health, whichever happened.
-  const recovery = moments.find(
-    (m): m is MomentOf<"recovery"> => m.kind === "recovery",
+  // A commons that came back for good: its last recovery, after its last
+  // collapse.
+  const recovery = moments.findLast(
+    (m, i): m is MomentOf<"recovery"> =>
+      m.kind === "recovery" &&
+      !moments
+        .slice(i + 1)
+        .some((o) => o.kind === "collapse" && o.commons === m.commons),
   );
   const event = moments.find(
     (m): m is MomentOf<"event"> => m.kind === "event" && m.event !== "festival",
   );
   if (recovery) {
     out.push(
-      `${Place(recovery.commons)} came back in season ${recovery.season}. What did cities do differently?`,
+      `${Place(recovery.commons)} came back for good in season ${recovery.season}. What did cities do differently?`,
     );
   } else if (event?.event === "drought") {
     out.push(

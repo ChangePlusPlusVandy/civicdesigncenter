@@ -24,6 +24,20 @@ const TONE_MARK: Record<Marker["tone"], string> = {
   info: "●",
 };
 
+// How wide a label draws in the page's font, so marker labels can be kept
+// apart; a rough guess where the browser can't measure.
+let measurer: CanvasRenderingContext2D | null | undefined;
+function textWidth(text: string, size: number, weight: number): number {
+  if (measurer === undefined)
+    measurer =
+      typeof document === "undefined" || /jsdom/i.test(navigator.userAgent)
+        ? null
+        : document.createElement("canvas").getContext("2d");
+  if (!measurer) return text.length * size * 0.62;
+  measurer.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
+  return measurer.measureText(text).width;
+}
+
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -73,9 +87,9 @@ export function ValleyChart({
     size === "large"
       ? Math.round(Math.min(Math.max(width / 44, 15), 26))
       : Math.round(Math.min(Math.max(width / 52, 12), 15));
-  const charW = font * 0.56;
   const endLabelW =
-    Math.max(...series.map((s) => s.label.length + 5)) * charW + font;
+    Math.max(...series.map((s) => textWidth(`100% ${s.label}`, font, 700))) +
+    font * 1.2;
   const rowH = font * 1.5;
   const rows = 3;
   const left = font * 3;
@@ -87,11 +101,25 @@ export function ValleyChart({
   const x = (tick: number) => left + ((tick - first) / (last - first)) * plotW;
   const y = (value: number) => top + plotH - (value / 100) * plotH;
 
-  const markerLabels = markers.map((m) => ({
-    x: Math.min(x(m.tick) - font * 0.4, width - (m.label.length + 2) * charW),
-    width: (m.label.length + 2) * charW,
-  }));
-  const rowOf = markerRows(markerLabels, rows);
+  const markerLabels = markers.map((m) => {
+    const w = textWidth(`${TONE_MARK[m.tone]} ${m.label}`, font, 600);
+    return {
+      x: Math.max(Math.min(x(m.tick) - font * 0.4, width - w), 0),
+      width: w,
+    };
+  });
+  // The most telling moments get a place first; any that fit nowhere stay
+  // off the chart (they are still in the hidden list).
+  const byRank = markers
+    .map((m, i) => i)
+    .sort((a, b) => (markers[a]?.rank ?? 0) - (markers[b]?.rank ?? 0));
+  const ranked = markerRows(
+    byRank.map((i) => markerLabels[i]!),
+    rows,
+    font * 0.6,
+  );
+  const rowOf: number[] = [];
+  byRank.forEach((i, k) => (rowOf[i] = ranked[k] ?? -1));
 
   const endYs = spreadLabels(
     series.map((s) => y(s.values.at(-1)?.value ?? 0)),
@@ -189,7 +217,8 @@ export function ValleyChart({
             ))}
             {/* The moments that mattered. */}
             {markers.map((m, i) => {
-              const row = rowOf[i] ?? 0;
+              const row = rowOf[i] ?? -1;
+              if (row < 0) return null;
               const label = markerLabels[i];
               const delay = animate
                 ? `${((m.tick - first) / (last - first)) * DRAW_SECONDS}s`

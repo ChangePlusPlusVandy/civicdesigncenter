@@ -65,6 +65,8 @@ export function storySeries(story: StoryView): Series[] {
 
 // A moment marked on the chart.
 export interface Marker {
+  // 0 for the most telling; lower ranks win a place on the chart.
+  rank: number;
   tick: number;
   season: number;
   label: string;
@@ -76,7 +78,10 @@ function shortName(story: { mapId: string }, id: CommonsId): string {
   return getMap(story.mapId).commonsNames[id];
 }
 
-function markerFor(mapId: string, moment: StoryMoment): Marker | null {
+function markerFor(
+  mapId: string,
+  moment: StoryMoment,
+): Omit<Marker, "rank"> | null {
   const at = { tick: moment.tick, season: moment.season };
   switch (moment.kind) {
     case "meeting": {
@@ -134,7 +139,34 @@ export function storyMarkers(
   max = 7,
 ): Marker[] {
   const seen = new Set<string>();
-  const ranked = [...story.moments]
+  // A commons that keeps emptying and refilling is marked once where it
+  // first collapsed (with how often it did), and where it came back for
+  // good, if it did.
+  const collapses = new Map<CommonsId, number>();
+  const lastCollapse = new Map<CommonsId, number>();
+  const lastRecovery = new Map<CommonsId, number>();
+  story.moments.forEach((m, i) => {
+    if (m.kind === "collapse") {
+      collapses.set(m.commons, (collapses.get(m.commons) ?? 0) + 1);
+      lastCollapse.set(m.commons, i);
+    }
+    if (m.kind === "recovery") lastRecovery.set(m.commons, i);
+  });
+  const moments = story.moments.filter((m, i) => {
+    if (m.kind === "collapse")
+      return (
+        story.moments.findIndex(
+          (o) => o.kind === "collapse" && o.commons === m.commons,
+        ) === i
+      );
+    if (m.kind === "recovery")
+      return (
+        lastRecovery.get(m.commons) === i &&
+        i > (lastCollapse.get(m.commons) ?? -1)
+      );
+    return true;
+  });
+  const ranked = [...moments]
     .map((moment, i) => ({ moment, i }))
     .sort(
       (a, b) =>
@@ -144,10 +176,14 @@ export function storyMarkers(
   for (const { moment } of ranked) {
     const marker = markerFor(mapId, moment);
     if (!marker) continue;
-    const key = `${marker.tick}|${marker.label}`;
+    const times =
+      moment.kind === "collapse" ? collapses.get(moment.commons) : 0;
+    const label =
+      times && times > 1 ? `${marker.label} (${times} times)` : marker.label;
+    const key = `${marker.tick}|${label}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(marker);
+    out.push({ ...marker, label, rank: out.length });
     if (out.length >= max) break;
   }
   return out.sort((a, b) => a.tick - b.tick);
@@ -215,7 +251,10 @@ export function commonsCaption(
   story: StoryView,
   id: CommonsId,
 ): CommonsCaption {
-  const name = getMap(mapId).commonsNames[id];
+  const names = getMap(mapId).commonsNames;
+  // The story counts both woods together.
+  const name =
+    id === "river" ? names.river : `${names.westWoods} and ${names.eastWoods}`;
   const first = story.points[0];
   const last = story.points.at(-1);
   const lines: string[] = [];
@@ -227,13 +266,19 @@ export function commonsCaption(
       );
     } else {
       lines.push(
-        `Trees in both woods: ${first.trees} → ${last.trees}`,
+        `Trees: ${first.trees} → ${last.trees}`,
         `Animals: ${first.animals} → ${last.animals}`,
       );
     }
   }
-  for (const moment of story.moments) {
-    if (moment.kind === "collapse" && moment.commons === id)
+  const mine = story.moments.filter(
+    (m) => (m.kind === "collapse" || m.kind === "recovery") && m.commons === id,
+  );
+  const collapses = mine.filter((m) => m.kind === "collapse");
+  const firstCollapse = collapses[0];
+  const lastMoment = mine.at(-1);
+  for (const moment of firstCollapse ? [firstCollapse] : []) {
+    if (moment.kind === "collapse")
       lines.push(
         `Collapsed in season ${moment.season}, with ${moment.takers} ${
           id === "river"
@@ -245,9 +290,13 @@ export function commonsCaption(
               : "camps and lodges"
         } working it`,
       );
-    if (moment.kind === "recovery" && moment.commons === id)
-      lines.push(`Came back in season ${moment.season}`);
   }
+  if (collapses.length > 1)
+    lines.push(`Collapsed ${collapses.length} times in all`);
+  if (lastMoment?.kind === "recovery")
+    lines.push(`Came back for good in season ${lastMoment.season}`);
+  else if (lastMoment?.kind === "collapse")
+    lines.push("Still collapsed at the end");
   return { name, lines };
 }
 
@@ -423,20 +472,27 @@ export function cityRecap(game: Projection, cityId: CityId): Recap | null {
 
 // Chart layout -------------------------------------------------------------
 
-// Rows for marker labels along the top of the chart: each label goes in the
-// first row where it doesn't overlap the one before it, so labels never
-// cover each other. `x` is where a label starts and `width` how wide it is,
-// in px. Labels that fit nowhere go in the row whose last label ends first.
+// Rows for marker labels along the top of the chart, so labels never cover
+// each other. Labels come most telling first; each goes in the first row
+// where it overlaps no label already placed (with `gap` px around it), and
+// one that fits in no row is left off the chart (-1). `x` is where a label
+// starts and `width` how wide it is, in px.
 export function markerRows(
   labels: readonly { x: number; width: number }[],
   rows: number,
   gap = 12,
 ): number[] {
-  const ends: number[] = Array.from({ length: rows }, () => -Infinity);
+  const taken: { from: number; to: number }[][] = Array.from(
+    { length: rows },
+    () => [],
+  );
   return labels.map(({ x, width }) => {
-    let row = ends.findIndex((end) => end + gap <= x);
-    if (row < 0) row = ends.indexOf(Math.min(...ends));
-    ends[row] = Math.max(ends[row] ?? -Infinity, x + width);
+    const from = x - gap;
+    const to = x + width + gap;
+    const row = taken.findIndex((spans) =>
+      spans.every((s) => to <= s.from || from >= s.to),
+    );
+    if (row >= 0) taken[row]!.push({ from: x, to: x + width });
     return row;
   });
 }

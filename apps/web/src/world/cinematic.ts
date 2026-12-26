@@ -228,15 +228,26 @@ export function debriefShot<W>(
   return null;
 }
 
-// The middle of a set of cells (a river or a woods), in grid cells, for the
-// camera to look at.
+// The cell of a set (a river or a woods) nearest its middle, in grid
+// cells, for the camera to look at. Nearest, not the average, so a woods
+// that wraps round a corner of the map is still looked at, not the land
+// inside the corner.
 export function cellsCentre(
   cells: readonly { x: number; y: number }[],
 ): { x: number; y: number } | null {
   if (!cells.length) return null;
-  const sum = cells.reduce((a, c) => ({ x: a.x + c.x, y: a.y + c.y }), {
+  const mean = cells.reduce((a, c) => ({ x: a.x + c.x, y: a.y + c.y }), {
     x: 0,
     y: 0,
   });
-  return { x: sum.x / cells.length, y: sum.y / cells.length };
+  const mx = mean.x / cells.length;
+  const my = mean.y / cells.length;
+  let best = cells[0]!;
+  for (const cell of cells)
+    if (
+      (cell.x - mx) ** 2 + (cell.y - my) ** 2 <
+      (best.x - mx) ** 2 + (best.y - my) ** 2
+    )
+      best = cell;
+  return { x: best.x, y: best.y };
 }

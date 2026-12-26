@@ -43,7 +43,7 @@ export function ThenAndNow({
   return (
     <dl
       className={cn(
-        "grid grid-cols-[repeat(auto-fit,minmax(9em,1fr))] gap-[0.6em]",
+        "grid grid-cols-[repeat(auto-fit,minmax(6.5em,1fr))] gap-[0.6em]",
         className,
       )}
     >

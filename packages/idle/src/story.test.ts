@@ -8,7 +8,7 @@ import type { CityId } from "./map.ts";
 import { withDefaults } from "./migrate.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
-import { debriefPrompts, STORY, STORY_CAPS } from "./story.ts";
+import { addStory, debriefPrompts, STORY, STORY_CAPS } from "./story.ts";
 import type { Actor, CityState, IdleState, Intent } from "./types.ts";
 
 const teacher: Actor = { kind: "teacher" };
@@ -197,14 +197,36 @@ describe("the story's moments", () => {
     ]);
   });
 
-  it(`keeps the newest ${STORY.moments}`, () => {
+  it(`keeps at most ${STORY.moments}, dropping repeat collapses first`, () => {
     let state = running();
+    state = apply(state, teacher, {
+      type: "startMeeting",
+      payload: { policyIds: ["clean-air"] },
+    });
+    state = apply(state, teacher, { type: "closeMeeting" });
+    state = apply(state, teacher, { type: "resume" });
+    // The river empties and comes back again and again.
+    const flap = (s: IdleState, kind: "collapse" | "recovery") =>
+      addStory(s, s, [
+        {
+          type: kind === "collapse" ? "commons.collapsed" : "commons.recovered",
+          payload: { commons: "river" },
+        },
+      ]);
+    for (let i = 0; i < STORY.moments; i++)
+      state = flap(flap(state, "collapse"), "recovery");
+    const { moments } = state.story;
+    expect(moments).toHaveLength(STORY.moments);
+    expect(moments[0]?.kind).toBe("meeting");
+    expect(moments[1]?.kind).toBe("collapse");
+    expect(moments.at(-1)?.kind).toBe("recovery");
     for (let i = 0; i < STORY.moments + 5; i++)
       state = apply(state, teacher, {
         type: "triggerEvent",
         payload: { kind: "flood" },
       });
     expect(state.story.moments).toHaveLength(STORY.moments);
+    expect(state.story.moments.at(-1)?.kind).toBe("event");
   });
 });
 

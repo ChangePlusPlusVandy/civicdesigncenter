@@ -188,13 +188,18 @@ describe("the debrief's chapters", () => {
       expect(debriefShot(id, "eastWoods")).toBeNull();
   });
 
-  it("looks at the middle of a set of cells", () => {
+  it("looks at the cell nearest the middle of a set", () => {
+    // An L of woods round a corner: a woods cell, not the open land inside
+    // the corner (the average, 0.6, 0.6).
     expect(
       cellsCentre([
+        { x: 0, y: 2 },
+        { x: 0, y: 1 },
         { x: 0, y: 0 },
-        { x: 2, y: 4 },
+        { x: 1, y: 0 },
+        { x: 2, y: 0 },
       ]),
-    ).toEqual({ x: 1, y: 2 });
+    ).toEqual({ x: 0, y: 1 });
     expect(cellsCentre([])).toBeNull();
   });
 });

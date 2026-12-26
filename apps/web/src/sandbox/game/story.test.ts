@@ -147,6 +147,7 @@ describe("the chart", () => {
     );
     const ticksOf = storyMarkers(game.mapId, story).map((m) => m.tick);
     expect(ticksOf).toEqual([...ticksOf].sort((a, b) => a - b));
+    expect(storyMarkers(game.mapId, story).map((m) => m.rank)).toContain(0);
     expect(storyMarkers(game.mapId, story, 1).map((m) => m.label)).toEqual([
       "The River collapsed",
     ]);
@@ -159,18 +160,19 @@ describe("the chart", () => {
     ]);
   });
 
-  it("puts marker labels in rows so none overlap", () => {
+  it("puts marker labels in rows so none overlap, dropping what can't fit", () => {
     expect(
       markerRows(
         [
           { x: 0, width: 100 },
           { x: 50, width: 100 },
-          { x: 120, width: 50 },
+          { x: 200, width: 50 },
           { x: 60, width: 10 },
+          { x: 120, width: 40 },
         ],
         2,
       ),
-    ).toEqual([0, 1, 0, 1]);
+    ).toEqual([0, 1, 0, -1, 0]);
   });
 
   it("spreads end labels apart, inside the chart", () => {
