@@ -10,6 +10,7 @@ import { PROJECTS, type ProjectId, type ProjectView } from "@cs/idle";
 import { constructionStage, risenShare } from "./construction";
 import { Box, Cone, Cylinder, Roof } from "./parts";
 import { MapContext, MotionContext, toWorld } from "./scene";
+import { StaticBatch } from "./StaticBatch";
 import { terrainOf } from "./terrainField";
 
 const CONCRETE = "#c9c4b8";
@@ -124,7 +125,7 @@ function TramStop() {
         position={[0, 0.34, -0.22]}
         color="#3f9a5a"
       />
-      <group ref={tram} position={[0, 0.02, 0.12]}>
+      <group ref={tram} position={[0, 0.02, 0.12]} userData-live>
         <Box size={[0.5, 0.2, 0.2]} color="#d9574a" />
         <Box size={[0.42, 0.07, 0.21]} position={[0, 0.1, 0]} color="#f4efe4" />
         <Box size={[0.02, 0.1, 0.02]} position={[0, 0.2, 0]} color={STEEL} />
@@ -239,7 +240,7 @@ function Crane() {
   return (
     <group position={[0.42, 0, 0.42]}>
       <Box size={[0.06, 1.25, 0.06]} color={CRANE} />
-      <group ref={jib} position={[0, 1.25, 0]}>
+      <group ref={jib} position={[0, 1.25, 0]} userData-live>
         <Box size={[0.9, 0.05, 0.05]} position={[-0.3, 0, 0]} color={CRANE} />
         <Box size={[0.12, 0.1, 0.1]} position={[0.2, -0.02, 0]} color={STEEL} />
         <Box
@@ -342,8 +343,9 @@ function Site({ project, color }: { project: ProjectView; color: string }) {
 
 export function ProjectSites({ projects }: { projects: ProjectView[] }) {
   const map = useContext(MapContext);
+  // The tram and the crane's jib move (userData.live); the rest is merged.
   return (
-    <group>
+    <StaticBatch>
       {projects.map((project) => (
         <Site
           key={`${project.id}:${project.owner ?? "all"}`}
@@ -357,6 +359,6 @@ export function ProjectSites({ projects }: { projects: ProjectView[] }) {
           }
         />
       ))}
-    </group>
+    </StaticBatch>
   );
 }
