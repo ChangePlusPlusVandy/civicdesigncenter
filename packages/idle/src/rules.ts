@@ -41,6 +41,7 @@ import {
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
 import { addNews } from "./news.ts";
+import { addStory, startStory } from "./story.ts";
 import { setCityPolicy } from "./policies.ts";
 import { contribute } from "./projectRules.ts";
 import { buyLand, tapMoment } from "./landRules.ts";
@@ -140,8 +141,11 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
     projects: [],
     research: {},
     moments: {},
+    story: { every: 0, points: [], moments: [] },
+    debrief: { showing: false, plays: 0 },
   };
-  return { ...state, seasonStartHealth: healthSnapshot(state) };
+  const ready = { ...state, seasonStartHealth: healthSnapshot(state) };
+  return { ...ready, story: startStory(ready) };
 }
 
 function healthSnapshot(state: IdleState): Record<CommonsId, number> {
@@ -220,7 +224,8 @@ export function reduce(
 ): ReduceResult {
   const result = applyIntent(state, actor, intent);
   if (!result.ok) return result;
-  return { ...result, state: addNews(state, result.state, result.events) };
+  const told = addStory(state, result.state, result.events);
+  return { ...result, state: addNews(state, told, result.events) };
 }
 
 function applyIntent(
@@ -851,10 +856,40 @@ function teacherAction(state: IdleState, intent: Intent): ReduceResult {
     case "end":
       if (state.phase === "ended")
         return fail("WRONG_PHASE", "The game already ended.");
-      // Ending during a Town Meeting closes it without a vote result.
-      return ok({ ...phase("ended"), meeting: null }, [
-        event("game.ended", { reason: "teacher" }),
-      ]);
+      // Ending during a Town Meeting closes it without a vote result. The
+      // projector starts the debrief at once.
+      return ok(
+        {
+          ...phase("ended"),
+          meeting: null,
+          debrief: { showing: true, plays: state.debrief.plays + 1 },
+        },
+        [event("game.ended", { reason: "teacher" })],
+      );
+    case "showDebrief": {
+      // Shows the debrief on the projector again (from the start), or hides
+      // it to show the map and the finale card.
+      const show = intent.payload?.show;
+      if (typeof show !== "boolean")
+        return fail("BAD_REQUEST", "Show or hide the story.");
+      if (state.phase !== "ended")
+        return fail("WRONG_PHASE", "The story shows once the game is over.");
+      return ok(
+        {
+          ...state,
+          debrief: {
+            showing: show,
+            plays: state.debrief.plays + (show ? 1 : 0),
+          },
+        },
+        [
+          event("teacher.debrief_shown", {
+            before: state.debrief.showing,
+            after: show,
+          }),
+        ],
+      );
+    }
     default:
       return fail("NOT_ALLOWED", `Teachers can't ${intent.type}.`);
   }
