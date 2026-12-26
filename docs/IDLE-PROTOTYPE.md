@@ -169,6 +169,52 @@ checks this in CI:
 
 All numbers live in `packages/idle/src/content.ts`.
 
+## Civic projects
+
+Late in a game, cities have more coins than they can spend. Civic projects
+are big builds that soak those coins up and leave something lasting. A
+city can pay into projects once it has 10 people. It pays a little at a time
+from the **Civic** tab; nothing is taken beyond what a project still needs.
+When the last of the price is paid, the project is built for good.
+
+| Project               | Who builds it       | Price                         | What it does once built                                                                                  |
+| --------------------- | ------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Library               | Each city its own   | 200 coins, 30 wood, 20 clay   | Every workplace in that city makes 10% more ("Library +10%")                                             |
+| Town Monument         | Each city its own   | 500 coins, 60 clay, 10 copper | +6 happiness in that city, listed as "Town Monument"                                                     |
+| Transit Line          | The class, together | 900 coins, 80 wood, 60 clay   | Every city's pollution clears at 8% a day instead of 5%                                                  |
+| Water Treatment Plant | The class, together | 800 coins, 40 wood, 100 clay  | The river cleans itself twice as fast (on top of River Protection), and farm runoff no longer reaches it |
+
+- **Shared projects** are one build the whole class pays into, and their
+  effect reaches every city, whoever paid. Their prices are for 5 cities
+  and scale with the class: a 2-city game pays 2/5, rounded up. Everyone
+  sees what share each city paid, so the class can talk about who chipped
+  in and who rode free (the commons lesson again).
+- **Progress** is measured by value: coins, plus goods at the market's base
+  prices (food 2, wood 2, clay 3, copper 8).
+- **On the map.** Every project has a site on open land outside the fences:
+  the shared ones at fixed spots (the water plant beside the river), each
+  city's own on the nearest open tiles to its fence. A shared site shows a
+  staked plot with a sign from the start. Once paying starts, the site
+  shows a foundation; from a third of the price it shows scaffolding and a
+  tower crane, with the building rising inside as payments come in; when
+  paid, the finished landmark. The crane turns slowly and the finished
+  tram glides, but both stay still with reduced motion.
+- **A big moment.** When a project is finished, a title card names it and
+  what it does: on the projector for shared projects (with a short sting),
+  and on students' devices for shared projects and their own city's.
+- **The teacher** sees every project's progress and each city's share in a
+  "Civic projects" panel on the console.
+
+The balance simulation checks that a sharing class (bots that keep 120
+coins and 40 of each good back and pay the rest in) finishes both shared
+projects within 600 ticks (20 minutes at ×1) on every map, after its cities
+have grown, and that free riders (the greedy bots) build nothing. One run:
+the Water Treatment Plant was finished at tick 266 on The Valley and 325 in
+Nashville; the Transit Line at 404 and 460; libraries from tick 336.
+Saved games from before projects existed come back with none paid.
+
+All numbers live in `packages/idle/src/projects.ts`.
+
 ## Layout
 
 ```
@@ -211,15 +257,15 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 
 ## Screens
 
-| Route                      | Who                             | What                                                                                     |
-| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                               |
-| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / City tabs, spot picker, meeting, reports |
-| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                               |
-| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, reflections, downloads     |
-| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                     |
-| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                        |
-| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                |
+| Route                      | Who                             | What                                                                                                 |
+| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                                           |
+| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / Civic / City tabs, spot picker, meeting, reports     |
+| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                                           |
+| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, civic projects, reflections, downloads |
+| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                                 |
+| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                                    |
+| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                            |
 
 **Devices.** Every route is blocked on phones: a screen whose short side is
 under 600 CSS px gets a friendly message. iPads, Chromebooks and computers

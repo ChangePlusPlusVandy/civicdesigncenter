@@ -35,6 +35,7 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId } from "./map.ts";
 import { checkGoals } from "./goals.ts";
+import { pollutionDecay, riverCare } from "./projects.ts";
 import type {
   Building,
   CityState,
@@ -83,10 +84,17 @@ export function runTick(state: IdleState): ReduceResult {
   const drift = map
     .citiesBordering("river")
     .reduce((sum, id) => sum + (cities[id]?.pollution ?? 0) * RIVER_DRIFT, 0);
+  // The Water Treatment Plant speeds the cleaning and stops farm runoff.
+  const care = riverCare(state);
   const riverDecay =
-    RIVER_DECAY * (state.policies.includes("river-protection") ? 2 : 1);
+    RIVER_DECAY *
+    (state.policies.includes("river-protection") ? 2 : 1) *
+    care.decay;
   river.pollution = round3(
-    Math.max(river.pollution * (1 - riverDecay) + drift + riverRunoff, 0),
+    Math.max(
+      river.pollution * (1 - riverDecay) + drift + riverRunoff * care.runoff,
+      0,
+    ),
   );
 
   for (const id of COMMONS_IDS) {
@@ -243,7 +251,9 @@ function work(
   });
 
   const cleaned = Math.max(
-    city.pollution * (1 - POLLUTION_DECAY) + pollution - parkCleaning(city),
+    city.pollution * (1 - pollutionDecay(state, POLLUTION_DECAY)) +
+      pollution -
+      parkCleaning(city),
     0,
   );
   return {

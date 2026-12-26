@@ -38,6 +38,7 @@ import {
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
+import { contribute } from "./projectRules.ts";
 import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
 import type {
@@ -126,6 +127,7 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
     seasonStartHealth: { river: 0, westWoods: 0, eastWoods: 0 },
     regionHistory: [],
     reflections: [],
+    projects: [],
   };
   return { ...state, seasonStartHealth: healthSnapshot(state) };
 }
@@ -186,6 +188,7 @@ const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
   cancelTrade: RUNNING,
   vote: ["meeting"],
   reflect: ["running", "paused", "meeting", "ended"],
+  contribute: RUNNING,
 };
 
 // Applies one intent from one actor. Returns the next state and the events it
@@ -266,6 +269,8 @@ export function reduce(
       return vote(state, city, intent.payload.policyId, intent.payload.yes);
     case "reflect":
       return reflect(state, city, actor.participantId ?? null, intent.payload);
+    case "contribute":
+      return contribute(state, city, intent.payload);
   }
   return fail("NOT_ALLOWED", `Players can't ${intent.type}.`);
 }

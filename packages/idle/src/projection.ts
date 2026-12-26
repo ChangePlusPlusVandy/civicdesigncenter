@@ -20,6 +20,7 @@ import {
   type Factor,
 } from "./economy.ts";
 import type { CityId, CommonsId, GameMap, MapId } from "./map.ts";
+import { projectViews, type ProjectView } from "./projectView.ts";
 import type {
   ActiveEvent,
   Building,
@@ -156,6 +157,8 @@ export interface Projection {
   availablePolicies: PolicyId[];
   events: ActiveEvent[];
   leaderboards: Leaderboard[];
+  // Civic projects. Everyone sees every project: they are public builds.
+  projects: ProjectView[];
 }
 
 function publicCity(
@@ -367,5 +370,6 @@ export function project(
     ),
     events: state.events,
     leaderboards: leaderboards(cities),
+    projects: projectViews(state),
   };
 }

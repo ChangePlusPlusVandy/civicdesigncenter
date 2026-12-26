@@ -7,6 +7,7 @@ import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
+import { ProjectCard } from "@/sandbox/game/ProjectCard";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -68,6 +69,7 @@ export function ProjectorPage() {
               season={state.season}
               finale={state.phase === "ended"}
               visit={visiting?.id ?? null}
+              projects={state.projects}
             />
           </Suspense>
         </WebGLBoundary>
@@ -77,6 +79,7 @@ export function ProjectorPage() {
           sound
         />
         <MeetingCard ballot={state.meeting?.policyIds ?? null} />
+        <ProjectCard projects={state.projects} cities={state.cities} sound />
         {state.phase === "ended" ? (
           <FinaleCard
             season={state.season}

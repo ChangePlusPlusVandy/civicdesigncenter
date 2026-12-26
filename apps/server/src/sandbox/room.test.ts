@@ -146,3 +146,43 @@ describe("GameRoom names (REQ-011)", () => {
     }
   });
 });
+
+describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
+  it("logs a payment and a refused one", () => {
+    const { room, ana, cityId } = startedRoom();
+    const intent: ClientIntent = {
+      type: "contribute",
+      payload: { projectId: "library", give: { coins: 10 } },
+    };
+    // A new city has 4 people: projects open at 10.
+    expect(room.act(ana, "c1", intent)).toMatchObject({ ok: false });
+    expect(room.log.at(-1)).toMatchObject({
+      type: "contribute",
+      outcome: "rejected",
+      errorCode: "NOT_ALLOWED",
+    });
+    breakCity(room, cityId, (city) => ({ ...city, population: 10 }));
+    expect(room.act(ana, "c2", intent).ok).toBe(true);
+    expect(room.log.at(-1)).toMatchObject({
+      type: "project.contributed",
+      city: cityId,
+      outcome: "accepted",
+      payload: { projectId: "library", owner: cityId, given: { coins: 10 } },
+    });
+  });
+
+  it("brings back a save from before projects with none paid", () => {
+    const { room } = startedRoom();
+    const saved = room.snapshot();
+    const { projects: _gone, ...old } = saved.state;
+    const restored = new GameRoom("ABCDE", {
+      tickMs: 0,
+      restore: {
+        game: { ...saved, state: old as typeof saved.state },
+        log: [],
+      },
+    });
+    expect(restored.state.projects).toEqual([]);
+    restored.stop();
+  });
+});

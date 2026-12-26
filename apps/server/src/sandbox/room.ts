@@ -6,6 +6,7 @@ import {
   createGame,
   project,
   reduce,
+  withDefaults,
   type Ack,
   type Actor,
   type AdminMessage,
@@ -117,7 +118,8 @@ export class GameRoom {
     if (saved) {
       this.teacherToken = null;
       this.teacherTokenHash = saved.teacherTokenHash;
-      this.state = saved.state;
+      // Saves from before newer fields existed get their defaults.
+      this.state = withDefaults(saved.state);
       this.version = saved.version;
       // Rows are logged before the game is saved, so the log can be ahead
       // of a game whose last save was lost. Carry on after its last row so

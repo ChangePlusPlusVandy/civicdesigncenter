@@ -9,6 +9,7 @@ import type {
   Speed,
 } from "./content.ts";
 import type { CityId, CommonsId, MapId } from "./map.ts";
+import type { ProjectId } from "./projects.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
 // over.
@@ -119,6 +120,17 @@ export interface MeetingResult {
   tally: Partial<Record<PolicyId, { yes: number; no: number }>>;
 }
 
+// A civic project someone has paid into (projects.ts). owner is the city for
+// a town project, null for a shared one.
+export interface ProjectState {
+  id: ProjectId;
+  owner: CityId | null;
+  paid: Bundle;
+  // What each city has given, in coins at the market's base prices.
+  shares: Partial<Record<CityId, number>>;
+  completedTick: number | null;
+}
+
 // A teacher-triggered event and the tick it ends on.
 export interface ActiveEvent {
   kind: EventKind;
@@ -147,6 +159,8 @@ export interface IdleState {
   seasonStartHealth: Record<CommonsId, number>;
   regionHistory: { tick: number; health: number }[];
   reflections: Reflection[];
+  // Civic projects with at least one payment, in the order first paid.
+  projects: ProjectState[];
 }
 
 // What a student can ask to do for their own city.
@@ -162,7 +176,8 @@ export type PlayerIntent =
   | { type: "declineTrade"; payload: { offerId: string } }
   | { type: "cancelTrade"; payload: { offerId: string } }
   | { type: "vote"; payload: { policyId: PolicyId; yes: boolean } }
-  | { type: "reflect"; payload: { season: number; text: string } };
+  | { type: "reflect"; payload: { season: number; text: string } }
+  | { type: "contribute"; payload: { projectId: ProjectId; give: Bundle } };
 
 // What the teacher can ask to do for the whole game.
 export type TeacherIntent =

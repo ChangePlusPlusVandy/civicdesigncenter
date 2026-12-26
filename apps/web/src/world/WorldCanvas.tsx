@@ -20,6 +20,7 @@ import {
   type CommonsView,
   type GameMap,
   type MapId,
+  type ProjectView,
   type PublicCity,
   type Tile,
 } from "@cs/idle";
@@ -44,6 +45,7 @@ import {
   type Pose,
 } from "./cinematic";
 import { Landmarks } from "./Landmarks";
+import { ProjectSites } from "./ProjectSites";
 import { TileMarkers, type PlacementCell } from "./Markers";
 import {
   frameloopFor,
@@ -564,6 +566,8 @@ export interface WorldCanvasProps extends TileHandlers {
   // A city for the camera to glide to (the projector's tour); null for the
   // whole map.
   visit?: CityId | null;
+  // Civic projects' construction sites.
+  projects?: ProjectView[];
   onReady?: () => void;
 }
 
@@ -582,6 +586,7 @@ export function WorldCanvas({
   visit,
   season,
   finale,
+  projects,
   onReady,
   onTileHover,
   onTileClick,
@@ -638,6 +643,7 @@ export function WorldCanvas({
               onTileClick={interactive ? onTileClick : undefined}
             />
             <Landmarks />
+            <ProjectSites projects={projects ?? []} />
             <Settlements cities={cities} />
             {shadowsFollowMotion(mode) ? null : (
               <StaticShadows cities={cities} commons={commons} />

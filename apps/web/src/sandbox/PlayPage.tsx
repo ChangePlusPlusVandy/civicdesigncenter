@@ -37,6 +37,8 @@ import {
   SeasonReportModal,
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
+import { ProjectsPanel } from "@/sandbox/game/play/ProjectsPanel";
+import { ProjectCard } from "@/sandbox/game/ProjectCard";
 import {
   clearSession,
   loadSession,
@@ -70,11 +72,12 @@ const WorldCanvas = lazy(() =>
   })),
 );
 
-type Tab = "build" | "market" | "trade" | "city";
+type Tab = "build" | "market" | "trade" | "civic" | "city";
 const TABS: { id: Tab; label: string }[] = [
   { id: "build", label: "Build" },
   { id: "market", label: "Market" },
   { id: "trade", label: "Trade" },
+  { id: "civic", label: "Civic" },
   { id: "city", label: "City" },
 ];
 
@@ -382,6 +385,7 @@ function PlayView({
               // completes (both only go up).
               beat={state.season * 100 + city.goals.length}
               season={state.season}
+              projects={state.projects}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
@@ -393,6 +397,11 @@ function PlayView({
           </Suspense>
         </WebGLBoundary>
         <SeasonCard season={state.season} results={state.meetingResults} />
+        <ProjectCard
+          projects={state.projects}
+          cities={state.cities}
+          cityId={city.id}
+        />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-2 p-3">
           <div
@@ -563,7 +572,7 @@ function PlayView({
         ) : (
           <>
             <div
-              className="m-3 mb-0 grid grid-cols-4 gap-1 rounded-xl bg-secondary p-1"
+              className="m-3 mb-0 grid grid-cols-5 gap-1 rounded-xl bg-secondary p-1"
               role="tablist"
               aria-label="Panels"
             >
@@ -653,6 +662,8 @@ function PlayView({
                 <MarketPanel game={state} city={city} run={run} />
               ) : tab === "trade" ? (
                 <TradePanel game={state} city={city} run={run} />
+              ) : tab === "civic" ? (
+                <ProjectsPanel game={state} city={city} run={run} />
               ) : (
                 <CityPanel game={state} city={city} events={game.events} />
               )}
