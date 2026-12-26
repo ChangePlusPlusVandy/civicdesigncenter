@@ -215,7 +215,7 @@ export function PlayerControls({
       </select>
       <button
         type="button"
-        className="rounded px-1 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-6 min-w-6 items-center justify-center rounded px-1 text-xs text-muted-foreground hover:text-foreground"
         aria-label={`Rename ${player.name}`}
         aria-haspopup="dialog"
         onClick={(event) => {
@@ -236,7 +236,7 @@ export function PlayerControls({
       ) : null}
       <button
         type="button"
-        className="rounded px-1 text-xs text-muted-foreground hover:text-destructive"
+        className="inline-flex min-h-6 min-w-6 items-center justify-center rounded px-1 text-xs text-muted-foreground hover:text-destructive"
         aria-label={`Remove ${player.name}`}
         onClick={async () => {
           if (!window.confirm(`Remove ${player.name} from the game?`)) return;
