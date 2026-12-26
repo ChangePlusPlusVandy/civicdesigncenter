@@ -51,6 +51,19 @@ describe("server app", () => {
     expect(await res.json()).toEqual({ error: "not_found" });
   });
 
+  it("answers a body that is not JSON with a JSON error (ARCH-064)", async () => {
+    const res = await fetch(`${baseUrl}/api/sandbox/games`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{oops",
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: "BAD_REQUEST",
+      message: "The request is not JSON.",
+    });
+  });
+
   it("serves the SPA for client-side routes", async () => {
     const res = await fetch(`${baseUrl}/play/ABC123`);
     expect(res.status).toBe(200);

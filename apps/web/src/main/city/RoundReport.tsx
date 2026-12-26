@@ -5,6 +5,7 @@ import {
   buildingName,
   featureName,
   icon,
+  num,
   resourceName,
   SKIP_REASONS,
 } from "../look";
@@ -152,8 +153,8 @@ function ChangeTable({
               <span aria-hidden="true">{icon(r.id)}</span>{" "}
               {resourceName(scenario, r.id)}
             </th>
-            <td>{r.before}</td>
-            <td className="font-semibold">{r.after}</td>
+            <td>{num(r.before)}</td>
+            <td className="font-semibold">{num(r.after)}</td>
             <td>
               <Change
                 value={r.after - r.before}

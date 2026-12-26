@@ -21,6 +21,29 @@ const PHONE = {
   hasTouch: true,
 };
 
+// Counts how often each CSS animation starts, and each note of a sound, from
+// the page's load on.
+async function countStarts(page: Page) {
+  await page.addInitScript(() => {
+    const starts: Record<string, number> = {};
+    const add = (name: string) => (starts[name] = (starts[name] ?? 0) + 1);
+    Object.assign(window, { starts });
+    addEventListener("animationstart", (e) => add(e.animationName), true);
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      add("note");
+      return start.apply(this, args);
+    };
+  });
+}
+const starts = (page: Page, name: string) =>
+  page.evaluate(
+    (name) =>
+      (window as unknown as { starts: Record<string, number> }).starts[name] ??
+      0,
+    name,
+  );
+
 async function join(
   browser: Browser,
   code: string,
@@ -28,6 +51,7 @@ async function join(
   device?: BrowserContextOptions,
 ) {
   const page = await newPage(browser, device);
+  await countStarts(page);
   await page.goto(`/join?code=${code}`);
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "Join", exact: true }).click();
@@ -97,8 +121,11 @@ test("a teacher customizes a game and a class plays a round", async ({
   const ben = await join(browser, code, "Ben", PHONE);
   await expect(teacher.getByText("Players (2)")).toBeVisible();
   const projector = await newPage(browser);
+  await countStarts(projector);
   await projector.goto(projectorUrl);
   await expect(projector.getByText("Riverside").first()).toBeVisible();
+
+  await projector.mouse.click(5, 5); // lets the page play sound
 
   // Auction: Ana bids 1 on a lot that fits her city, alone, so her city wins it.
   await step(teacher, "Start the game");
@@ -108,6 +135,9 @@ test("a teacher customizes a game and a class plays a round", async ({
       page.getByRole("status").filter({ hasText: "Round 1" }),
     ).toContainText("Auction");
   }
+  // REQ-038: only the projector plays a sound. Ana's page was clicked too.
+  await expect.poll(() => starts(projector, "note")).toBeGreaterThan(0);
+  expect(await starts(ana.page, "note")).toBe(0);
   const lot = ana.page
     .getByRole("article")
     .filter({ hasNotText: "no free place" })
@@ -120,6 +150,11 @@ test("a teacher customizes a game and a class plays a round", async ({
   // The bid is saved after a short pause.
   await ana.page.waitForTimeout(1500);
   await step(teacher, "Close bids");
+
+  // REQ-028, REQ-038: her build card names what she won.
+  await expect(
+    ana.page.getByRole("status").filter({ hasText: "Round 1" }),
+  ).toContainText(`You won the ${building}. Place it on your map.`);
 
   // Build: she places it on the first free tile.
   await ana.page.getByRole("button", { name: "Choose a place" }).click();
@@ -138,8 +173,18 @@ test("a teacher customizes a game and a class plays a round", async ({
   await expect(
     ana.page.getByRole("heading", { name: building }).first(),
   ).toBeVisible();
+  // REQ-039: the building lands once. The city view then moves its map for
+  // the results, which must not land it again.
+  await expect.poll(() => starts(ana.page, "building-pop")).toBe(1);
+  await ana.page.waitForTimeout(1200); // the dust settles
   await step(teacher, "Run the round");
   await expect(ana.page.getByText("Round 1: your city")).toBeVisible();
+  await expect(ana.page.locator(".animate-dust-puff")).toHaveCount(0);
+  expect(await starts(ana.page, "building-pop")).toBe(1);
+  // REQ-038: what the round changed, beside each city.
+  await expect(
+    projector.getByRole("columnheader", { name: "This round" }),
+  ).toBeVisible();
   // The phase bar, not the phase card that also says "Results" (REQ-038).
   await expect(
     projector.getByText("Results", { exact: true }).first(),
@@ -156,7 +201,10 @@ test("a teacher customizes a game and a class plays a round", async ({
   await expect(ben.page).toHaveURL(new RegExp(`/play/${code}$`));
   await expect(ben.page.getByRole("group", { name: "Map" })).toHaveCount(0);
   await ben.page.getByRole("button", { name: /^Give 1 / }).click();
-  await expect(ana.page.getByText(/gave you 1 /).first()).toBeVisible();
+  await expect(
+    ana.page.getByRole("heading", { name: /^Gift from / }),
+  ).toBeVisible();
+  await expect(ana.page.getByText(/^You got 1 /)).toBeVisible();
   await expectAccessible(ben.page);
 
   // REQ-048: the raw data shows the gift, and stays shut until bids are shown.
@@ -170,6 +218,20 @@ test("a teacher customizes a game and a class plays a round", async ({
   await raw.getByText(/^buildings/).click();
   await expect(raw.getByText('"city": "red"')).toBeVisible();
   await expectAccessible(teacher);
+
+  // REQ-025: a notice still open when the city view moves its panel, on the
+  // way into the build phase, stays still.
+  await step(teacher, "Start next round");
+  await step(teacher, "Close bids");
+  // REQ-038: Ben's trade view has no map, so its card asks for nothing there.
+  await expect(
+    ben.page.getByRole("status").filter({ hasText: "Round 2" }),
+  ).toHaveText(/No new buildings this round\.$/);
+  await expect(
+    ana.page.getByRole("heading", { name: "On your map" }),
+  ).toBeVisible();
+  await expect(ana.page.getByText(/^You got 1 /)).toBeVisible();
+  expect(await starts(ana.page, "gift-in")).toBe(1);
 
   // Ana comes back on another device; the first one stops.
   const again = await newPage(browser);

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { num } from "../../look";
 
 // A number the teacher can type over: Enter or leaving the box saves it,
 // Escape puts the old one back.
@@ -39,7 +40,7 @@ export function NumberCell({
       type="text"
       inputMode="numeric"
       aria-label={label}
-      value={text ?? value}
+      value={text ?? num(value)}
       disabled={disabled}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
@@ -49,7 +50,7 @@ export function NumberCell({
         if (e.key === "Escape" || e.key === "Enter") e.currentTarget.blur();
       }}
       className={cn(
-        "h-10 w-14 rounded-xl border border-input bg-card px-1 text-center text-sm font-semibold tabular-nums outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:border-transparent disabled:hover:border-transparent",
+        "h-10 w-16 rounded-xl border pointer-coarse:h-11 pointer-coarse:text-base border-input bg-card px-1 text-center text-sm font-semibold tabular-nums outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:border-transparent disabled:hover:border-transparent",
         text !== null && "border-warn bg-warn-soft",
         className,
       )}

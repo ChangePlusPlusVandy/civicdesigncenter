@@ -149,7 +149,7 @@ or `resolve` without changing the phase.
 | Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                             | Review stats; advance, pause         | Export the log   |
 | Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings; set ready | View production and stats            | View final stats |
 | Gifts     | —                                       | Any player, no approval           | Any player, no approval                    | Any player, no approval              | —                |
-| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side              | Final results    |
+| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side              | Class totals     |
 | Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap       | Production, stats, nature, snapshot  | —                |
 | Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`, `auction.ready_set`          | `production.building_ran`, `round.*` | `game.ended`     |
 

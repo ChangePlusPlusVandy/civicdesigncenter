@@ -35,6 +35,7 @@ export type TeacherAuth = {
 
 const MAX_BODY_BYTES = 16 * 1024;
 const CLIENT_IP_HEADER = "x-citysettlers-client-ip";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export function teacherAuth(options: TeacherAuthOptions): TeacherAuth {
   if (!options.inviteCode) {
@@ -53,6 +54,13 @@ export function teacherAuth(options: TeacherAuthOptions): TeacherAuth {
 
   return {
     handler: async (req, res) => {
+      // ARCH-044: Better Auth also takes form posts, which any site's form
+      // can send. Only JSON reaches it; reads such as the Google callback
+      // are left alone. A request with no body is not JSON either, so the
+      // web client sends `{}` to sign out.
+      if (!SAFE_METHODS.has(req.method) && !req.is("application/json")) {
+        throw new HttpError(415, "BAD_REQUEST", "Send JSON.");
+      }
       // Better Auth reads a body of any size.
       if (
         req.headers["transfer-encoding"] !== undefined ||

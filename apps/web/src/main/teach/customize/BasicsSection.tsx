@@ -20,7 +20,7 @@ export function BasicsSection() {
             <Button
               type="button"
               variant="outline"
-              className="w-10 px-0"
+              className="w-10 px-0 pointer-coarse:w-11"
               aria-label="One city fewer"
               disabled={cityCount <= MIN_CITIES}
               onClick={() => setCount(cityCount - 1)}
@@ -36,7 +36,7 @@ export function BasicsSection() {
             <Button
               type="button"
               variant="outline"
-              className="w-10 px-0"
+              className="w-10 px-0 pointer-coarse:w-11"
               aria-label="One city more"
               disabled={cityCount >= most}
               onClick={() => setCount(cityCount + 1)}
@@ -56,7 +56,7 @@ export function BasicsSection() {
                   value={c.color}
                   onChange={(e) => set(`cities.${c.id}.color`, e.target.value)}
                   aria-label={`${c.name || `City ${i + 1}`}: colour`}
-                  className="h-10 w-11 shrink-0 cursor-pointer rounded-xl border border-input bg-card p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-10 w-11 shrink-0 pointer-coarse:h-11 cursor-pointer rounded-xl border border-input bg-card p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <NameField
                   k={`cities.${c.id}.name`}

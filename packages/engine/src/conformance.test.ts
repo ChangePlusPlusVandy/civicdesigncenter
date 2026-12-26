@@ -13,7 +13,7 @@ import { RULES } from "./permissions.ts";
 import { project } from "./project.ts";
 import { reduce } from "./reduce.ts";
 import { replay } from "./replay.ts";
-import { regrowthFactors, wealthOf } from "./resolve.ts";
+import { adjacentCities, regrowthFactors, wealthOf } from "./resolve.ts";
 import { createInitialState } from "./state.ts";
 import {
   AT,
@@ -1034,6 +1034,61 @@ describe("§9 resolve", () => {
     expect(happinessAfter(1, 1, 0)).toBe(0); // never below 0
   });
 
+  // Red with no buildings, so its pollution only decays (RULE-083).
+  const statsAfter = (
+    resources: Record<string, number>,
+    stats: Partial<GameState["cities"][string]["stats"]>,
+  ) => {
+    const state = setCity(
+      inPhase("build"),
+      "red",
+      { lumber: 0, clay: 0, copper: 0, food: 0, ...resources },
+      stats,
+    );
+    const { payload } = ofType(advance(state).events, "round.city_stats").find(
+      (e) => e.payload.team === "red",
+    )!;
+    return {
+      happiness: payload.after.happiness,
+      population: payload.after.population,
+      p: payload.populationFactor,
+    };
+  };
+
+  it("RULE-082: population grows above p = 1.5, shrinks below p = 1, holds in between, and never goes below 0", () => {
+    // Population 2, pollution 3 (2 after decay), 3 food (2 after upkeep) and
+    // 2 lumber: h = (2 / 2 + 2) / (2 × 2) = 0.75, so happiness holds and
+    // p = happiness / 2.
+    const hold = (happiness: number) =>
+      statsAfter(
+        { lumber: 2, food: 3 },
+        { population: 2, pollution: 3, happiness },
+      );
+    expect(hold(4)).toEqual({ happiness: 4, population: 3, p: 2 });
+    expect(hold(3)).toEqual({ happiness: 3, population: 2, p: 1.5 }); // not above
+    expect(hold(2)).toEqual({ happiness: 2, population: 2, p: 1 }); // not below
+    expect(hold(1)).toEqual({ happiness: 1, population: 1, p: 0.5 });
+
+    // §9.2 applies RULE-081 before RULE-082, so p uses the new happiness:
+    // with 20 lumber h > 1, happiness 3 → 4, and p = 4 / 2 = 2.
+    expect(
+      statsAfter(
+        { lumber: 20, food: 3 },
+        { population: 2, pollution: 3, happiness: 3 },
+      ),
+    ).toEqual({ happiness: 4, population: 3, p: 2 });
+
+    // One person, nothing to eat or own: h = 0, happiness stays at 0 and
+    // p = 0, so the last person leaves and population stops at 0.
+    expect(
+      statsAfter({}, { population: 1, pollution: 3, happiness: 0 }),
+    ).toEqual({ happiness: 0, population: 0, p: 0 });
+    // An empty city: happiness rises and one person moves in (§14 table).
+    expect(
+      statsAfter({}, { population: 0, pollution: 0, happiness: 0 }),
+    ).toEqual({ happiness: 1, population: 1, p: null });
+  });
+
   it("RULE-086: each city emits round.city_stats with before, after and the factors", () => {
     let state = run(
       inPhase("build"),
@@ -1121,6 +1176,40 @@ describe("§9 resolve", () => {
     r = advance(state);
     expect(factorsOf(r.events)).toEqual({ lumber: 1.1, animals: 1.2 });
   });
+
+  it("RULE-088: regrowth computes factors, takes in city pollution, applies the factors, then spills back, in that order", () => {
+    const beside = adjacentCities(scenario, "lake");
+    expect(beside).toEqual(["green", "blue", "yellow"]);
+    // All three at pollution 9, 8 after decay (RULE-083): P = 24.
+    let state = inPhase("build");
+    for (const city of beside)
+      state = setCity(state, city, {}, { pollution: 9 });
+    state = {
+      ...state,
+      features: {
+        ...state.features,
+        lake: { stocks: { fish: 50, pollution: 10 } },
+      },
+    };
+    const { events, state: after } = advance(state);
+    const lake = ofType(events, "round.feature_regrown").find(
+      (e) => e.payload.feature === "lake",
+    )!.payload;
+
+    // 1. The fish factor uses the water pollution before the intake:
+    //    1.2 − 0.03 × 10 = 0.9, not 1.2 − 0.03 × 14.
+    expect(lake.factors).toEqual({ fish: 0.9, pollution: 0.7 });
+    expect(lake.after.fish).toBe(45);
+    // 2 then 3. The water takes in floor(24 / 6) = 4 before the factor:
+    //    floor((10 + 4) × 0.7) = 9, not floor(10 × 0.7) + 4 = 11.
+    expect(lake.after.pollution).toBe(9);
+    // 4. The spill comes from the level after: 9 > 6 gives floor(9 / 6) = 1
+    //    to each city, not floor(14 / 6) = 2.
+    expect(lake.spill).toEqual({ green: 1, blue: 1, yellow: 1 });
+    for (const city of beside) {
+      expect(after.cities[city]!.stats.pollution).toBe(9);
+    }
+  });
 });
 
 describe("§10 gifts", () => {
@@ -1142,6 +1231,73 @@ describe("§10 gifts", () => {
       .map((o) => o.shape.type.value)
       .filter((t) => /gift|trade|offer|accept|transfer/i.test(t));
     expect(moving).toEqual(["giftResource"]);
+  });
+
+  it("RULE-101: to is another scenario city, resource a city resource, amount a whole number from 1 to the sender's stock", () => {
+    const state = playing(); // red holds 4 of each resource
+    const nature = scenario.features.flatMap((f) => Object.keys(f.stocks));
+    expect(nature).toContain("fish");
+    for (const [action, code] of [
+      [gift("red", "clay", 1), "INVALID_TARGET"],
+      [gift("purple", "clay", 1), "UNKNOWN_CITY"],
+      [gift("constructor", "clay", 1), "UNKNOWN_CITY"],
+      [gift("lake", "clay", 1), "UNKNOWN_CITY"], // a feature, not a city
+      [gift("green", "gold", 1), "UNKNOWN_RESOURCE"],
+      [gift("green", "fish", 1), "UNKNOWN_RESOURCE"], // a nature resource
+      [gift("green", "pollution", 1), "UNKNOWN_RESOURCE"], // a stat
+      [gift("green", "clay", 0), "INVALID_AMOUNT"],
+      [gift("green", "clay", -1), "INVALID_AMOUNT"],
+      [gift("green", "clay", 1.5), "INVALID_AMOUNT"],
+      [gift("green", "clay", Number.NaN), "INVALID_AMOUNT"],
+      [gift("green", "clay", 5), "NOT_ENOUGH_RESOURCES"],
+    ] as const) {
+      expect(errorCode(state, action), JSON.stringify(action.payload)).toBe(
+        code,
+      );
+    }
+    // The whole stock is allowed, and leaves the sender with none.
+    const all4 = run(state, gift("green", "clay", 4)).state;
+    expect(all4.cities.red!.resources.clay).toBe(0);
+    expect(all4.cities.green!.resources.clay).toBe(8);
+    // Every other city may receive, and every city resource may be sent.
+    for (const to of scenario.cities
+      .map((c) => c.id)
+      .filter((c) => c !== "red")) {
+      for (const { id } of scenario.resources) {
+        expect(
+          errorCode(state, gift(to, id, 1)),
+          `${to} ${id}`,
+        ).toBeUndefined();
+      }
+    }
+  });
+
+  it("RULE-103: the recipient's own projection carries the gift, and nothing records whether it was read", () => {
+    const { state } = run(playing(), gift("green", "copper", 3));
+    const received = {
+      round: 1,
+      from: "red",
+      to: "green",
+      resource: "copper",
+      amount: 3,
+    };
+    // The recipient's team view has what the UI needs to tell them.
+    expect(
+      project(scenario, state, { kind: "team", cityId: "green" }).gifts,
+    ).toEqual([received]);
+    // A third city is not told.
+    expect(
+      project(scenario, state, { kind: "team", cityId: "pink" }).gifts,
+    ).toEqual([]);
+    // Read or unread is client-only: the gift has no such field, and no
+    // intent marks a gift as seen.
+    expect(Object.keys(state.gifts[0]!).sort()).toEqual(
+      Object.keys(received).sort(),
+    );
+    const intents = ActionIntentSchema.options.map((o) => o.shape.type.value);
+    expect(
+      intents.filter((t) => /^mark|seen|dismiss|notif|unread/i.test(t)),
+    ).toEqual([]);
   });
 
   it("RULE-102: a gift applies at once, one-way, with no offer, approval or trade id", () => {

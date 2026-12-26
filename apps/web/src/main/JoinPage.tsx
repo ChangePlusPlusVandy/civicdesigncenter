@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { normalizeRoomCode } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { joinGame, RequestError } from "./api";
 import { loadSeat, saveSeat, type Seat } from "./session";
 
@@ -69,87 +70,117 @@ export function JoinPage() {
   };
 
   return (
-    <Shell title="Join your game">
-      {stored ? (
-        <div className="mt-6 border-b pb-6">
-          <p className="text-muted-foreground">
-            You already joined this game on this device.
-          </p>
-          <Button asChild size="lg" className="mt-3 w-full">
-            <Link to={`/city/${stored.roomCode}`}>
-              Continue as {stored.username}
-            </Link>
-          </Button>
-          <p className="mt-6 text-sm text-muted-foreground">
-            Not {stored.username}? Join with your own name.
-          </p>
-        </div>
-      ) : null}
-      <form
-        noValidate
-        className="mt-6 flex flex-col gap-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <Field
-          label="Game code"
-          hint="Your teacher shows it on the big screen."
-        >
-          <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            maxLength={8}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            className="text-lg font-semibold tracking-widest"
-          />
-        </Field>
-        <Field label="Your name" hint="Your class will see it.">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={24}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </Field>
-        <div aria-live="polite" className="empty:sr-only">
-          {askPin ? (
-            <Field
-              label="PIN"
-              hint={`Someone called ${username} is already in this game. Is this you? Enter your PIN. If not, choose another name.`}
-            >
-              <Input
-                autoFocus
-                value={pin}
-                onChange={(e) =>
-                  setPin(e.target.value.replace(/\D/g, "").slice(0, 4))
-                }
-                inputMode="numeric"
-                autoComplete="off"
-                className="w-32 text-lg font-semibold tracking-widest tabular-nums"
-              />
-            </Field>
-          ) : null}
-        </div>
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
+    <div className="mx-auto grid w-full max-w-6xl content-start gap-x-16 gap-y-10 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[1fr_26rem] lg:py-20">
+      <div className="lg:col-start-1 lg:row-start-1">
+        <h1 className="text-4xl font-semibold tracking-[-0.035em] sm:text-5xl">
+          Join your game
+        </h1>
+        <p className="mt-4 max-w-[40ch] text-lg leading-7">
+          Type the code from the big screen and the name your class knows you
+          by. No account, no email.
+        </p>
+      </div>
+      <div className="rounded-2xl border bg-card p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        {stored ? (
+          <div className="border-b pb-6">
+            <p className="text-muted-foreground">
+              You already joined this game on this device.
+            </p>
+            <Button asChild size="lg" className="mt-3 w-full">
+              <Link to={`/city/${stored.roomCode}`}>
+                Continue as {stored.username}
+              </Link>
+            </Button>
+            <p className="mt-6 text-sm text-muted-foreground">
+              Not {stored.username}? Join with your own name.
+            </p>
+          </div>
         ) : null}
-        <Button
-          type="submit"
-          size="lg"
-          variant={stored ? "outline" : "default"}
-          disabled={joining}
+        <form
+          noValidate
+          className={cn("flex flex-col gap-5", stored && "mt-6")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
         >
-          {joining ? "Joining…" : askPin ? "Come back" : "Join"}
-        </Button>
-      </form>
-    </Shell>
+          <Field
+            label="Game code"
+            hint="Your teacher shows it on the big screen."
+          >
+            <Input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              maxLength={8}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="h-14 text-2xl font-semibold tracking-[0.2em]"
+            />
+          </Field>
+          <Field label="Your name" hint="Your class will see it.">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={24}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </Field>
+          <div aria-live="polite" className="empty:sr-only">
+            {askPin ? (
+              <Field
+                label="PIN"
+                hint={`Someone called ${username} is already in this game. Is this you? Enter your PIN. If not, choose another name.`}
+              >
+                <Input
+                  autoFocus
+                  value={pin}
+                  onChange={(e) =>
+                    setPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+                  }
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="w-32 text-lg font-semibold tracking-widest tabular-nums"
+                />
+              </Field>
+            ) : null}
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button
+            type="submit"
+            size="lg"
+            variant={stored ? "outline" : "default"}
+            disabled={joining}
+          >
+            {joining ? "Joining…" : askPin ? "Come back" : "Join"}
+          </Button>
+        </form>
+      </div>
+      <section
+        aria-labelledby="after-joining"
+        className="lg:col-start-1 lg:row-start-2"
+      >
+        <h2 id="after-joining" className="text-xl font-semibold">
+          After you join
+        </h2>
+        <ul className="mt-3 max-w-[48ch] space-y-3 text-base leading-7">
+          <li>
+            You get a four-number PIN. Write it down: it brings you back to your
+            seat on another device.
+          </li>
+          <li>
+            You are put on a team, one of the cities on the map. Your teacher
+            can move you.
+          </li>
+          <li>The first round starts when your teacher starts the game.</li>
+        </ul>
+      </section>
+    </div>
   );
 }
 

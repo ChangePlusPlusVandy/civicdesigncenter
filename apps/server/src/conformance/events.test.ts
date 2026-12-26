@@ -3,6 +3,7 @@
 
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { replay, type GameEvent } from "@cs/engine";
 import type { GameDetails, JoinGameResponse, Scenario } from "@cs/shared";
 import { players, snapshots, teams } from "../db/drizzle-schema.ts";
 import { plainScenario, startServer, type Harness } from "./harness.ts";
@@ -217,6 +218,74 @@ describe("event log (EVENTS.md)", () => {
     });
   });
 
+  it("EVT-021: an applied gift moves exactly amount; a rejected one logs the stocks in effect and changes nothing", () => {
+    const gifts = of("trade.gift_sent");
+    expect(gifts.map((r) => r.outcome)).toEqual(["applied", "rejected"]);
+    const [applied, rejected] = gifts.map(payloadOf);
+    expect(applied).toEqual({
+      fromTeam: "red",
+      toTeam: "green",
+      resource: "clay",
+      amount: 2,
+      fromBefore: 50,
+      toBefore: 50,
+    });
+    // The next attempt sees fromBefore − amount and toBefore + amount.
+    expect(rejected).toEqual({
+      fromTeam: "red",
+      toTeam: "green",
+      resource: "clay",
+      amount: 999,
+      fromBefore: 48,
+      toBefore: 52,
+    });
+    // After the rejected one, both cities still hold 48 and 52.
+    const won = payloadOf(of("auction.lot_won")[0]!);
+    expect(won).toMatchObject({ team: "red" });
+    expect(won.resourcesBefore).toMatchObject({ clay: 48 });
+    const green = of("round.city_stats")
+      .map(payloadOf)
+      .find((p) => p.team === "green")!;
+    expect(green.before).toMatchObject({ resources: { clay: 52 } });
+  });
+
+  it("EVT-023: every rejected event in the log has before equal to after", () => {
+    const rejected = rows.filter((r) => r.outcome === "rejected");
+    expect(rejected.map((r) => r.type).sort()).toEqual([
+      "auction.bid_changed",
+      "building.toggled",
+      "trade.gift_sent",
+    ]);
+    for (const row of rejected) {
+      const p = payloadOf(row);
+      if ("before" in p && "after" in p) {
+        expect(p.after, row.type).toEqual(p.before);
+      }
+    }
+  });
+
+  it("EVT-035: the applied events, without moderation, replay to the stored state", async () => {
+    const applied = rows.filter((r) => r.outcome === "applied");
+    const moderation =
+      /^teacher\.(team_assigned|player_|seat_reset|room_locked)/;
+    // The script renamed a player and locked the room: both are logged …
+    expect(
+      applied.filter((r) => moderation.test(r.type)).map((r) => r.type),
+    ).toEqual(["teacher.player_renamed", "teacher.room_locked"]);
+    // … and left out of the replay, which needs only the scenario, the seed
+    // game.started logged, and the payloads; not the teams table.
+    const log = applied
+      .filter((r) => !moderation.test(r.type))
+      .map((r) => ({ type: r.type, payload: r.payload }) as GameEvent);
+    const { seed } = payloadOf(of("game.started")[0]!) as { seed: number };
+    const [snapshot] = await h.db
+      .select()
+      .from(snapshots)
+      .where(eq(snapshots.game_id, game.gameId));
+    expect(snapshot!.state).toMatchObject({ phase: "ended", round: 1 });
+    expect(replay(game.scenario, seed, log)).toEqual(snapshot!.state);
+  });
+
   it("EVT-024: building.toggled.applied agrees with outcome, and after is the state after the action", () => {
     const toggles = of("building.toggled");
     expect(toggles.map((r) => r.outcome).sort()).toEqual([
@@ -284,5 +353,82 @@ describe("persistence (ARCH-034, ARCH-052)", () => {
       "publicFactories",
       "teams",
     ]);
+  });
+});
+
+describe("rejected attempts (EVT-023)", () => {
+  it("EVT-023: a rejection leaves state and version alone, logs before = after, and a rejected ready_set has ready = before", async () => {
+    const game = await h.newGame(plainScenario());
+    const teacher = await h.teacherOf(game);
+    const red = await h.seat(await h.join(game, "Cy"));
+    const stored = async () => {
+      const [row] = await h.db
+        .select()
+        .from(snapshots)
+        .where(eq(snapshots.game_id, game.gameId));
+      return { state: row!.state, version: row!.version };
+    };
+    const refused = async (
+      client: typeof red | typeof teacher,
+      type: string,
+      payload: object,
+      code: string,
+    ) => {
+      const before = await stored();
+      expect(await client.send(type, payload), type).toEqual({
+        ok: false,
+        code,
+      });
+      expect(await stored(), type).toEqual(before);
+      const last = (await h.logOf(game.gameId)).at(-1)!;
+      expect(last).toMatchObject({
+        type: expect.any(String),
+        outcome: "rejected",
+      });
+      return payloadOf(last);
+    };
+
+    // Not ready in the lobby: ready stays as it was.
+    expect(
+      await refused(red, "setReady", { ready: true }, "WRONG_PHASE"),
+    ).toEqual({ team: "red", ready: false, before: false });
+    await teacher.ok("startGame");
+    await red.ok("setReady", { ready: true });
+    await teacher.ok("pauseGame");
+    // While paused, un-readying is refused and the log keeps ready = true.
+    expect(
+      await refused(red, "setReady", { ready: false }, "GAME_PAUSED"),
+    ).toEqual({ team: "red", ready: true, before: true });
+    expect(
+      await refused(
+        teacher,
+        "adjustCity",
+        { city: "red", key: "gold", value: 3 },
+        "UNKNOWN_RESOURCE",
+      ),
+    ).toEqual({ team: "red", key: "gold", before: 0, after: 0 });
+    await teacher.ok("resumeGame");
+    await teacher.ok("endGame");
+    // After the end, the values in effect are logged on both sides.
+    expect(
+      await refused(
+        teacher,
+        "adjustCity",
+        { city: "red", key: "lumber", value: 7 },
+        "GAME_ENDED",
+      ),
+    ).toEqual({ team: "red", key: "lumber", before: 50, after: 50 });
+    const fish = (await stored()).state as {
+      features: Record<string, { stocks: Record<string, number> }>;
+    };
+    const stock = fish.features.lake!.stocks.fish!;
+    expect(
+      await refused(
+        teacher,
+        "adjustFeature",
+        { feature: "lake", stock: "fish", value: stock + 1 },
+        "GAME_ENDED",
+      ),
+    ).toEqual({ feature: "lake", stock: "fish", before: stock, after: stock });
   });
 });
