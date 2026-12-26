@@ -1,5 +1,5 @@
 // Requirements that need a real browser and the real server
-// (docs/REQUIREMENTS.md). Running at all in Chromium with no install is
+// (docs/agents/REQUIREMENTS.md). Running at all in Chromium with no install is
 // REQ-100.
 
 import { gzipSync } from "node:zlib";

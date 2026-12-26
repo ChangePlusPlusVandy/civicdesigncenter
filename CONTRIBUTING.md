@@ -12,15 +12,17 @@
 5. Delete your branch after it merges. Merge or rebase `main` often, and flag
    overlapping work early.
 
-## Specifications
+## Docs and specifications
 
-- Read the relevant documents in [`docs/`](docs/README.md) before you start. Start with "For people"; use "For agents" for the exact
-  rules and their IDs.
-- A PR that changes behavior updates the affected spec in the same PR.
-  Follow [`docs/SPEC-GUIDELINES.md`](docs/SPEC-GUIDELINES.md).
-- Decisions made in syncs or issue threads are written into the affected spec.
-- If the code and a spec disagree, open an issue labelled `docs` instead of
-  changing either one silently.
+- Start with the pages in [`docs/`](docs/README.md). The exact rules are in the
+  specifications in [`docs/agents/`](docs/agents/).
+- A PR that changes behavior updates the specification, and the page if it is
+  no longer true. Follow
+  [`SPEC-GUIDELINES.md`](docs/agents/SPEC-GUIDELINES.md).
+- Write decisions from syncs or issue threads into the specification. Keep the
+  reasons in the issue.
+- If the code and a specification disagree, open an issue labelled `docs`
+  instead of changing either one silently.
 - Coding agents follow [`AGENTS.md`](AGENTS.md); you are responsible for what
   they produce.
 

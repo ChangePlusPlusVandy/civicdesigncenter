@@ -6,22 +6,21 @@ rules via [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Read the specifications first
 
-The specifications in [`docs/`](docs/README.md) define intended behavior.
-Each one has a "For people" part (summary and background) and a "For agents"
-part (the exact rules). Before changing code, read "Scope" and "For agents" in
-the documents that cover the area. "For agents" wins when the parts disagree.
+The specifications in [`docs/agents/`](docs/agents/) define intended behavior.
+Before changing code, read the ones that cover the area. The pages directly in
+[`docs/`](docs/README.md) are short explanations for people; do not implement
+from them.
 
-| Area you are changing                    | Read                                                           |
-| ---------------------------------------- | -------------------------------------------------------------- |
-| Anything                                 | [`docs/README.md`](docs/README.md)                             |
-| `packages/engine`, scenarios, mechanics  | [`docs/GAME-RULES.md`](docs/GAME-RULES.md)                     |
-| `apps/server`, sockets, auth, DB, deploy | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)                 |
-| Event logging, payload schemas, export   | [`docs/EVENTS.md`](docs/EVENTS.md)                             |
-| Screens, routes, devices, accessibility  | [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)                 |
-| The idle-builder sandbox                 | [`docs/IDLE-PROTOTYPE.md`](docs/IDLE-PROTOTYPE.md), both parts |
-| Scenario file format                     | [`scenarios/README.md`](scenarios/README.md)                   |
-| How pieces connect                       | [`docs/INTERACTIONS.md`](docs/INTERACTIONS.md)                 |
-| Any file in `docs/`                      | [`docs/SPEC-GUIDELINES.md`](docs/SPEC-GUIDELINES.md)           |
+| Area you are changing                    | Read                                                   |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `packages/engine`, scenarios, mechanics  | [`GAME-RULES.md`](docs/agents/GAME-RULES.md)           |
+| `apps/server`, sockets, auth, DB, deploy | [`ARCHITECTURE.md`](docs/agents/ARCHITECTURE.md)       |
+| Event logging, payload schemas, export   | [`EVENTS.md`](docs/agents/EVENTS.md)                   |
+| Screens, routes, devices, accessibility  | [`REQUIREMENTS.md`](docs/agents/REQUIREMENTS.md)       |
+| The idle-builder sandbox                 | [`IDLE-PROTOTYPE.md`](docs/agents/IDLE-PROTOTYPE.md)   |
+| Scenario file format                     | [`SCENARIOS.md`](docs/agents/SCENARIOS.md)             |
+| How pieces connect                       | [`docs/INTERACTIONS.md`](docs/INTERACTIONS.md)         |
+| Any file in `docs/`                      | [`SPEC-GUIDELINES.md`](docs/agents/SPEC-GUIDELINES.md) |
 
 Cite requirement IDs (for example `ARCH-012`, `RULE-054`) in code comments,
 tests and pull requests when you implement one.
@@ -30,7 +29,8 @@ tests and pull requests when you implement one.
 
 - A change that alters behavior MUST update the affected spec in the same
   change (SPEC-GUIDELINES §8).
-- When a rule changes, check that the "For people" summary is still true.
+- When a rule changes, check that the page for people in `docs/` is still
+  true. Keep those pages short and free of requirement IDs.
 - If the code and a spec disagree, do not silently change either. Report the
   conflict and open an issue labelled `docs`.
 - Do not invent rules or values. If a spec leaves something open, implement

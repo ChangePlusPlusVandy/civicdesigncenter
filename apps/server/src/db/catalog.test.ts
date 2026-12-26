@@ -92,7 +92,7 @@ describe("catalog", () => {
     expect(outcomeEnum.enumValues).toEqual([...outcomes]);
   });
 
-  test("enumerations match docs/EVENTS.md section 4", () => {
+  test("enumerations match docs/agents/EVENTS.md section 4", () => {
     expect([...phases]).toEqual([
       "lobby",
       "auction",
@@ -139,7 +139,7 @@ describe("catalog", () => {
   });
 });
 
-describe("payloads match docs/EVENTS.md", () => {
+describe("payloads match docs/agents/EVENTS.md", () => {
   const parse = (type: keyof typeof eventPayloads, payload: unknown) =>
     eventPayloads[type].parse(payload);
 

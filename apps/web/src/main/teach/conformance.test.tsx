@@ -1,5 +1,5 @@
 // The facilitator console and the new-game form against
-// docs/REQUIREMENTS.md §3.4 – §3.6, one requirement per test.
+// docs/agents/REQUIREMENTS.md §3.4 – §3.6, one requirement per test.
 
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";

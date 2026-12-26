@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-// Event catalog: one payload schema per event type (the data contract). Spec: docs/EVENTS.md.
+// Event catalog: one payload schema per event type (the data contract). Spec: docs/agents/EVENTS.md.
 // No Node-only imports here, so the web client can import it too (@cs/shared/catalog).
 // The envelope and parseEvent live in apps/server/src/db/log.ts.
 // "LC2:" names the act of the previous game that an event replaces, and "related field" its field (EVENTS.md §6.1).
@@ -51,7 +51,7 @@ export const skipReasons = [
 //   shape changes.
 export const SCHEMA_VERSION = 2;
 
-// Enumerations (docs/EVENTS.md §4). drizzle-schema.ts builds its pgEnums from these lists, so the catalog and the
+// Enumerations (docs/agents/EVENTS.md §4). drizzle-schema.ts builds its pgEnums from these lists, so the catalog and the
 //   database cannot drift apart (SPEC-GUIDELINES §9 step 2).
 // Phases match GAME-RULES §3 and the engine's Phase. Pause is the separate `paused` flag, not a phase.
 export const phases = [
@@ -352,7 +352,7 @@ export const eventTypes = Object.keys(eventPayloads) as [
   ...EventType[],
 ];
 
-// docs/EVENTS.md §5, Actor column: who may be the actor of an applied event of each type. The server sets
+// docs/agents/EVENTS.md §5, Actor column: who may be the actor of an applied event of each type. The server sets
 //   actor_type from this, not from who sent the action: when a teacher's advancePhase leaves resolve, the
 //   engine's round.ended is a `system` row and its phase.advanced is a `teacher` row. game.ended is `teacher`
 //   for reason `teacher` and `system` for `resources_exhausted` (RULE-090, RULE-091).

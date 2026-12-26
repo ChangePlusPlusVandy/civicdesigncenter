@@ -11,7 +11,7 @@ import type { Sandbox } from "./sandbox/index.ts";
 type AppOptions = {
   // Built web client to serve (production). Omit in dev, where Vite serves it.
   webDist?: string;
-  // The idle-builder prototype's games (docs/IDLE-PROTOTYPE.md).
+  // The idle-builder prototype's games (docs/agents/IDLE-PROTOTYPE.md).
   sandbox?: Sandbox;
   // The main game's API and teacher sign-in (ARCHITECTURE §8).
   main?: { auth: RequestHandler; api: Router };

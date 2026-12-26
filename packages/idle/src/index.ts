@@ -1,5 +1,5 @@
 // @cs/idle: the idle-builder prototype's rules. Pure and deterministic, no
-// I/O. See docs/IDLE-PROTOTYPE.md.
+// I/O. See docs/agents/IDLE-PROTOTYPE.md.
 
 export * from "./catalog.ts";
 export * from "./content.ts";

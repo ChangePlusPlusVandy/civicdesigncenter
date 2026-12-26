@@ -1,4 +1,4 @@
-// The event log as sentences (docs/EVENTS.md §5). The log holds no names; the
+// The event log as sentences (docs/agents/EVENTS.md §5). The log holds no names; the
 // caller joins participant ids with the players in the room for the teacher's
 // own view (EVT-008).
 

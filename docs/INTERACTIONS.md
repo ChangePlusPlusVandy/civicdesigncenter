@@ -1,28 +1,12 @@
-# Interactions
+# How the pieces connect
 
-| Field         | Value                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| Status        | Active                                                                                                       |
-| Applies to    | Whole system                                                                                                 |
-| Last reviewed | 2026-12-25                                                                                                   |
-| Related       | [`ARCHITECTURE.md`](ARCHITECTURE.md), [`GAME-RULES.md`](GAME-RULES.md), [`REQUIREMENTS.md`](REQUIREMENTS.md) |
+Diagrams of the system, a player's action, the screens and a game's phases.
 
-## 1. Scope
+For a clickable version with more detail, open
+[`diagrams/system-map.html`](diagrams/system-map.html) in a browser from a
+local checkout.
 
-Diagrams of how components, screens and game phases connect. They illustrate
-the normative documents and add no requirements of their own. When a diagram
-and a specification disagree, the specification wins and the diagram is a
-bug.
-
-An interactive version with per-component details and issue links is in
-[`diagrams/system-map.html`](diagrams/system-map.html). Open it in a browser
-from a local checkout.
-
-Everything shown is implemented on `main`.
-
-## For people
-
-### 2. Components
+## Components
 
 ```mermaid
 flowchart LR
@@ -72,9 +56,9 @@ flowchart LR
 
 ```
 
-### 3. Action round trip
+## Action round trip
 
-One player action, end to end (ARCHITECTURE §4).
+What happens when a player does something, such as placing a bid.
 
 ```mermaid
 sequenceDiagram
@@ -102,10 +86,10 @@ sequenceDiagram
     A->>D: insert one event, outcome: rejected (own transaction)
     A-->>C: ack({ ok: false, code }), state unchanged
   end
-  Note over C,A: A malformed message (INVALID) and a retry are answered<br/>before this point, and nothing is written (ARCH-012, ARCH-014)
+  Note over C,A: A malformed message (INVALID) and a retry are answered<br/>before this point, and nothing is written
 ```
 
-### 4. Screen flow
+## Screen flow
 
 ```mermaid
 flowchart LR
@@ -123,7 +107,7 @@ flowchart LR
   TG -- opens --> PR["/projector/:code"]
 ```
 
-### 5. Game lifecycle
+## Game lifecycle
 
 ```mermaid
 stateDiagram-v2
@@ -143,7 +127,7 @@ stateDiagram-v2
 `pauseGame` and `resumeGame` toggle the `paused` flag in `auction`, `build`
 or `resolve` without changing the phase.
 
-### 6. Responsibilities by phase
+## Responsibilities by phase
 
 | Actor     | Lobby                                   | Auction                           | Build                                      | Resolve                              | Ended            |
 | --------- | --------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------ | ---------------- |
@@ -156,13 +140,3 @@ or `resolve` without changing the phase.
 
 `teacher.*` adjustments, `trade.gift_sent`, `phase.advanced`, `game.paused` and `game.resumed` can
 occur in `auction`, `build` and `resolve`.
-
-## For agents
-
-### 7. Diagram upkeep
-
-- Do not implement from a diagram. Read the specification it illustrates.
-- When behavior in a diagram changes, update the diagram in the same pull
-  request (SPEC-GUIDELINES §8).
-- The Mermaid source above is canonical. Edit it first, then make
-  `diagrams/system-map.html` match.

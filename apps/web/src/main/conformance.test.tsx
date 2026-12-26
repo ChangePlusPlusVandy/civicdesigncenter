@@ -1,4 +1,4 @@
-// The main game's screens against docs/REQUIREMENTS.md, one requirement per
+// The main game's screens against docs/agents/REQUIREMENTS.md, one requirement per
 // test. Screens render to static markup from real engine projections.
 
 import { renderToStaticMarkup } from "react-dom/server";

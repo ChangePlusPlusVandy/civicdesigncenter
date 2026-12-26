@@ -1,5 +1,7 @@
 # Civic Design Center - City Settler project
 
+> **Coding agents:** read [`AGENTS.md`](AGENTS.md) first.
+
 City Settlers is a browser-based, real-time, multiplayer city-planning
 simulation for classrooms. Teams each manage a city on a shared map, acquire
 buildings through sealed-bid auctions, gift resources to other teams, and
@@ -8,7 +10,7 @@ shows the whole world; a teacher runs the game from a facilitator console.
 
 The first scenario is set in Nashville, built with Civic Design Center.
 Scenarios are data, so teachers can adapt the game to other cities and
-classrooms. Scope and requirements: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+classrooms.
 
 ## Project layout
 
@@ -23,7 +25,7 @@ packages/idle/    Rules of the idle-builder prototype at /sandbox
 scenarios/        Game data: LC2's original and Nashville
 e2e/              Browser tests (Playwright)
 deploy/           Droplet setup and deployment
-docs/             Specifications
+docs/             Documentation
 ```
 
 ## Development
@@ -97,18 +99,13 @@ Database scripts live in the server workspace:
 
 ## Docs
 
-For people:
-
-- [Documentation index](docs/README.md): what to read for each question
+- [Product](docs/REQUIREMENTS.md): who it is for and what each screen does
+- [Game rules](docs/GAME-RULES.md): how a game is played
+- [Architecture](docs/ARCHITECTURE.md): how the system works
+- [How the pieces connect](docs/INTERACTIONS.md): diagrams
+- [Event log](docs/EVENTS.md): the exported research data
+- [Idle-builder prototype](docs/IDLE-PROTOTYPE.md): the sandbox version
 - [Contributing](CONTRIBUTING.md): workflow and reviews
-- [Droplet runbook](deploy/droplet/README.md): server setup and deployment
-
-For agents (Claude Code, Codex, Copilot, Cursor, Gemini):
-
-- [`AGENTS.md`](AGENTS.md): instructions, commands and hard rules
-
-The specifications in [`docs/`](docs/README.md) define intended behavior. Each
-one has a part for people and a part for agents.
 
 ## References
 
