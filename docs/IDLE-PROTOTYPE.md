@@ -331,8 +331,10 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
 - **Limited.** At most 3 stories per action or tick (the most important
   first: meetings, then the game starting, events, collapses, region health,
   projects, goals, the commons, the river, pollution, happiness, research,
-  city policies, resting, building, trades). The same story waits 90 days before it can run again. The game
-  keeps the newest 30.
+  city policies, resting, building, trades). The same story waits 90 days
+  before it can run again, even once it has dropped off the feed: the game
+  keeps the newest 30 stories and, apart from them, the day each story last
+  ran until its wait is over (`newsKeys`).
 - **On screen.** Students see a one-line strip at the bottom of the map
   with the newest headline; tapping it opens the 6 newest stories. The
   projector shows a large ticker that steps through the 5 newest stories
