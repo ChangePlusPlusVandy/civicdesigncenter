@@ -20,7 +20,14 @@ import {
 import { HalfFloatType } from "three";
 import type { QualitySettings } from "./quality";
 
-export default function Effects({ settings }: { settings: QualitySettings }) {
+export default function Effects({
+  settings,
+  onActive,
+}: {
+  settings: QualitySettings;
+  // Told true while these effects draw the map, false once they stop.
+  onActive: (active: boolean) => void;
+}) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
@@ -87,6 +94,11 @@ export default function Effects({ settings }: { settings: QualitySettings }) {
     composer.current?.setSize(size.width, size.height, false);
     invalidate();
   }, [size, dpr, invalidate, ambientOcclusion, aoFast, bloom, multisampling]);
+
+  useLayoutEffect(() => {
+    onActive(true);
+    return () => onActive(false);
+  }, [onActive]);
 
   // Priority 1 takes over drawing from react-three-fiber, after every other
   // frame callback (camera, labels) has run.

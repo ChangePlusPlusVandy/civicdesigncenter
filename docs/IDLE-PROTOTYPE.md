@@ -112,12 +112,12 @@ once per map.
   day counter: one cycle every 75 days (2.5 minutes at ×1), so about two a
   season, and every device on the same day shows the same light. By day the
   sun swings about 25° east to west; at night the light turns to a soft
-  moonlight that keeps every tile and label readable. Lit windows can glow
-  at night from one shared value (`nightGlow` in `world/daylight.ts`). With
+  moonlight that keeps every tile and label readable. Lit windows glow
+  brighter as it gets dark. With
   reduced motion the map stays in daylight.
 - **Weather for surprise events.** A drought warms the light and the haze
   while it lasts. A flood brings rain and a greyer, dimmer light for about
-  14 s. These are looks only and change no rule. With reduced motion no
+  14 s. A page opened more than 5 days after a flood shows none. These are looks only and change no rule. With reduced motion no
   rain falls.
 - **A small shake for upgrades.** When the student's city finishes an
   upgrade, the view gives a short shake that fades in about 0.6 s (not with
@@ -214,8 +214,8 @@ changes no numbers (`apps/web/src/world/WorldLife.tsx`).
   plot: tile edges and corners are streets, an empty tile's centre is open
   ground, and a tile with a building, river or woods is not walkable. The
   plot's outer edge, where the fence is, is left out (`paths.ts`).
-- **Low-end devices** are those with 4 or fewer CPU cores or a screen whose
-  short side is under 700 px.
+- **Low-end devices** are those that draw the map in the low tier (see "How
+  the map draws"), including a device that drops to it.
 - **Reduced motion.** No birds or carts; citizens stand still at their
   homes. Worn footpaths still show.
 - **Delta time.** Every movement is scaled by the frame's duration, so it
@@ -227,7 +227,7 @@ changes no numbers (`apps/web/src/world/WorldLife.tsx`).
 The student map and the projector play a quiet synthesized soundscape (no
 audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
 
-- It starts only after a click or key press on the page, follows the
+- It starts only after a tap, click or key press on the page, follows the
   page's mute button and the device's stored mute, and pauses while the tab
   is hidden. The projector has its own mute button, which also mutes its
   stings.
@@ -256,28 +256,36 @@ audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
 
 ## How the map draws
 
-The map picks a render tier once, when it opens, from what the browser
-reports (`world/quality.ts`):
+The map picks a render tier when it opens, from what the browser reports
+(`world/quality.ts`):
 
-| Tier   | Who gets it                                                                                   | Looks                                                                                  |
-| ------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Low    | 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on  | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
-| Medium | Everything else                                                                               | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
-| High   | 8 cores or more and 8 GB (if reported), under 3× density; a medium device with reduced motion | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
+| Tier   | Who gets it                                                                                                                                                                                  | Looks                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Low    | A weak graphics chip (drawing on the CPU, or the chips in ARM Chromebooks and Android tablets), 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
+| Medium | Everything else, and a device that reports nothing                                                                                                                                           | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
+| High   | A graphics card known to be strong (NVIDIA, Radeon RX or Pro, Apple M chips), with 8 cores or more and 8 GB (if reported), under 3× density                                                  | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
 
 - Every tier uses ACES filmic tone mapping, a sky-and-ground light with a
   weak bounce light for soft fill, and a distance haze that fades the far
   edge into the sky colour. The haze and the colour behind the map follow
   the season, the time of day and the weather.
 - Medium and high download the post-processing code (about 93 KB gzipped)
-  only when the map opens; low never does. The map never uses chromatic
+  only when the map opens; low never does. If that download fails, the map
+  draws without it. The haze and background look the same with and without
+  post-processing. The map never uses chromatic
   aberration, motion blur or depth of field, which blur small text and
   tiles on a projector.
-- **iPads.** iPadOS Safari reports its cores and no memory, so a recent
-  full-size iPad (8 cores, 810 CSS px or more) gets high at pixel ratio 2;
-  an older iPad (4 cores) or an iPad mini (744 px) gets low.
-- If the map can't draw 24 frames a second after the first 5 s, it drops
-  one tier at a time (high to medium to low).
+- **iPads.** Safari names an iPad's graphics only "Apple GPU" and reports no
+  memory, so a full-size iPad (810 CSS px or more) gets medium at pixel
+  ratio 1.25; an iPad mini (744 px), or one that reports 4 cores, gets low.
+- The join page's background map always draws in the low tier. Its clouds
+  cast no shadow, so its shadows are drawn once.
+- If the map can't draw 22 frames a second after the first 5 s, it drops
+  one tier at a time (high to medium to low). Time with the page hidden or
+  the map off screen doesn't count. With reduced motion, where the map draws
+  only on changes, it draws non-stop for about 3 s after settling and after
+  each drop to measure. The browser tab remembers the lower tier, so the next
+  map starts there.
 - **Ambient redraws are capped.** With motion allowed, the map draws 30
   frames a second while only its ambient life moves (birds, walkers, carts,
   smoke, water, the light), and every frame during a camera shot, drag,
@@ -289,7 +297,7 @@ reports (`world/quality.ts`):
   busy to 82% busy, and page responsiveness from 30 to 43 animation frames
   a second.
 - `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
-  a tier, to test a device's look or to lighten a slow projector.
+  a starting tier, to test a device's look or to lighten a slow projector.
 - Camera moves, the light's fades and the shake use the frame time, so they
   take the same time at any frame rate.
 
@@ -497,8 +505,7 @@ and its thresholds, and `storyCues.test.ts` checks them.
   once wired (follow-up: `WorldCanvas.tsx` is outside this change).
 - **Windows in the season's light.** Lit windows glow brighter in the golden
   and cool seasons and fade with the light over about 2.4 s (at once with
-  reduced motion). `Settlements` takes the season as `season`; until
-  `WorldCanvas` passes it, windows keep the first season's glow.
+  reduced motion). At night they glow brighter still.
 - **Looks, not rules.** Each building gets one of 4 small colour variants from
   its ID, so every device draws the same city. Materials have a roughness and
   metalness per surface (plaster, brick, tile, wood, glass, metal), and the

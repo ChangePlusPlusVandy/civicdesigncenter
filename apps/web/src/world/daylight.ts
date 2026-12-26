@@ -3,7 +3,7 @@
 // neither changes a rule. Pure maths here, so it's tested without WebGL;
 // Lights in WorldCanvas.tsx plays it frame by frame.
 
-import { Color } from "three";
+import { Color, Matrix3, Vector3 } from "three";
 import type { EventKind } from "@cs/idle";
 import type { SeasonLight } from "./cinematic";
 
@@ -160,9 +160,35 @@ export function moodLook(
   return out;
 }
 
-// How brightly lit windows glow, 0 to 1, shared by every map on the page.
-// Shaped like a shader uniform, so a material can use it directly
-// (`shader.uniforms.uNight = nightGlow`) or read `nightGlow.value` in a
-// frame callback. Lights in WorldCanvas.tsx sets it every frame; it stays 0
-// with reduced motion, where the map keeps to daylight.
+// three's ACES filmic tone mapping (ACESFilmicToneMapping in its
+// tonemapping_pars_fragment shader), for a colour the GPU doesn't tone map.
+// prettier-ignore
+const ACES_IN = new Matrix3(
+  0.59719, 0.35458, 0.04823,
+  0.076, 0.90834, 0.01566,
+  0.0284, 0.13383, 0.83777,
+);
+// prettier-ignore
+const ACES_OUT = new Matrix3(
+  1.60475, -0.53108, -0.07367,
+  -0.10208, 1.10813, -0.00605,
+  -0.00327, -0.07276, 1.07602,
+);
+const rgb = new Vector3();
+const acesCurve = (v: number) =>
+  (v * (v + 0.0245786) - 0.000090537) /
+  (v * (0.983729 * v + 0.432951) + 0.238081);
+
+export function toneMapped(color: Color, exposure: number): Color {
+  rgb.set(color.r, color.g, color.b).multiplyScalar(exposure / 0.6);
+  rgb.applyMatrix3(ACES_IN);
+  rgb.set(acesCurve(rgb.x), acesCurve(rgb.y), acesCurve(rgb.z));
+  rgb.applyMatrix3(ACES_OUT).clampScalar(0, 1);
+  return color.setRGB(rgb.x, rgb.y, rgb.z);
+}
+
+// How dark it is, 0 to 1, for the lit windows (WindowGlow in
+// Settlements.tsx), shared by every map on the page. Lights in
+// WorldCanvas.tsx sets it every frame; it stays 0 with reduced motion, where
+// the map keeps to daylight.
 export const nightGlow = { value: 0 };

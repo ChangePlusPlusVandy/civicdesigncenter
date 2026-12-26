@@ -205,6 +205,13 @@ export function windowGlow(season = 1): number {
   return WINDOW_GLOW[index] ?? WINDOW_GLOW[0];
 }
 
+// The same after dark: `night` is 0 by day and 1 at midnight (nightGlow in
+// daylight.ts).
+export const NIGHT_WINDOW_GLOW = 0.9;
+export function glowAfterDark(glow: number, night: number): number {
+  return glow + NIGHT_WINDOW_GLOW * night;
+}
+
 // How a home is built at each level, so an upgrade shows (the ★ on its
 // badge): timber-framed plaster, then brick with more storeys, then stone
 // with big glass windows and a metal roof.

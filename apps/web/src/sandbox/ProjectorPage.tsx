@@ -77,7 +77,7 @@ export function ProjectorPage() {
               season={state.season}
               finale={state.phase === "ended"}
               events={state.events.map((event) => event.kind)}
-              flood={latestFlood(events)}
+              flood={latestFlood(events, state.tick)}
               visit={visiting?.id ?? null}
               ambience={!muted}
               projects={state.projects}

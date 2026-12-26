@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GROWTH_MIN_HAPPINESS } from "@cs/idle";
 import {
+  Ambience,
   ambienceMix,
   BUILDING_SECONDS,
   buildingSites,
@@ -10,6 +11,7 @@ import {
   musicMix,
   NEAR_HEAR,
   placeSound,
+  startWhenAllowed,
   townHum,
   type Listener,
   type Soundscape,
@@ -149,5 +151,109 @@ describe("buildingSites", () => {
     ]);
     expect(buildingSites(seen, 21)).toEqual([[2, 2]]);
     expect(buildingSites(seen, 20 + BUILDING_SECONDS)).toEqual([]);
+  });
+});
+
+describe("starting and stopping the sound", () => {
+  // Whether the browser would let the page make sound right now.
+  let allowed = false;
+  let contexts: FakeContext[] = [];
+
+  // An audio node or parameter: any method works, chains, and does nothing.
+  const node = (): unknown =>
+    new Proxy(function () {}, {
+      get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : node()),
+      set: () => true,
+      apply: () => node(),
+    });
+
+  class FakeContext {
+    state = "suspended";
+    currentTime = 0;
+    sampleRate = 8;
+    destination = node();
+    createGain = node;
+    createOscillator = node;
+    createBiquadFilter = node;
+    createStereoPanner = node;
+    createBufferSource = node;
+    createBuffer = () => ({ getChannelData: () => new Float32Array(16) });
+    constructor() {
+      contexts.push(this);
+      if (allowed) this.state = "running";
+    }
+    // Like Chrome and Safari: a refused request just never settles.
+    resume() {
+      if (!allowed) return new Promise<void>(() => {});
+      this.state = "running";
+      return Promise.resolve();
+    }
+    suspend() {
+      this.state = "suspended";
+      return Promise.resolve();
+    }
+    close() {
+      this.state = "closed";
+      return Promise.resolve();
+    }
+  }
+
+  function setUp() {
+    vi.useFakeTimers();
+    vi.stubGlobal("AudioContext", FakeContext);
+    allowed = false;
+    contexts = [];
+    const engine = new Ambience();
+    engine.setOn(true);
+    return { engine, page: new EventTarget() };
+  }
+
+  // Fires one browser event, with sound allowed from then on or not.
+  async function fire(page: EventTarget, type: string, allow: boolean) {
+    allowed = allow;
+    page.dispatchEvent(new Event(type));
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("starts on a finger's tap, whose start doesn't allow sound yet", async () => {
+    const { engine, page } = setUp();
+    startWhenAllowed(engine, page, false);
+    await fire(page, "pointerdown", false);
+    await fire(page, "pointerup", true);
+    expect(contexts.map((c) => c.state)).toEqual(["running"]);
+    engine.dispose();
+  });
+
+  it("tries again on the next tap when the first try is refused", async () => {
+    const { engine, page } = setUp();
+    startWhenAllowed(engine, page, true);
+    expect(contexts.map((c) => c.state)).toEqual(["suspended"]);
+    await fire(page, "touchend", true);
+    expect(contexts.map((c) => c.state)).toEqual(["running"]);
+    // Once playing it stops listening, so a later tap can't restart it.
+    await contexts[0]!.suspend();
+    await fire(page, "click", true);
+    expect(contexts[0]!.state).toBe("suspended");
+    engine.dispose();
+  });
+
+  it("pauses while muted, plays again after, and closes with the map", async () => {
+    const { engine, page } = setUp();
+    allowed = true;
+    startWhenAllowed(engine, page, true);
+    engine.setOn(false);
+    vi.advanceTimersByTime(2000);
+    expect(contexts[0]!.state).toBe("suspended");
+    engine.setOn(true);
+    expect(contexts[0]!.state).toBe("running");
+    engine.dispose();
+    expect(contexts.map((c) => c.state)).toEqual(["closed"]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

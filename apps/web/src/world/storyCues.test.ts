@@ -14,6 +14,7 @@ import {
   smogLevel,
   sootLevel,
   styleFor,
+  glowAfterDark,
   tone,
   variantOf,
   windowGlow,
@@ -223,5 +224,13 @@ describe("look", () => {
     expect(windowGlow(4)).toBeGreaterThan(windowGlow(1));
     expect(windowGlow(5)).toBe(windowGlow(1));
     expect(windowGlow(undefined)).toBe(windowGlow(1));
+  });
+
+  it("glows windows at midnight brighter than on any season's day", () => {
+    const seasons = [1, 2, 3, 4].map((season) => windowGlow(season));
+    for (const glow of seasons) {
+      expect(glowAfterDark(glow, 0)).toBe(glow);
+      expect(glowAfterDark(glow, 1)).toBeGreaterThan(Math.max(...seasons));
+    }
   });
 });

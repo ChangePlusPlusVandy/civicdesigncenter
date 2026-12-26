@@ -94,11 +94,15 @@ export function buildNavGrid(
   return { plot, cols, rows, walkable, open, doors };
 }
 
-// A node's position in grid (tile) coordinates.
+// A node's position in grid (tile) coordinates. The separate halves are for
+// code that runs every frame, so it makes no garbage.
+const nodeX = (grid: NavGrid, node: number) =>
+  grid.plot.x + (node % grid.cols) / 2;
+const nodeY = (grid: NavGrid, node: number) =>
+  grid.plot.y + Math.floor(node / grid.cols) / 2;
+
 export function nodePoint(grid: NavGrid, node: number): [number, number] {
-  const c = node % grid.cols;
-  const r = Math.floor(node / grid.cols);
-  return [grid.plot.x - 0.5 + (c + 1) / 2, grid.plot.y - 0.5 + (r + 1) / 2];
+  return [nodeX(grid, node), nodeY(grid, node)];
 }
 
 // The walkable node closest to a point, or -1 if none is.
@@ -360,8 +364,8 @@ export function stepWalker(
   }
 
   // What's left of the walk: to the next node, then 0.5 a node after it.
-  const [nx, ny] = nodePoint(grid, w.path[w.next]!);
-  const toNext = Math.hypot(nx - w.x, ny - w.y);
+  const at = w.path[w.next]!;
+  const toNext = Math.hypot(nodeX(grid, at) - w.x, nodeY(grid, at) - w.y);
   const left = toNext + (w.path.length - 1 - w.next) * 0.5;
   // Never faster than it could still stop in, so it eases to a halt.
   const goal = Math.min(WALK.speed, Math.sqrt(2 * WALK.accel * left));
@@ -371,7 +375,8 @@ export function stepWalker(
   let travel = Math.max(w.speed, 0.02) * dt;
 
   while (travel > 0 && w.state === "walk") {
-    const [tx, ty] = nodePoint(grid, w.path[w.next]!);
+    const tx = nodeX(grid, w.path[w.next]!);
+    const ty = nodeY(grid, w.path[w.next]!);
     const dx = tx - w.x;
     const dy = ty - w.y;
     const d = Math.hypot(dx, dy);
@@ -543,4 +548,75 @@ export function pathWear(grid: NavGrid, stops: readonly Stop[]): Wear[] {
     b: key % size,
     amount: n / most,
   }));
+}
+
+// One city's streets and what moves along them.
+export interface Streets {
+  // What stood where when `grid` was laid, and which buildings `wear`
+  // counted.
+  layout: string;
+  visited: string;
+  grid: NavGrid;
+  stops: Stop[];
+  walkers: Walker[];
+  carts: Walker[];
+  wear: Wear[];
+}
+
+const layoutOf = (buildings: readonly Stop[]) =>
+  buildings.map((b) => `${b.id}:${b.x},${b.y}`).join("|");
+const visitedOf = (stops: readonly Stop[]) => stops.map((s) => s.id).join("|");
+
+export function layStreets(
+  map: GameMap,
+  plot: Plot,
+  buildings: readonly Stop[],
+): Streets {
+  const grid = buildNavGrid(map, plot, buildings);
+  const stops = destinations(buildings);
+  return {
+    layout: layoutOf(buildings),
+    visited: visitedOf(stops),
+    grid,
+    stops,
+    walkers: [],
+    carts: [],
+    wear: pathWear(grid, stops),
+  };
+}
+
+// Brings a city's streets up to date. Only a building that goes up or comes
+// down changes where people can walk, so only then do walkers and carts find
+// a new way; a building that stops or starts leaves them be.
+export function updateStreets(
+  streets: Streets,
+  map: GameMap,
+  buildings: readonly Stop[],
+) {
+  // Output changes every tick, so the stops are always fresh.
+  const stops = destinations(buildings);
+  const layout = layoutOf(buildings);
+  const visited = visitedOf(stops);
+  const relaid = layout !== streets.layout;
+  const rewear = relaid || visited !== streets.visited;
+  streets.stops = stops;
+  streets.layout = layout;
+  streets.visited = visited;
+  if (relaid) {
+    streets.grid = buildNavGrid(map, streets.grid.plot, buildings);
+    for (const w of streets.walkers) replan(w, streets.grid, stops);
+    for (const cart of streets.carts) replan(cart, streets.grid, stops);
+    clearArrived(streets.carts);
+  }
+  if (rewear) streets.wear = pathWear(streets.grid, stops);
+}
+
+// Takes away carts that have arrived and unloaded, or have no way left. In
+// place, because it runs every frame.
+export function clearArrived(carts: Walker[]) {
+  let kept = 0;
+  for (const cart of carts) {
+    if (cart.state === "walk") carts[kept++] = cart;
+  }
+  carts.length = kept;
 }

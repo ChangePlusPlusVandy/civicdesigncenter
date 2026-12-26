@@ -6,14 +6,15 @@ import {
   Ambience,
   ambienceMix,
   buildingSites,
+  startWhenAllowed,
   storedMute,
   type Listener,
   type Point,
   type Soundscape,
 } from "./ambience";
 import { Birds } from "./Birds";
-import { lifeTier } from "./boids";
 import { Crowds } from "./Crowds";
+import { useQuality } from "./quality";
 import { MapContext, MotionContext, toWorld } from "./scene";
 
 export interface WorldLifeProps {
@@ -40,7 +41,7 @@ export function WorldLife({
   ambience,
 }: WorldLifeProps) {
   const animate = useContext(MotionContext);
-  const [tier] = useState(() => lifeTier());
+  const tier = useQuality() === "low" ? "low" : "high";
   return (
     <>
       {animate ? <Birds commons={commons} tier={tier} /> : null}
@@ -137,23 +138,12 @@ function SoundOfThePlace({
   useEffect(() => {
     const play = on && !storedMute();
     engine.setOn(play);
-    if (!play || engine.started) return;
-    if (navigator.userActivation?.hasBeenActive) {
-      engine.start();
-      return;
-    }
-    const begin = () => {
-      engine.start();
-      engine.setOn(true);
-      stop();
-    };
-    const stop = () => {
-      window.removeEventListener("pointerdown", begin);
-      window.removeEventListener("keydown", begin);
-    };
-    window.addEventListener("pointerdown", begin);
-    window.addEventListener("keydown", begin);
-    return stop;
+    if (!play) return;
+    return startWhenAllowed(
+      engine,
+      window,
+      navigator.userActivation?.hasBeenActive ?? false,
+    );
   }, [engine, on]);
 
   useEffect(() => {

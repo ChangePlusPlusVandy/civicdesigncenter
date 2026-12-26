@@ -1,5 +1,5 @@
 // Light from inside the city's homes. Every lit window shares one material,
-// so the season's glow (setWindowGlow) is a single uniform change, not a
+// so the season's and night's glow (setWindowGlow) is a single uniform change, not a
 // change to hundreds of meshes.
 
 import { MeshStandardMaterial } from "three";
@@ -22,8 +22,4 @@ export const litWindow = new MeshStandardMaterial({
 
 export function setWindowGlow(intensity: number): void {
   litWindow.emissiveIntensity = intensity;
-}
-
-export function getWindowGlow(): number {
-  return litWindow.emissiveIntensity;
 }

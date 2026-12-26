@@ -1,3 +1,4 @@
+import { Color } from "three";
 import { describe, expect, it } from "vitest";
 import { SEASON_LIGHTS } from "./cinematic";
 import {
@@ -9,8 +10,9 @@ import {
   RAIN_SECONDS,
   rainAfter,
   droughtHeat,
+  toneMapped,
 } from "./daylight";
-import { latestFlood } from "./flood";
+import { FLOOD_NEWS_TICKS, latestFlood } from "./flood";
 
 const clear = { rain: 0, heat: 0 };
 const spring = lookOf(SEASON_LIGHTS[0]!);
@@ -73,21 +75,35 @@ describe("weather", () => {
   });
 
   it("finds the latest flood in the event feed", () => {
-    const flood = (seq: number) => ({
+    const flood = (seq: number, tick = 100) => ({
       seq,
+      tick,
       type: "event.triggered",
       payload: { kind: "flood" },
     });
     const drought = {
       seq: 9,
+      tick: 100,
       type: "event.triggered",
       payload: { kind: "drought" },
     };
-    expect(latestFlood([])).toBe(0);
-    expect(latestFlood([drought])).toBe(0);
-    expect(
-      latestFlood([flood(3), drought, flood(7), { seq: 8, type: "x" }]),
-    ).toBe(7);
+    const other = { seq: 8, tick: 100, type: "x" };
+    expect(latestFlood([], 100)).toBe(0);
+    expect(latestFlood([drought], 100)).toBe(0);
+    expect(latestFlood([flood(3), drought, flood(7), other], 101)).toBe(7);
+  });
+
+  it("doesn't rain for an old flood when a page opens days later", () => {
+    const feed = [
+      {
+        seq: 7,
+        tick: 100,
+        type: "event.triggered",
+        payload: { kind: "flood" },
+      },
+    ];
+    expect(latestFlood(feed, 100 + FLOOD_NEWS_TICKS)).toBe(7);
+    expect(latestFlood(feed, 101 + FLOOD_NEWS_TICKS)).toBe(0);
   });
 
   it("lets a flood's rain fall for a while, then clear", () => {
@@ -112,5 +128,14 @@ describe("weather", () => {
       { rain: 0, heat: 1 },
     );
     expect(heat.fog.r).toBeGreaterThan(heat.fog.b);
+  });
+});
+
+describe("toneMapped", () => {
+  it("matches what the GPU's tone mapping makes of the first season's haze", () => {
+    // Read off a frame drawn with post-processing at the map's exposure.
+    const haze = toneMapped(new Color("#e4ede7"), 1.1);
+    expect(haze.getHexString()).toBe("dde0de");
+    expect(toneMapped(new Color("#000000"), 1.1).getHexString()).toBe("000000");
   });
 });

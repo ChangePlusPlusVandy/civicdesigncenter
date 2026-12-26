@@ -4,7 +4,6 @@ import {
   BOIDS,
   birdsFor,
   createFlock,
-  lifeTier,
   mulberry32,
   stepFlock,
   type FlockBounds,
@@ -40,13 +39,25 @@ describe("stepFlock", () => {
     expect(Array.from(a.vz)).toEqual(Array.from(b.vz));
   });
 
-  it("keeps every bird near its woods and between the heights", () => {
-    const flock = snapshot(9, 60, 1 / 30);
-    for (let i = 0; i < flock.size; i++) {
-      const r = Math.hypot(flock.px[i]! - bounds.x, flock.pz[i]! - bounds.z);
-      expect(r).toBeLessThan(bounds.radius + 1.5);
-      expect(flock.py[i]!).toBeGreaterThan(bounds.minY - 0.6);
-      expect(flock.py[i]!).toBeLessThan(bounds.maxY + 0.6);
+  it("keeps every bird over its woods and between the heights", () => {
+    // The smallest and largest circles Birds.tsx uses, at both tiers' sizes.
+    for (const radius of [1, 2.2]) {
+      for (const size of [BIRDS_PER_WOODS.low, BIRDS_PER_WOODS.high]) {
+        const flock = createFlock(size, { ...bounds, radius }, 9);
+        let farthest = 0;
+        for (let t = 0; t < 60; t += 1 / 30) {
+          stepFlock(flock, 1 / 30);
+          for (let i = 0; i < size; i++) {
+            farthest = Math.max(
+              farthest,
+              Math.hypot(flock.px[i]! - bounds.x, flock.pz[i]! - bounds.z),
+            );
+            expect(flock.py[i]!).toBeGreaterThan(bounds.minY - 0.6);
+            expect(flock.py[i]!).toBeLessThan(bounds.maxY + 0.6);
+          }
+        }
+        expect(farthest).toBeLessThan(radius * 1.25);
+      }
     }
   });
 
@@ -116,13 +127,5 @@ describe("birdsFor", () => {
     expect(birdsFor(80, true, "high")).toBe(0);
     expect(birdsFor(100, false, "low")).toBe(BIRDS_PER_WOODS.low);
     expect(birdsFor(140, false, "low")).toBe(BIRDS_PER_WOODS.low);
-  });
-});
-
-describe("lifeTier", () => {
-  it("gives weak or small devices the low tier", () => {
-    expect(lifeTier(8, 1080)).toBe("high");
-    expect(lifeTier(4, 1080)).toBe("low");
-    expect(lifeTier(8, 600)).toBe("low");
   });
 });
