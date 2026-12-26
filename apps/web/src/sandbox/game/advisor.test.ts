@@ -240,3 +240,22 @@ describe("advisor and the new systems", () => {
     );
   });
 });
+
+describe("advisor buttons", () => {
+  it("name the building in plain English", () => {
+    // Every home is full and houses are affordable.
+    const state = withCity(richCity(), { population: 6 });
+    const view = project(
+      state,
+      { kind: "player", cityId: "green", playerId: "p1", name: "Ana" },
+      1,
+      [],
+    );
+    if (!view.myCity) throw new Error("no city");
+    const labels = advise(view, view.myCity).map((tip) => tip.action?.label);
+    expect(labels).toContain("Build Houses");
+    expect(
+      labels.filter((label) => label?.startsWith("Build a Houses")),
+    ).toEqual([]);
+  });
+});

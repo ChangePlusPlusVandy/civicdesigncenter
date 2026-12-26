@@ -66,7 +66,12 @@ function canPlaceSomewhere(
 }
 
 function build(kind: BuildableKind): Tip["action"] {
-  return { label: `Build a ${BUILDINGS[kind].name}`, build: kind };
+  const { name, plural } = BUILDINGS[kind];
+  // "Build Houses", not "Build a Houses": a name that is already plural
+  // takes no "a".
+  const label =
+    name.toLowerCase() === plural ? `Build ${name}` : `Build a ${name}`;
+  return { label, build: kind };
 }
 
 // Below this share of its cap a stock is "running low": past half full it
