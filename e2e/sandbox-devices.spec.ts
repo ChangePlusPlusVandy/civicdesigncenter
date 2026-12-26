@@ -40,6 +40,9 @@ const DEVICES: Device[] = [
   { name: "chromebook-1280", width: 1280, height: 800, touch: false },
 ];
 
+// The devices CI plays through on every run.
+const IN_CI = new Set(["ipad-portrait", "chromebook-1366"]);
+
 // Apple's and Google's smallest comfortable touch target, in CSS px.
 const TOUCH_TARGET = 44;
 
@@ -359,6 +362,13 @@ test.describe("sandbox on classroom devices", () => {
     test(`plays on ${device.name} (${device.width}×${device.height})`, async ({
       browser,
     }, info) => {
+      // Each play-through takes about a minute on CI's software WebGL, so CI
+      // plays one iPad and one Chromebook; the rest run with E2E_DEVICES=1
+      // (npm run test:e2e:devices).
+      test.skip(
+        !!process.env.CI && !process.env.E2E_DEVICES && !IN_CI.has(device.name),
+        "slow; run npm run test:e2e:devices",
+      );
       // Up to four 3D maps drawn on the CPU (students, teacher, projector).
       test.slow();
       const name = device.name;
