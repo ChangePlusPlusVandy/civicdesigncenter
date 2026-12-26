@@ -175,6 +175,9 @@ test("main game screens", async ({ browser }) => {
 });
 
 test("the sandbox screens", async ({ browser }) => {
+  // The 3D map and axe at several sizes run past the 90 s limit on CI's
+  // software WebGL.
+  test.slow();
   const phone = await newPage(browser, PHONE);
   await phone.goto("/sandbox/join");
   await expect(phone.getByTestId("device-gate")).toBeVisible();
@@ -227,6 +230,8 @@ test("the sandbox screens", async ({ browser }) => {
   await expect(student.getByRole("tabpanel")).toHaveAccessibleName("City");
   // An existing building's details open from the keyboard (REQ-106, #159):
   // place a farm with the spot picker, then reach it from "Your buildings".
+  // Placing from the keyboard moves focus to the new building's details, and
+  // closing them brings it back to the building's row.
   await student.getByRole("tab", { name: "Build", exact: true }).click();
   // Following the advisor from a building's details goes to the spot picker,
   // not back to the row that opened them.
@@ -239,10 +244,18 @@ test("the sandbox screens", async ({ browser }) => {
   await expect(
     student.getByRole("button", { name: /^Town Hall, / }),
   ).not.toBeFocused();
+  // The advisor chose the Farm; choose it again from the list.
+  await student.keyboard.press("Escape");
+  await student.getByRole("button", { name: /^Farm\b/ }).focus();
+  await student.keyboard.press("Enter");
   await student
     .getByRole("button", { name: /^Build here/ })
     .first()
-    .click();
+    .focus();
+  await student.keyboard.press("Enter");
+  await expect(
+    student.getByRole("heading", { level: 2, name: /Farm/ }),
+  ).toBeFocused();
   await expect(
     student.getByRole("button", { name: /^Upgrade to level 2/ }),
   ).toBeVisible();
@@ -251,9 +264,10 @@ test("the sandbox screens", async ({ browser }) => {
     .getByRole("list", { name: "Your buildings" })
     .getByRole("button");
   await expect(rows).toHaveCount(2);
+  const farmRow = student.getByRole("button", { name: /^Farm, level 1, / });
+  await expect(farmRow).toBeFocused();
   await rows.first().focus();
   await student.keyboard.press("End");
-  const farmRow = student.getByRole("button", { name: /^Farm, level 1, / });
   await expect(farmRow).toBeFocused();
   await student.keyboard.press("Enter");
   await expect(

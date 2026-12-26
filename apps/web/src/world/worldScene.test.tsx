@@ -148,7 +148,7 @@ it("keeps the hover highlight above every hill", async () => {
 });
 
 // The game map's shadows are redrawn only when the world changes
-// (shadowsFollowMotion).
+// (StaticShadows).
 it("lets nothing that moves at a project's site or a moment cast a shadow", async () => {
   const site = (id: ProjectView["id"], i: number, done: boolean) =>
     ({

@@ -188,10 +188,13 @@ once per map.
 - **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
   cancels. The Build tab's spot picker is the keyboard path for placing a
   building (REQ-106): one button per spot on the city's plot, and a spot that
-  can't take the building gives the reason in its label. Below the
-  building list, **Your buildings** is the keyboard path to an existing
-  building: one row per building with its name, level, state (working,
-  stopped, needs workers) and spot. The list is one Tab stop; the arrow keys
+  can't take the building gives the reason in its label. Placing a building
+  from the panel opens its details with focus on their title; closing them
+  moves focus to the building's row in **Your buildings**, or to the list's
+  heading if the building is gone. Below the building list,
+  **Your buildings** is the keyboard path to an existing building: one row
+  per building with its name, level, state (working, stopped, needs workers)
+  and spot. The list is one Tab stop; the arrow keys
   move between rows and Home and End jump to the ends. A focused row outlines
   its building on the map. A row opens the same details as tapping the
   building (upgrade, start or stop, remove) and moves focus to their title;
@@ -346,10 +349,11 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
 - **Limited.** At most 3 stories per action or tick (the most important
   first: meetings, then the game starting, events, collapses, region health,
   projects, goals, the commons, the river, pollution, happiness, research,
-  city policies, resting, building, trades). The same story waits
-  90 days before it can run again. A city policy switched again in that time
-  changes its story in place, so the feed says what is true now. The game
-  keeps the newest 30.
+  city policies, resting, building, trades). The same story waits 90 days
+  before it can run again, even once it has dropped off the feed: the game
+  keeps the newest 30 stories and, apart from them, the day each story last
+  ran until its wait is over (`newsKeys`). A city policy switched again in
+  that time changes its story in place, so the feed says what is true now.
 - **On screen.** Students see a one-line strip at the bottom of the map
   with the newest headline; tapping it opens the 6 newest stories. The
   projector shows a large ticker that steps through the 5 newest stories
@@ -547,8 +551,8 @@ in `packages/idle/src/content.ts`.
   same way.
 - **Goals pay a reward (milestone rewards).** Reaching a goal pays its
   reward once, added like income (goods only up to storage). The City tab's
-  goal list shows the reward. The goal toast and `goal.achieved` give what
-  was added, and the toast says when storage was full.
+  goal list shows the full reward. The goal toast and `goal.achieved` give
+  what was added, and the toast says when storage was full.
 
   | Goal           | Reward           |
   | -------------- | ---------------- |
@@ -790,8 +794,10 @@ taking turns between the two, and each stays for 20 ticks (40 seconds at
 - The schedule comes from the tick, so it is the same on every device and
   replays exactly. The server checks a tap (`tapMoment`) against the moment
   showing now; a late, repeated or made-up tap is refused with `NOT_FOUND`.
-  One tap per moment for the whole team. Storage still holds at most 150 of a
-  good, so a nearly full city gains less, and the log records what it gained.
+  One tap per moment for the whole team. Food from a moment stops at the
+  storage cap; a tap that would add nothing is refused with `STORAGE_FULL`
+  and the moment stays to tap until it goes. `moment.claimed` logs what was
+  really added.
 - A moment shows on the city's home land, on a cell without a building when
   there is one, as a small model with a bobbing marker, and as a button beside
   the map with the time left, so it works with a keyboard or screen reader. A

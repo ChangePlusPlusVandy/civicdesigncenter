@@ -287,6 +287,41 @@ describe("milestone rewards", () => {
     for (const event of checked.events)
       expect(catalogProblem(event, "accepted")).toBeNull();
   });
+
+  // EVENTS §7.3: `reward` is the bundle paid, not the goal's full reward.
+  it("logs only the part of the reward that fit in storage", () => {
+    const state = withGreen(running(), {
+      goods: { food: 148, wood: 20, clay: 10, copper: 0 },
+      buildings: [...city(running()).buildings, farm(0)],
+    });
+    const checked = checkGoals(city(state));
+    const goal = checked.events.find((e) => e.type === "goal.achieved");
+    expect(goal?.payload).toEqual({ goal: "first-farm", reward: { food: 2 } });
+    expect(catalogProblem(goal!, "accepted")).toBeNull();
+  });
+
+  it("logs part of a unit when storage held a part", () => {
+    const state = withGreen(running(), {
+      goods: { food: 147.5, wood: 20, clay: 10, copper: 0 },
+      buildings: [...city(running()).buildings, farm(0)],
+    });
+    const goal = checkGoals(city(state)).events[0]!;
+    expect(goal.payload).toEqual({ goal: "first-farm", reward: { food: 2.5 } });
+    expect(catalogProblem(goal, "accepted")).toBeNull();
+  });
+
+  it("still reaches the goal when storage is full, paying nothing", () => {
+    const state = withGreen(running(), {
+      goods: { food: STORAGE_CAP, wood: 20, clay: 10, copper: 0 },
+      buildings: [...city(running()).buildings, farm(0)],
+    });
+    const checked = checkGoals(city(state));
+    expect(checked.city.goals).toContain("first-farm");
+    expect(checked.events[0]?.payload).toEqual({
+      goal: "first-farm",
+      reward: {},
+    });
+  });
 });
 
 // The intent a student sends: every farm at the level they see now.

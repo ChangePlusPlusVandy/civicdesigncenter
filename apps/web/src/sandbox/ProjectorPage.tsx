@@ -8,7 +8,7 @@ import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
-import { isMuted, setMuted } from "@/lib/sound";
+import { isMuted, setMuted, unlockOnGesture } from "@/lib/sound";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
 import { ProjectCard } from "@/sandbox/game/ProjectCard";
@@ -38,6 +38,10 @@ export function ProjectorPage() {
   // Whether this page saw the game before it ended (for the finale's fanfare).
   const [sawPlay, setSawPlay] = useState(false);
   const [muted, setMutedState] = useState(isMuted);
+  // Browsers hold sound until the page is clicked, tapped or typed on. Any
+  // gesture on the projector allows its stings, as on the main game's
+  // projector (REQ-038).
+  useEffect(() => unlockOnGesture(window), []);
   useEffect(() => {
     if (state && state.phase !== "ended") setSawPlay(true);
   }, [state]);

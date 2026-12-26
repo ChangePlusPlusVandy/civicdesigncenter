@@ -191,6 +191,9 @@ export class GameRoom {
   // and message. A closed game says so whatever the name is. Names never go
   // into the log (EVT-008).
   join(rawName: string): { player: Player; token: string } | Refusal {
+    // Closed first: a locked, full or ended game says so before it looks at
+    // the name, so its refusals can't be used to test which names are in the
+    // class (ARCH-099, ARCH-100).
     const closed = this.closedToJoins();
     if (closed) return this.refuseJoin(closed);
     const checked = this.checkName(rawName);

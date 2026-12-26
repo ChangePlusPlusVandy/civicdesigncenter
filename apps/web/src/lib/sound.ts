@@ -144,23 +144,38 @@ export function play(sound: Sound): void {
 }
 
 // A page with no controls, like the projector, still gets clicked or typed
-// on at the start. Starting audio inside that first gesture lets later sounds
-// play straight away, in browsers that only allow audio during one. On a touch
-// screen the start of a tap does not count and its end does, so it listens
-// until audio runs. Returns a function that stops listening.
+// on at the start. Starting audio inside a gesture lets later sounds play
+// straight away, in browsers that only allow audio during one. iPad Safari
+// only counts the end of a touch (pointerup, touchend, click) or a key as
+// such a gesture, not pointerdown. Listening goes on until audio is running,
+// so a tap while muted, or one the browser did not accept, does not use up
+// the chance. Returns a function that stops listening.
 export function unlockOnGesture(target: EventTarget): () => void {
-  const events = ["pointerdown", "pointerup", "click", "keydown"];
+  const events = ["pointerup", "touchend", "click", "keydown"];
+  let listening = true;
   const stop = () => {
+    listening = false;
     for (const event of events) target.removeEventListener(event, unlock);
   };
   function unlock() {
-    if (mutedNow || typeof AudioContext === "undefined") return stop();
+    if (!listening) return;
+    if (mutedNow || typeof AudioContext === "undefined") return;
     try {
       context ??= new AudioContext();
-      if (context.state === "running") return stop();
-      context.resume().then(stop, () => {});
+      const audio = context;
+      if (audio.state === "running") {
+        stop();
+        return;
+      }
+      audio.resume().then(
+        () => {
+          if (audio.state === "running") stop();
+        },
+        () => {},
+      );
     } catch {
-      stop(); // No audio on this device.
+      // No audio on this device.
+      stop();
     }
   }
   for (const event of events) target.addEventListener(event, unlock);

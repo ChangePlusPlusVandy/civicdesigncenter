@@ -233,6 +233,26 @@ export function applyBundle(
   return { ...city, coins, goods };
 }
 
+// Adds a reward to the city and returns what was really added: goods stop
+// at the storage cap, so part or all of a reward may not fit. Amounts that
+// added nothing are left out of `paid`.
+export function payBundle(
+  city: CityState,
+  bundle: Bundle,
+): { city: CityState; paid: Bundle } {
+  const after = applyBundle(city, bundle, 1);
+  const paid: Bundle = {};
+  for (const [key, amount] of Object.entries(bundle)) {
+    if (!amount) continue;
+    const added =
+      key === "coins"
+        ? round3(after.coins - city.coins)
+        : round3(after.goods[key as Good] - city.goods[key as Good]);
+    if (added > 0) paid[key as keyof Bundle] = added;
+  }
+  return { city: after, paid };
+}
+
 // True if the value is a set of non-negative whole amounts of coins and goods.
 export function isBundle(value: unknown): value is Bundle {
   if (typeof value !== "object" || value === null) return false;

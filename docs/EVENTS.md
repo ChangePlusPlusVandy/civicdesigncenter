@@ -301,8 +301,9 @@ added `building.upgraded_all` and the `reward` on `goal.achieved`).
 
 Payload ids (`playerId`, `buildingId`, `offerId`) are strings from the game
 state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.
-The `reward` of `moment.claimed` is what the city gained: a decimal when its
-storage was nearly full.
+A paid bundle is what a reward really added: goods stop at the storage cap,
+so its amounts are numbers ≥ 0, may hold part of a unit, and leave out what
+added nothing.
 
 | `type`                   | Actor           | Emitted when                                    | Payload                                                                                          |
 | ------------------------ | --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -333,12 +334,12 @@ storage was nearly full.
 | `event.triggered`        | teacher         | Teacher sets off a drought, festival or flood   | `kind`, `cities` (flooded city ids; flood only)                                                  |
 | `commons.collapsed`      | system          | The river or a woods runs nearly empty          | `commons` (`river`, `westWoods`, `eastWoods`)                                                    |
 | `commons.recovered`      | system          | A collapsed commons regrows enough              | `commons`                                                                                        |
-| `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id), `reward` (what fit in storage, maybe not whole; absent before version 2)       |
+| `goal.achieved`          | player, system  | A city reaches a goal                           | `goal` (goal id), `reward` (paid bundle; absent before version 2)                                |
 | `reflection.submitted`   | player          | A student answers the season question           | `season`, `text` (1–400 characters)                                                              |
 | `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)                              |
 | `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                                                |
 | `land.unlocked`          | player, system  | A city's next field of land opens               | `field` (1 or 2), `reason` (`people` or `bought`), `cost` (coins; 0 if grown)                    |
-| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (gained)                            |
+| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (paid bundle)                       |
 | `research.started`       | player          | A city starts studying an idea                  | `researchId`, `cost` (coins), `doneTick`                                                         |
 | `research.completed`     | system          | A study's time is up and the idea is learned    | `researchId`                                                                                     |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                                         |
@@ -371,7 +372,7 @@ here once.
 | `contribute`    | player  | `project.contributed`, and `project.completed` when it pays the end |
 | `research`      | player  | `research.started`                                                  |
 | `buyLand`       | player  | `land.unlocked` (`reason` `bought`)                                 |
-| `tapMoment`     | player  | `moment.claimed`                                                    |
+| `tapMoment`     | player  | `moment.claimed`; refused with `STORAGE_FULL` when it adds nothing  |
 | `start`         | teacher | `game.started`                                                      |
 | `pause`         | teacher | `phase.advanced`                                                    |
 | `resume`        | teacher | `phase.advanced`                                                    |

@@ -1,8 +1,7 @@
 // Buying the next field of land early, and tapping a moment on the map
 // (docs/IDLE-PROTOTYPE.md §Land and §Moments).
 
-import type { Bundle } from "./content.ts";
-import { applyBundle, mapOf, round3 } from "./economy.ts";
+import { applyBundle, mapOf, payBundle } from "./economy.ts";
 import { nextField } from "./land.ts";
 import { MOMENTS, momentFor } from "./moments.ts";
 import type { CityState, IdleState, ReduceResult } from "./types.ts";
@@ -58,7 +57,8 @@ export function buyLand(
 }
 
 // Takes the bonus of the moment showing for the city, if `startTick` names
-// it and nobody on the team has tapped it yet.
+// it and nobody on the team has tapped it yet. A bonus that would add
+// nothing (storage full) is refused, so the moment stays to tap later.
 export function tapMoment(
   state: IdleState,
   city: CityState,
@@ -71,24 +71,32 @@ export function tapMoment(
       error: { code: "NOT_FOUND", message: "That moment has passed." },
     };
   }
-  const offered = MOMENTS[moment.kind].reward;
-  const paid = applyBundle(city, offered, 1);
-  // Storage may hold less than was offered; the log says what was gained.
-  const reward: Bundle = {};
-  if (offered.coins) reward.coins = round3(paid.coins - city.coins);
-  if (offered.food) reward.food = round3(paid.goods.food - city.goods.food);
+  const { city: rewarded, paid } = payBundle(city, MOMENTS[moment.kind].reward);
+  if (Object.keys(paid).length === 0) {
+    return {
+      ok: false,
+      error: {
+        code: "STORAGE_FULL",
+        message: "Your storage is full. Use or sell some, then tap again.",
+      },
+    };
+  }
   return {
     ok: true,
     state: {
       ...state,
-      cities: { ...state.cities, [city.id]: paid },
+      cities: { ...state.cities, [city.id]: rewarded },
       moments: { ...state.moments, [city.id]: moment.startTick },
     },
     events: [
       {
         type: "moment.claimed",
         city: city.id,
-        payload: { kind: moment.kind, startTick: moment.startTick, reward },
+        payload: {
+          kind: moment.kind,
+          startTick: moment.startTick,
+          reward: paid,
+        },
       },
     ],
   };

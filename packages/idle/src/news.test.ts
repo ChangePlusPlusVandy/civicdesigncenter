@@ -10,7 +10,7 @@ import { CITY_POLICY_IDS } from "./policies.ts";
 import { PROJECTS } from "./projects.ts";
 import { RESEARCH_IDS } from "./research.ts";
 import type { CityId } from "./map.ts";
-import { NEWS, writeNews, type NewsItem } from "./news.ts";
+import { NEWS, addNews, writeNews, type NewsItem } from "./news.ts";
 import { project, type RosterEntry } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
 import type {
@@ -357,6 +357,53 @@ describe("the Town Crier", () => {
     expect(
       writeNews({ ...later, tick: much.tick - 1 }, much, []).map((n) => n.key),
     ).toContain("river-dirty:10");
+  });
+
+  // The feed keeps the newest 30, so the wait can't rely on it alone.
+  it("waits out the cooldown even after the story drops off the feed", () => {
+    const from = { ...running("classic"), tick: 10 };
+    const dirty = (state: IdleState, tick: number, pollution: number) => ({
+      ...state,
+      tick,
+      commons: {
+        ...state.commons,
+        river: { ...state.commons.river, pollution },
+      },
+    });
+    let state = addNews(from, dirty(from, 11, 12), []);
+    expect(state.news?.map((n) => n.key)).toContain("river-dirty:10");
+    // 31 other stories within the wait push it off the feed.
+    for (let i = 0; i < NEWS.keep + 1; i++) {
+      const other: NewsItem = {
+        id: `x${i}`,
+        key: `other:${i}`,
+        topic: "river",
+        tone: "info",
+        headline: "Something else",
+        why: "Another story.",
+        tick: 12 + i,
+        season: state.season,
+      };
+      state = {
+        ...state,
+        tick: 12 + i,
+        news: [...(state.news ?? []), other].slice(-NEWS.keep),
+      };
+    }
+    expect(state.news?.map((n) => n.key)).not.toContain("river-dirty:10");
+    // The river clears and dirties again inside the wait: no repeat.
+    const clean = dirty(state, 60, 4);
+    const again = dirty(clean, 61, 12);
+    expect(writeNews(clean, again, []).map((n) => n.key)).not.toContain(
+      "river-dirty:10",
+    );
+    // After the wait it may run again, and old keys are pruned.
+    const late = dirty(clean, 11 + NEWS.cooldown, 12);
+    const rerun = addNews({ ...clean, tick: late.tick - 1 }, late, []);
+    expect(rerun.news?.map((n) => n.key)).toContain("river-dirty:10");
+    for (const tick of Object.values(rerun.newsKeys ?? {}))
+      expect(late.tick - tick).toBeLessThan(NEWS.cooldown);
+    expect(rerun.newsKeys?.["river-dirty:10"]).toBe(late.tick);
   });
 });
 

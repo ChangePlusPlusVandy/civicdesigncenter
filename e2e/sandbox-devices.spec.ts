@@ -40,6 +40,9 @@ const DEVICES: Device[] = [
   { name: "chromebook-1280", width: 1280, height: 800, touch: false },
 ];
 
+// The devices CI plays through on every run.
+const IN_CI = new Set(["ipad-portrait", "chromebook-1366"]);
+
 // Apple's and Google's smallest comfortable touch target, in CSS px.
 const TOUCH_TARGET = 44;
 
@@ -214,6 +217,13 @@ async function press(locator: Locator, device: Device) {
   else await locator.click();
 }
 
+// Raw touch events go through Chromium's DevTools protocol, which other
+// engines don't have; there the drag, pinch and swipe checks are skipped and
+// every other check still runs.
+function canSendTouches(page: Page): boolean {
+  return page.context().browser()?.browserType().name() === "chromium";
+}
+
 // Touch gestures sent as real touch events (Input.dispatchTouchEvent).
 async function touchGesture(
   page: Page,
@@ -357,6 +367,13 @@ test.describe("sandbox on classroom devices", () => {
     test(`plays on ${device.name} (${device.width}×${device.height})`, async ({
       browser,
     }, info) => {
+      // Each play-through takes about a minute on CI's software WebGL, so CI
+      // plays one iPad and one Chromebook; the rest run with E2E_DEVICES=1
+      // (npm run test:e2e:devices).
+      test.skip(
+        !!process.env.CI && !process.env.E2E_DEVICES && !IN_CI.has(device.name),
+        "slow; run npm run test:e2e:devices",
+      );
       // Up to four 3D maps drawn on the CPU (students, teacher, projector).
       test.slow();
       const name = device.name;
@@ -412,7 +429,7 @@ test.describe("sandbox on classroom devices", () => {
             `${name} console map lets the page scroll`,
           )
           .toBe("pan-y");
-        if (box && box.y < device.height - 40) {
+        if (box && box.y < device.height - 40 && canSendTouches(teacher)) {
           const x = box.x + box.width / 2;
           const y = Math.min(box.y + box.height / 2, device.height - 20);
           await touchGesture(teacher, [
@@ -453,7 +470,7 @@ test.describe("sandbox on classroom devices", () => {
       await expectTouchTargets(ana, device, `${name} play, build tab`);
       await shot(ana, info, `${name}-play-build`);
 
-      if (device.touch) {
+      if (device.touch && canSendTouches(ana)) {
         const box = await canvas.boundingBox();
         if (box) {
           const cx = box.x + box.width / 2;

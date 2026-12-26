@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { KeyboardEvent } from "react";
 import { createGame, getMap, project, type Building } from "@cs/idle";
-import { describeBuilding, moveRow, returnIndex } from "../myBuildings";
+import { describeBuilding, moveRow, returnIndex, spotAt } from "../myBuildings";
 import { MyBuildings } from "./MyBuildings";
 
 // The green city on the classic map, with buildings put on its plot.
@@ -94,6 +94,26 @@ describe("returnIndex", () => {
     expect(returnIndex(list, { id: "gone", index: 1 })).toBe(1);
     expect(returnIndex(list, { id: "gone", index: 3 })).toBe(2);
     expect(returnIndex([], { id: "gone", index: 0 })).toBe(-1);
+  });
+});
+
+// Placing a building from the spot picker opens its details; closing them
+// returns focus to its row (REQ-106).
+describe("spotAt", () => {
+  const list = [
+    { id: "a", x: 1, y: 1 },
+    { id: "b", x: 2, y: 1 },
+  ];
+
+  it("finds the row of the building just placed", () => {
+    const spot = spotAt(list, { x: 2, y: 1 });
+    expect(spot).toEqual({ id: "b", index: 1 });
+    expect(returnIndex(list, spot)).toBe(1);
+  });
+
+  it("points at the heading when nothing stands there any more", () => {
+    const spot = spotAt(list, { x: 5, y: 5 });
+    expect(returnIndex(list, spot)).toBe(-1);
   });
 });
 

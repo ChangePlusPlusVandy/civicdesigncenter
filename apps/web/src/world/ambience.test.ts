@@ -11,8 +11,8 @@ import {
   musicMix,
   NEAR_HEAR,
   placeSound,
-  startWhenAllowed,
   townHum,
+  untilAudioRuns,
   type Listener,
   type Soundscape,
 } from "./ambience";
@@ -154,7 +154,7 @@ describe("buildingSites", () => {
   });
 });
 
-describe("starting and stopping the sound", () => {
+describe("pausing and stopping the sound", () => {
   // Whether the browser would let the page make sound right now.
   let allowed = false;
   let contexts: FakeContext[] = [];
@@ -205,15 +205,7 @@ describe("starting and stopping the sound", () => {
     contexts = [];
     const engine = new Ambience();
     engine.setOn(true);
-    return { engine, page: new EventTarget() };
-  }
-
-  // Fires one browser event, with sound allowed from then on or not.
-  async function fire(page: EventTarget, type: string, allow: boolean) {
-    allowed = allow;
-    page.dispatchEvent(new Event(type));
-    await Promise.resolve();
-    await Promise.resolve();
+    return engine;
   }
 
   afterEach(() => {
@@ -221,32 +213,10 @@ describe("starting and stopping the sound", () => {
     vi.unstubAllGlobals();
   });
 
-  it("starts on a finger's tap, whose start doesn't allow sound yet", async () => {
-    const { engine, page } = setUp();
-    startWhenAllowed(engine, page, false);
-    await fire(page, "pointerdown", false);
-    await fire(page, "pointerup", true);
-    expect(contexts.map((c) => c.state)).toEqual(["running"]);
-    engine.dispose();
-  });
-
-  it("tries again on the next tap when the first try is refused", async () => {
-    const { engine, page } = setUp();
-    startWhenAllowed(engine, page, true);
-    expect(contexts.map((c) => c.state)).toEqual(["suspended"]);
-    await fire(page, "touchend", true);
-    expect(contexts.map((c) => c.state)).toEqual(["running"]);
-    // Once playing it stops listening, so a later tap can't restart it.
-    await contexts[0]!.suspend();
-    await fire(page, "click", true);
-    expect(contexts[0]!.state).toBe("suspended");
-    engine.dispose();
-  });
-
   it("pauses while muted, plays again after, and closes with the map", async () => {
-    const { engine, page } = setUp();
+    const engine = setUp();
     allowed = true;
-    startWhenAllowed(engine, page, true);
+    engine.start();
     engine.setOn(false);
     vi.advanceTimersByTime(2000);
     expect(contexts[0]!.state).toBe("suspended");
@@ -255,5 +225,46 @@ describe("starting and stopping the sound", () => {
     engine.dispose();
     expect(contexts.map((c) => c.state)).toEqual(["closed"]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// The soundscape must start on iPads too, where only the end of a touch or a
+// key press may start audio, and Safari can refuse one.
+describe("untilAudioRuns", () => {
+  it.each(["pointerup", "touchend", "click", "keydown"])(
+    "tries to start audio on %s",
+    (event) => {
+      const page = new EventTarget();
+      let tries = 0;
+      untilAudioRuns(page, () => (tries++, true));
+      page.dispatchEvent(new Event(event));
+      expect(tries).toBe(1);
+    },
+  );
+
+  it("ignores pointerdown, which iPad Safari does not count", () => {
+    const page = new EventTarget();
+    let tries = 0;
+    untilAudioRuns(page, () => (tries++, true));
+    page.dispatchEvent(new Event("pointerdown"));
+    expect(tries).toBe(0);
+  });
+
+  it("keeps trying until audio runs, then stops", () => {
+    const page = new EventTarget();
+    let tries = 0;
+    untilAudioRuns(page, () => ++tries >= 2);
+    page.dispatchEvent(new Event("click"));
+    page.dispatchEvent(new Event("touchend"));
+    page.dispatchEvent(new Event("keydown"));
+    expect(tries).toBe(2);
+  });
+
+  it("stops when the map goes away", () => {
+    const page = new EventTarget();
+    let tries = 0;
+    untilAudioRuns(page, () => (tries++, false))();
+    page.dispatchEvent(new Event("click"));
+    expect(tries).toBe(0);
   });
 });

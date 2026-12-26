@@ -106,11 +106,15 @@ function Appear({
 function DustPuff() {
   const parts = useRef<(Mesh | null)[]>([]);
   const start = useRef<number | null>(null);
+  // Frames can run before the re-render that removes the puff; the ref
+  // stops them from asking for it again and again.
+  const finished = useRef(false);
   const [done, setDone] = useState(false);
   useFrame(({ clock }) => {
-    if (done) return;
+    if (finished.current) return;
     const t = secondsSince(start, clock.elapsedTime);
     if (t >= PUFF_SECONDS) {
+      finished.current = true;
       setDone(true);
       return;
     }

@@ -183,6 +183,10 @@ export interface IdleState {
   // The Town Crier's newest stories, oldest first (news.ts). Missing in
   // games saved before the feed existed.
   news?: NewsItem[];
+  // The tick each story key last ran, for the repeat wait: `news` keeps
+  // only the newest stories, so a key can drop off it while still waiting.
+  // Keys whose wait is over are pruned. Missing in games saved before it.
+  newsKeys?: Record<string, number>;
   // Civic projects with at least one payment, in the order first paid.
   projects: ProjectState[];
   // Each city's research. A city that never studied has no entry.

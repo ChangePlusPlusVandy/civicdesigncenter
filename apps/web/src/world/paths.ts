@@ -10,6 +10,7 @@
 // while a building stands on it. The plot's outer edge, where the fence
 // runs, is left out.
 
+import { keepInPlace } from "./inPlace";
 import {
   BUILDINGS,
   type Building,
@@ -614,9 +615,5 @@ export function updateStreets(
 // Takes away carts that have arrived and unloaded, or have no way left. In
 // place, because it runs every frame.
 export function clearArrived(carts: Walker[]) {
-  let kept = 0;
-  for (const cart of carts) {
-    if (cart.state === "walk") carts[kept++] = cart;
-  }
-  carts.length = kept;
+  keepInPlace(carts, (cart) => cart.state === "walk");
 }
