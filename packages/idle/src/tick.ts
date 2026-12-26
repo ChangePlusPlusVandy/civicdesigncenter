@@ -305,12 +305,11 @@ export function runTick(state: IdleState): ReduceResult {
       { tick, health: regionHealth({ ...state, commons }) },
     ].slice(-HISTORY_LENGTH);
   }
+  // An offer lasts the same real time at any speed.
   let offers = state.offers;
+  const offerLife = TRADE.expiresAfterTicks * (state.speed ?? 1);
   for (const offer of state.offers) {
-    if (
-      offer.status !== "open" ||
-      tick - offer.createdTick < TRADE.expiresAfterTicks
-    )
+    if (offer.status !== "open" || tick - offer.createdTick < offerLife)
       continue;
     events.push({
       type: "trade.expired",

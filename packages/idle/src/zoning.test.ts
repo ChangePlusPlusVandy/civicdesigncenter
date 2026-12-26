@@ -6,6 +6,7 @@ import {
   ADJACENCY_HAPPINESS_CAP,
   COVERAGE,
   JOBLESS_LIMIT,
+  JOBLESS_PENALTY,
   type BuildingKind,
 } from "./content.ts";
 import { buildingRates, happinessFactors } from "./economy.ts";
@@ -257,5 +258,26 @@ describe("demand", () => {
       needs: ["homes", "jobs"],
       text: "Homes are full · 9 people have no job",
     });
+  });
+});
+
+describe("people need jobs", () => {
+  // Green City with this many people and only its hall (no jobs).
+  function jobless(people: number): IdleState {
+    const state = greenWith([]);
+    const green = state.cities.green as CityState;
+    return {
+      ...state,
+      cities: { ...state.cities, green: { ...green, population: people } },
+    };
+  }
+
+  it("costs more happiness the more people have no job, to a cap", () => {
+    expect(JOBLESS_PENALTY).toEqual({ base: 5, perExtra: 1, cap: 10 });
+    expect(factor(jobless(3), "People need jobs")).toBeUndefined();
+    expect(factor(jobless(4), "People need jobs")).toBe(-5);
+    expect(factor(jobless(6), "People need jobs")).toBe(-7);
+    expect(factor(jobless(9), "People need jobs")).toBe(-10);
+    expect(factor(jobless(20), "People need jobs")).toBe(-10);
   });
 });

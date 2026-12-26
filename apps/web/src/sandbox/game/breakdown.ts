@@ -189,7 +189,11 @@ function goodBreakdown(city: PrivateCity, good: Good): Breakdown {
     if (group.status === "ok") {
       adds.push({
         icon: BUILDINGS[group.kind].icon,
-        text: plural(group.kind, group.count),
+        // The hall grows food in its garden and wood in its woodlot.
+        text:
+          group.kind === "hall" && good === "wood"
+            ? "Town Hall woodlot"
+            : plural(group.kind, group.count),
         amount: made,
         notes: groupNotes(group),
       });

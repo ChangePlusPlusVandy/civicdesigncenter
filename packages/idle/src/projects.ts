@@ -57,7 +57,7 @@ export const PROJECTS: Record<ProjectId, ProjectDef> = {
     scope: "shared",
     blurb: "A tram that links every city, so fewer people drive.",
     effect: "Every city's pollution clears faster: 8% a day instead of 5%.",
-    cost: { coins: 900, wood: 80, clay: 60 },
+    cost: { coins: 600, wood: 60, clay: 40 },
   },
   "water-treatment": {
     name: "Water Treatment Plant",
@@ -66,7 +66,7 @@ export const PROJECTS: Record<ProjectId, ProjectDef> = {
     blurb: "Cleans the water before it goes back into the river.",
     effect:
       "The river cleans itself twice as fast, and farm runoff no longer reaches it.",
-    cost: { coins: 800, wood: 40, clay: 100 },
+    cost: { coins: 550, wood: 30, clay: 70 },
   },
 };
 

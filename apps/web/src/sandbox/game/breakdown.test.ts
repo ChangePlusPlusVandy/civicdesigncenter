@@ -116,6 +116,9 @@ describe("breakdownFor", () => {
     const city = view(busyCity());
     const food = breakdownFor("food", city, "running");
     expect(food.adds.map((line) => line.text)).toContain("Town Hall garden");
+    expect(
+      breakdownFor("wood", city, "running").adds.map((line) => line.text),
+    ).toContain("Town Hall woodlot");
     expect(food.adds.some((line) => /^\d Farms?$/.test(line.text))).toBe(true);
     expect(food.takes[0]?.text).toBe(`Eaten by ${city.population} people`);
     expect(food.takes[0]?.amount).toBeCloseTo(-city.population * 0.1, 3);

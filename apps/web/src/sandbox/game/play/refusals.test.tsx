@@ -102,7 +102,7 @@ describe("orders the game would refuse", () => {
     const game = view((city) => ({ ...city, coins: 3 }));
     for (const row of marketRows(game)) {
       expect(row.buy?.disabled).toBe(true);
-      expect(row.row).toMatch(/That costs \d+ coins\./);
+      expect(row.row).toMatch(/That costs \d+(\.5)? coins\./);
     }
   });
 

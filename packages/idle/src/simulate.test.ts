@@ -9,19 +9,26 @@ import {
   GOODS,
   type BuildableKind,
   type Bundle,
+  type EventKind,
+  type Good,
+  type PolicyId,
 } from "./content.ts";
 import {
   housing,
   mapOf,
+  marketProblem,
+  offerProblem,
   regionHealth,
   placementProblem,
+  takeProblem,
+  upgradeAllPlan,
   upgradeCost,
   canAfford,
 } from "./economy.ts";
 import { landProblem, nextField } from "./land.ts";
 import { momentFor } from "./moments.ts";
 import { MAP_IDS, type CityId, type MapId } from "./map.ts";
-import type { CityPolicyId } from "./policies.ts";
+import { CITY_POLICY_IDS, type CityPolicyId } from "./policies.ts";
 import {
   PROJECT_MIN_PEOPLE,
   projectDone,
@@ -29,7 +36,12 @@ import {
   projectRemaining,
   type ProjectId,
 } from "./projects.ts";
-import { researchProblem, RESEARCH, type ResearchId } from "./research.ts";
+import {
+  RESEARCH_IDS,
+  researchProblem,
+  RESEARCH,
+  type ResearchId,
+} from "./research.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { CityState, GameEvent, IdleState, Intent } from "./types.ts";
 
@@ -186,6 +198,10 @@ const sharing =
     }
     const idea = studyNext(state, city, path, 20);
     if (idea) return idea;
+    // Upgrades homes and farms with the copper it holds (goal rewards); it
+    // never mines or buys copper.
+    const upgrade = upgradeFirst(city, ["house", "farm"]);
+    if (upgrade) return upgrade;
     // Saves up for the next idea before paying into projects.
     const next = nextIdea(state, city, path);
     const saving = next !== undefined && RESEARCH[next].tier <= saveFor;
@@ -236,6 +252,267 @@ const greedy: Strategy = (state, city) => {
   ]);
 };
 
+// A real class, modelled on the 10-student class playtest: two students per
+// city, each with a habit, acting now and then and choosing at random among
+// what their habit does (seeded, so every game replays exactly). Nobody
+// plans: a student builds what they fancy where it fits, taps the market,
+// offers odd trades and answers some offers. This is the class the
+// fairness and project targets are about; the sharing bots above are a
+// class that plays well.
+type Student = "greedy" | "builder" | "policy" | "projects" | "trader";
+// The playtest's pairs, city by city in slot order.
+const CLASS_PAIRS: readonly (readonly [Student, Student])[] = [
+  ["greedy", "builder"],
+  ["builder", "policy"],
+  ["policy", "projects"],
+  ["projects", "trader"],
+  ["trader", "greedy"],
+];
+// Seeded random numbers (mulberry32).
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// The playtest's Market tab amounts and the Civic tab's "Give" steps.
+const MARKET_AMOUNTS = [1, 5, 10];
+const GIFT_STEP = { coins: 50, goods: 10 };
+const TRADE_KEYS = ["coins", ...GOODS] as const;
+
+// `rotate` moves every pair one city on, so each map position gets each
+// pair of habits once in five games. `pace` is each student's chance of
+// acting in a tick: 0.2 is the playtest at ×4 (a student acts every 2 to 4
+// seconds and a tick is half a second).
+function classroom(seed: number, rotate = 0, pace = 0.2): Strategy {
+  const random = seeded(seed);
+  const pick = <T>(items: readonly T[]): T =>
+    items[Math.floor(random() * items.length)] as T;
+  const buildRandom = (
+    state: IdleState,
+    city: CityState,
+    kind: BuildableKind,
+  ): Intent | null => {
+    const map = mapOf(state);
+    const spots = map
+      .plotTiles(map.cityInfo(city.id))
+      .filter(({ x, y }) => placementProblem(map, city, kind, x, y) === null);
+    if (!spots.length) return null;
+    const { x, y } = pick(spots);
+    return { type: "build", payload: { kind, x, y } };
+  };
+  const tryBuild = (
+    state: IdleState,
+    city: CityState,
+    kinds: readonly BuildableKind[],
+  ) => buildRandom(state, city, pick(kinds));
+  const market = (state: IdleState, city: CityState): Intent | null => {
+    const amount = pick(MARKET_AMOUNTS);
+    const good = pick(GOODS);
+    const side = random() < 0.5 ? "sell" : "buy";
+    const freeTrade = state.policies.includes("free-trade");
+    if (marketProblem(city, state.market[good], good, amount, side, freeTrade))
+      return null;
+    return side === "sell"
+      ? { type: "marketSell", payload: { good, amount } }
+      : { type: "marketBuy", payload: { good, amount } };
+  };
+  const offer = (state: IdleState, city: CityState): Intent | null => {
+    const to = pick(state.cityIds.filter((id) => id !== city.id));
+    const give = pick(TRADE_KEYS);
+    let want = pick(TRADE_KEYS);
+    if (want === give)
+      want = TRADE_KEYS[
+        (TRADE_KEYS.indexOf(give) + 1) % TRADE_KEYS.length
+      ] as Good;
+    const giveBundle: Bundle = { [give]: 2 + Math.floor(random() * 8) };
+    const getBundle: Bundle = { [want]: 1 + Math.floor(random() * 6) };
+    const open = state.offers.filter(
+      (o) => o.status === "open" && o.from === city.id,
+    ).length;
+    if (offerProblem(city, giveBundle, getBundle, open)) return null;
+    return {
+      type: "proposeTrade",
+      payload: { to, give: giveBundle, get: getBundle },
+    };
+  };
+  const upgradeSome = (city: CityState): Intent | null => {
+    const below = city.buildings.filter(
+      (b) => b.kind !== "hall" && b.level < 3,
+    );
+    if (!below.length) return null;
+    const target = pick(below);
+    const kind = target.kind as BuildableKind;
+    if (random() < 0.5) {
+      const plan = upgradeAllPlan(city, kind);
+      if (
+        below.filter((b) => b.kind === kind).length >= 2 &&
+        plan.buildings.length
+      )
+        return { type: "upgradeAll", payload: { kind } };
+    }
+    return canAfford(city, upgradeCost(kind, target.level + 1))
+      ? { type: "upgrade", payload: { buildingId: target.id } }
+      : null;
+  };
+  const policy = (city: CityState): Intent => {
+    const policyId = pick(CITY_POLICY_IDS);
+    const on = !(city.cityPolicies ?? []).includes(policyId);
+    return { type: "setCityPolicy", payload: { policyId, on } };
+  };
+  const study = (state: IdleState, city: CityState): Intent | null => {
+    const id = RESEARCH_IDS.find(
+      (idea) => researchProblem(state, city, idea) === null,
+    );
+    return id ? { type: "research", payload: { researchId: id } } : null;
+  };
+  const give = (state: IdleState, city: CityState): Intent | null => {
+    if (city.population < PROJECT_MIN_PEOPLE) return null;
+    const choices: Intent[] = [];
+    for (const id of PROJECT_ORDER) {
+      const owner = projectOwner(id, city.id);
+      if (projectDone(state, id, owner)) continue;
+      for (const [key, left] of Object.entries(
+        projectRemaining(state, id, owner),
+      )) {
+        const have = key === "coins" ? city.coins : city.goods[key as Good];
+        const step = key === "coins" ? GIFT_STEP.coins : GIFT_STEP.goods;
+        const amount = Math.max(Math.min(step, left ?? 0, Math.floor(have)), 0);
+        if (amount)
+          choices.push({
+            type: "contribute",
+            payload: { projectId: id, give: { [key]: amount } },
+          });
+      }
+    }
+    return choices.length ? pick(choices) : null;
+  };
+  const act = (
+    student: Student,
+    state: IdleState,
+    city: CityState,
+  ): Intent | null => {
+    const incoming = state.offers.find(
+      (o) => o.status === "open" && o.to === city.id,
+    );
+    if (incoming) {
+      const accept =
+        random() < (student === "trader" ? 0.8 : 0.4) &&
+        !takeProblem(city, incoming);
+      return {
+        type: accept ? "acceptTrade" : "declineTrade",
+        payload: { offerId: incoming.id },
+      };
+    }
+    const r = random();
+    switch (student) {
+      case "greedy": {
+        const kinds: BuildableKind[] = [
+          "fishing-dock",
+          "lumber-camp",
+          "hunting-lodge",
+          "clay-pit",
+          "copper-mine",
+          "farm",
+          "house",
+        ];
+        for (let i = kinds.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [kinds[i], kinds[j]] = [
+            kinds[j] as BuildableKind,
+            kinds[i] as BuildableKind,
+          ];
+        }
+        for (const kind of kinds.slice(0, 3)) {
+          const built = buildRandom(state, city, kind);
+          if (built) return built;
+        }
+        if (r < 0.3) return { type: "buyLand", payload: {} };
+        return r < 0.5 ? market(state, city) : null;
+      }
+      case "builder": {
+        if (r < 0.2) return upgradeSome(city);
+        const built = tryBuild(state, city, [
+          "farm",
+          "house",
+          "house",
+          "park",
+          "lumber-camp",
+          "clay-pit",
+        ]);
+        if (built) return built;
+        return r >= 0.9 ? { type: "buyLand", payload: {} } : null;
+      }
+      case "policy":
+        if (r < 0.3) return policy(city);
+        if (r < 0.6) {
+          const idea = study(state, city);
+          if (idea) return idea;
+        }
+        return tryBuild(state, city, [
+          "farm",
+          "house",
+          "park",
+          "fishing-dock",
+          "clay-pit",
+        ]);
+      case "projects":
+        if (r < 0.4) {
+          const gift = give(state, city);
+          if (gift) return gift;
+        }
+        return tryBuild(state, city, [
+          "farm",
+          "house",
+          "lumber-camp",
+          "clay-pit",
+          "park",
+        ]);
+      case "trader":
+        if (r < 0.4) return market(state, city);
+        if (r < 0.7) return offer(state, city);
+        return tryBuild(state, city, ["farm", "house", "fishing-dock"]);
+    }
+  };
+  return (state, city) => {
+    const slot = state.cityIds.indexOf(city.id);
+    const pair = CLASS_PAIRS[(slot + rotate) % CLASS_PAIRS.length];
+    for (const student of pair ?? []) {
+      if (random() >= pace) continue;
+      const intent = act(student, state, city);
+      if (intent) return intent;
+    }
+    return null;
+  };
+}
+
+// The playtest's teacher: River Protection, Forest Reserve and the Clean
+// Air Act on the ballot at day 160, a drought at 300, a flood at 420, and
+// the Shared Park Fund, Free Trade and Industry Limits at 480. A city votes
+// yes three times in four, or one in three when a greedy student votes last.
+function classTimeline(seed: number, rotate = 0): Timeline {
+  const random = seeded(seed ^ 0x5eed);
+  return {
+    meetings: [
+      { at: 160, rules: ["river-protection", "forest-reserve", "clean-air"] },
+      { at: 480, rules: ["park-fund", "free-trade", "industry-limits"] },
+    ],
+    events: [
+      { at: 300, kind: "drought" },
+      { at: 420, kind: "flood" },
+    ],
+    vote: (state, city) => {
+      const slot = state.cityIds.indexOf(city.id);
+      const last = CLASS_PAIRS[(slot + rotate) % CLASS_PAIRS.length]?.[1];
+      return random() < (last === "greedy" ? 1 / 3 : 3 / 4);
+    },
+  };
+}
+
 // A city's headline numbers at a moment in a game, for the balance report.
 interface Checkpoint {
   tick: number;
@@ -264,12 +541,59 @@ function checkpoint(state: IdleState): Checkpoint {
   };
 }
 
+// What the teacher does during a game: Town Meetings (each city votes on
+// every rule on the ballot) and events, at set ticks.
+interface Timeline {
+  meetings: { at: number; rules: PolicyId[] }[];
+  events: { at: number; kind: EventKind }[];
+  vote: (state: IdleState, city: CityState, rule: PolicyId) => boolean;
+}
+
+function teach(state: IdleState, timeline: Timeline | undefined) {
+  if (!timeline) return state;
+  const apply = (actor: Parameters<typeof reduce>[1], intent: Intent) => {
+    const result = reduce(state, actor, intent);
+    if (!result.ok) throw new Error(result.error.message);
+    checkCatalog(result.events);
+    state = result.state;
+  };
+  for (const event of timeline.events)
+    if (event.at === state.tick)
+      apply(
+        { kind: "teacher" },
+        { type: "triggerEvent", payload: { kind: event.kind } },
+      );
+  for (const meeting of timeline.meetings) {
+    if (meeting.at !== state.tick) continue;
+    apply(
+      { kind: "teacher" },
+      { type: "startMeeting", payload: { policyIds: meeting.rules } },
+    );
+    for (const id of state.cityIds)
+      for (const rule of meeting.rules)
+        apply(
+          { kind: "player", cityId: id },
+          {
+            type: "vote",
+            payload: {
+              policyId: rule,
+              yes: timeline.vote(state, state.cities[id] as CityState, rule),
+            },
+          },
+        );
+    apply({ kind: "teacher" }, { type: "closeMeeting" });
+    apply({ kind: "teacher" }, { type: "resume" });
+  }
+  return state;
+}
+
 function play(
   strategy: Strategy,
   ticks: number,
   mapId: MapId = "classic",
   policies: CityPolicyId[] = [],
   checkpoints: number[] = [],
+  timeline?: Timeline,
 ) {
   let state = createGame(5, mapId);
   const start = reduce(state, { kind: "teacher" }, { type: "start" });
@@ -294,7 +618,15 @@ function play(
   const log: Intent[] = [];
   const report: Checkpoint[] = [];
 
+  // Upgrades and trades each city made, the coins its days brought in
+  // (taxes less policy costs, plus goal rewards), and the river's lowest
+  // point.
+  const upgrades: Partial<Record<CityId, number>> = {};
+  const income: Partial<Record<CityId, number>> = {};
+  const trades = { proposed: 0, accepted: 0, expired: 0 };
+  let lowestFish = Infinity;
   for (let t = 0; t < ticks; t++) {
+    state = teach(state, timeline);
     for (const id of state.cityIds) {
       const city = state.cities[id] as CityState;
       const intent = strategy(state, city);
@@ -304,19 +636,48 @@ function play(
         state = result.state;
         log.push(intent);
         checkCatalog(result.events);
+        for (const event of result.events) {
+          if (event.type === "building.upgraded")
+            upgrades[id] = (upgrades[id] ?? 0) + 1;
+          if (event.type === "building.upgraded_all")
+            upgrades[id] =
+              (upgrades[id] ?? 0) +
+              ((event.payload as { count?: number }).count ?? 1);
+          if (event.type === "trade.proposed") trades.proposed += 1;
+          if (event.type === "trade.accepted") trades.accepted += 1;
+        }
       }
     }
     const tick = reduce(state, { kind: "system" }, { type: "tick" });
     if (!tick.ok) throw new Error(tick.error.message);
+    for (const id of state.cityIds)
+      income[id] =
+        (income[id] ?? 0) +
+        (tick.state.cities[id] as CityState).coins -
+        (state.cities[id] as CityState).coins;
     state = tick.state;
     checkCatalog(tick.events);
+    trades.expired += tick.events.filter(
+      (e) => e.type === "trade.expired",
+    ).length;
+    lowestFish = Math.min(lowestFish, state.commons.river.stocks.fish ?? 0);
     riverCollapsed ||= state.commons.river.collapsed;
     if (riverCollapsed && riverCollapsedAt === null)
       riverCollapsedAt = state.tick;
     if (checkpoints.includes(state.tick)) report.push(checkpoint(state));
     assertSane(state);
   }
-  return { state, riverCollapsed, riverCollapsedAt, log, report };
+  return {
+    state,
+    riverCollapsed,
+    riverCollapsedAt,
+    log,
+    report,
+    upgrades,
+    income,
+    trades,
+    lowestFish,
+  };
 }
 
 // Every event a whole game emits matches the catalog (EVT-010).
@@ -356,6 +717,8 @@ export const __play = play;
 export const __strategies = {
   greedy: () => greedy,
   sustainable: () => sustainable,
+  classroom,
+  classTimeline,
   score: (s: IdleState) => score(s),
 };
 
@@ -455,9 +818,11 @@ describe.each(MAP_IDS)("city policies on the %s map", (mapId) => {
   it("high taxes bring more coins and less happiness than low taxes", () => {
     const low = play(sustainable, 300, mapId, ["low-taxes"]);
     const high = play(sustainable, 300, mapId, ["high-taxes"]);
-    expect(average(high.state, (c) => c.coins)).toBeGreaterThan(
-      average(low.state, (c) => c.coins) * 1.5,
-    );
+    // Coins brought in, not coins in hand: what a city has spent by tick
+    // 300 (research, wood from the market) varies with when it could pay.
+    const earned = (game: typeof low) =>
+      Object.values(game.income).reduce((sum, coins) => sum + (coins ?? 0), 0);
+    expect(earned(high)).toBeGreaterThan(earned(low) * 1.5);
     expect(average(high.state, (c) => c.happiness)).toBeLessThan(
       average(low.state, (c) => c.happiness) - 5,
     );
@@ -608,4 +973,74 @@ describe.each(MAP_IDS)("moments on the %s map", (mapId) => {
       expect(Math.abs(a - b), id).toBeLessThanOrEqual(3);
     }
   });
+});
+
+// Balance targets (docs/IDLE-PROTOTYPE.md §Balance targets), set after the
+// 10-student playtest: every city can grow wherever it sits on the map,
+// shared projects get built, copper reaches every city, and grabbing still
+// loses (the greedy checks are in "a class period" above).
+describe.each(MAP_IDS)("balance targets on the %s map", (mapId) => {
+  it("a sharing class grows every city, upgrades and builds together", () => {
+    const { state, upgrades } = play(sustainable, 900, mapId);
+    const people = state.cityIds.map(
+      (id) => (state.cities[id] as CityState).population,
+    );
+    // Fair wherever a city sits: none under 12, and the biggest at most
+    // 2.5 times the smallest.
+    expect(Math.min(...people)).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...people)).toBeLessThanOrEqual(2.5 * Math.min(...people));
+    // A shared project is built within the class period.
+    expect(
+      state.projects.some((p) => p.owner === null && p.completedTick !== null),
+    ).toBe(true);
+    // Copper reaches every city without a mine or the market (goal
+    // rewards), enough for a few upgrades each.
+    for (const id of state.cityIds)
+      expect(upgrades[id] ?? 0, id).toBeGreaterThanOrEqual(3);
+  }, 60_000);
+
+  it("a real class is fair to every spot on the map and builds a shared project", async ({
+    annotate,
+  }) => {
+    // Ten games: each pair of habits plays each spot on the map twice.
+    const games = 10;
+    const people: Partial<Record<CityId, number[]>> = {};
+    let built = 0;
+    let upgrades = 0;
+    for (let k = 0; k < games; k++) {
+      const rotate = k % CLASS_PAIRS.length;
+      const game = play(
+        classroom(7 + k, rotate),
+        900,
+        mapId,
+        [],
+        [],
+        classTimeline(7 + k, rotate),
+      );
+      const { state } = game;
+      for (const id of state.cityIds)
+        (people[id] ??= []).push((state.cities[id] as CityState).population);
+      if (
+        state.projects.some((p) => p.owner === null && p.completedTick !== null)
+      )
+        built += 1;
+      for (const count of Object.values(game.upgrades)) upgrades += count ?? 0;
+    }
+    const mean = Object.fromEntries(
+      Object.entries(people).map(([id, list]) => [
+        id,
+        Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10,
+      ]),
+    );
+    await annotate(
+      JSON.stringify({ people: mean, sharedBuilt: built, games, upgrades }),
+    );
+    const means = Object.values(mean);
+    // Every spot on the map averages 12 people by tick 900, and the best
+    // spot averages at most 2.5 times the worst.
+    expect(Math.min(...means)).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...means)).toBeLessThanOrEqual(2.5 * Math.min(...means));
+    // A shared project gets built in at least half the classes.
+    expect(built).toBeGreaterThanOrEqual(games / 2);
+  }, 120_000);
 });

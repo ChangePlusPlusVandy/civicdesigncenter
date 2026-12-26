@@ -125,6 +125,19 @@ describe("IDLE-PROTOTYPE §Why", () => {
     );
   });
 
+  it("lasts the same real time at any speed: 360 ticks at ×4", () => {
+    const fast = { ...running(), speed: 4 as const };
+    const state = apply(fast, green, {
+      type: "proposeTrade",
+      payload: { to: "blue", give: { food: 1 }, get: { coins: 1 } },
+    });
+    const offerId = state.offers[0]?.id;
+    const before = tick(state, 359);
+    expect(before.offers.find((o) => o.id === offerId)?.status).toBe("open");
+    const after = tick(state, 360);
+    expect(after.offers.find((o) => o.id === offerId)?.status).toBe("expired");
+  });
+
   it("keeps each city's 4 most recently closed offers", () => {
     expect(TRADE.keepClosedPerCity).toBe(4);
     let state = running();
@@ -189,8 +202,8 @@ describe("IDLE-PROTOTYPE §Maps", () => {
 });
 
 describe("IDLE-PROTOTYPE §Each student's experience: town garden", () => {
-  it("grows 0.5 food a day at the town hall", () => {
-    expect(BUILDINGS.hall.output).toEqual({ food: 0.5 });
+  it("grows 0.5 food and 0.2 wood a day at the town hall", () => {
+    expect(BUILDINGS.hall.output).toEqual({ food: 0.5, wood: 0.2 });
   });
 
   it("feeds a new city's first people, but it needs farms to grow", () => {

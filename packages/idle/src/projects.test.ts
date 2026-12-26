@@ -228,9 +228,9 @@ describe("paying into a project", () => {
     );
     // 2 of 5 cities pay 2/5, rounded up.
     expect(projectCost(createGame(2), "transit-line")).toEqual({
-      coins: 360,
-      wood: 32,
-      clay: 24,
+      coins: 240,
+      wood: 24,
+      clay: 16,
     });
     // Town projects always cost the same.
     expect(projectCost(createGame(2), "library")).toEqual(
