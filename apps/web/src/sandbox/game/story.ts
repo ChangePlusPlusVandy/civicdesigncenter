@@ -354,6 +354,13 @@ export function payments(
     });
 }
 
+// A commons' name inside a sentence: "the river", "the Cumberland River",
+// "West Woods" (as the Town Crier writes them).
+function inSentence(name: string): string {
+  if (name.startsWith("The ")) return `the ${name.slice(4).toLowerCase()}`;
+  return / River$/.test(name) ? `the ${name}` : name;
+}
+
 function plural(n: number, kind: BuildingKind): string {
   const def = BUILDINGS[kind];
   return `${n} ${n === 1 ? def.name.toLowerCase() : def.plural}`;
@@ -460,7 +467,7 @@ export function cityRecap(game: Projection, cityId: CityId): Recap | null {
       collapse.commons === "river"
         ? ["fishing dock", "fishing docks"]
         : ["camp or lodge", "camps and lodges"];
-    link = `When ${map.commonsNames[collapse.commons]} collapsed in season ${collapse.season}, ${mine} of the ${collapse.takers} ${what[1]} working it ${mine === 1 ? "was" : "were"} yours.`;
+    link = `When ${inSentence(map.commonsNames[collapse.commons])} collapsed in season ${collapse.season}, ${mine} of the ${collapse.takers} ${what[1]} working it ${mine === 1 ? "was" : "were"} yours.`;
   } else if (shared) {
     const mine = shared.shares.find((s) => s.cityId === cityId)?.share ?? 0;
     link = mine

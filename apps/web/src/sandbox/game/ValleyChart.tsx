@@ -91,7 +91,7 @@ export function ValleyChart({
     Math.max(...series.map((s) => textWidth(`100% ${s.label}`, font, 700))) +
     font * 1.2;
   const rowH = font * 1.5;
-  const rows = 3;
+  const rows = size === "large" ? 4 : 3;
   const left = font * 3;
   const right = endLabelW;
   const top = rows * rowH + font * 0.5;

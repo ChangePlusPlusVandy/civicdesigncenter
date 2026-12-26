@@ -239,7 +239,7 @@ describe("a student's recap", () => {
     );
     const recap = cityRecap(view, owner);
     expect(recap?.link).toMatch(
-      /^When The River collapsed in season 2, (\d+) of the \1 fishing docks working it were yours\.$/,
+      /^When the river collapsed in season 2, (\d+) of the \1 fishing docks working it were yours\.$/,
     );
     expect(recap?.choices.map((c) => c.label)).toEqual([
       "Research",

@@ -57,7 +57,7 @@ export function ThenAndNow({
             <dt className="text-[0.85em] font-medium text-muted-foreground">
               {row.label}
             </dt>
-            <dd className="flex flex-wrap items-baseline gap-x-[0.35em] font-semibold tabular-nums">
+            <dd className="flex items-baseline gap-x-[0.35em] font-semibold whitespace-nowrap tabular-nums">
               <span className="text-[1.05em] text-muted-foreground">
                 {row.before}
               </span>
@@ -196,7 +196,7 @@ export function DebriefSummary({
   return (
     <section
       aria-labelledby="debrief-title"
-      className="absolute inset-0 z-20 grid grid-rows-[auto_minmax(0,1fr)] gap-[0.8em] overflow-hidden bg-background p-[1em] text-foreground"
+      className="absolute inset-0 z-20 grid grid-rows-[auto_minmax(0,1fr)] gap-[0.8em] overflow-hidden bg-background p-[1em] text-foreground portrait:grid-rows-none portrait:overflow-y-auto"
       style={{ fontSize: "clamp(16px, 1.2vw, 26px)" }}
     >
       <header className="flex flex-wrap items-baseline gap-x-[1em] gap-y-[0.2em]">
@@ -213,9 +213,12 @@ export function DebriefSummary({
           <div className="ml-auto flex gap-[0.5em]">{actions}</div>
         ) : null}
       </header>
-      <div className="grid min-h-0 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-[0.8em] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1.2fr)_auto]">
+      <div className="grid min-h-0 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-[0.8em] portrait:min-h-fit portrait:grid-cols-1">
         <div
-          className={cn(card, "flex min-h-0 flex-col gap-[0.6em] p-[0.9em]")}
+          className={cn(
+            card,
+            "flex min-h-0 flex-col gap-[0.6em] p-[0.9em] portrait:min-h-fit",
+          )}
         >
           <h3 className="text-[1.15em] font-semibold">
             The river and woods over time
@@ -223,12 +226,17 @@ export function DebriefSummary({
           <ValleyChart
             story={story}
             mapId={game.mapId}
-            className="min-h-0 flex-1"
+            className="min-h-0 flex-1 portrait:min-h-[22em]"
           />
           <ThenAndNow story={story} />
         </div>
-        <div className="flex min-h-0 flex-col gap-[0.8em]">
-          <div className={cn(card, "min-h-0 flex-1 overflow-hidden p-[0.9em]")}>
+        <div className="flex min-h-0 flex-col gap-[0.8em] portrait:min-h-fit">
+          <div
+            className={cn(
+              card,
+              "min-h-0 flex-1 overflow-hidden p-[0.9em] portrait:min-h-fit",
+            )}
+          >
             <h3 className="mb-[0.5em] text-[1.15em] font-semibold">
               Talk about it
             </h3>
