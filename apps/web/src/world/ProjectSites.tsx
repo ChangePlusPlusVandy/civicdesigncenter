@@ -10,6 +10,7 @@ import { PROJECTS, type ProjectId, type ProjectView } from "@cs/idle";
 import { constructionStage, risenShare } from "./construction";
 import { Box, Cone, Cylinder, Roof } from "./parts";
 import { MapContext, MotionContext, toWorld } from "./scene";
+import { StaticBatch } from "./StaticBatch";
 import { terrainOf } from "./terrainField";
 
 const CONCRETE = "#c9c4b8";
@@ -126,7 +127,7 @@ function TramStop() {
       />
       {/* Moving parts cast no shadow: the shadow map redraws only once a
           tick, so their shadow would lag behind them. */}
-      <group ref={tram} position={[0, 0.02, 0.12]}>
+      <group ref={tram} position={[0, 0.02, 0.12]} userData-live>
         <Box size={[0.5, 0.2, 0.2]} color="#d9574a" shadow={false} />
         <Box
           size={[0.42, 0.07, 0.21]}
@@ -252,7 +253,7 @@ function Crane() {
     <group position={[0.42, 0, 0.42]}>
       <Box size={[0.06, 1.25, 0.06]} color={CRANE} />
       {/* The jib turns, so it casts no lagging shadow (see the tram). */}
-      <group ref={jib} position={[0, 1.25, 0]}>
+      <group ref={jib} position={[0, 1.25, 0]} userData-live>
         <Box
           size={[0.9, 0.05, 0.05]}
           position={[-0.3, 0, 0]}
@@ -369,8 +370,9 @@ function Site({ project, color }: { project: ProjectView; color: string }) {
 
 export function ProjectSites({ projects }: { projects: ProjectView[] }) {
   const map = useContext(MapContext);
+  // The tram and the crane's jib move (userData.live); the rest is merged.
   return (
-    <group>
+    <StaticBatch>
       {projects.map((project) => (
         <Site
           key={`${project.id}:${project.owner ?? "all"}`}
@@ -384,6 +386,6 @@ export function ProjectSites({ projects }: { projects: ProjectView[] }) {
           }
         />
       ))}
-    </group>
+    </StaticBatch>
   );
 }

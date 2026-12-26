@@ -1,11 +1,21 @@
 // Low-poly building models. Every kind has its own silhouette so students
 // can tell them apart at a glance, and each grows visibly with its level.
 
-import { useContext, useRef } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import type { Group, Mesh } from "three";
+import {
+  BoxGeometry,
+  Color,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type Group,
+  type InstancedMesh,
+  type Mesh,
+} from "three";
 import type { Building } from "@cs/idle";
 import { MapContext, MotionContext } from "./scene";
+import { partMaterial } from "./partMaterials";
 import { Ball, Box, Cone, Cylinder, Rock, Roof, Window } from "./parts";
 import { chimneyOn, cottageTurn, cottages, type Vec3 } from "./storyChimneys";
 import { seeded, styleFor, tone } from "./storyCues";
@@ -60,7 +70,8 @@ function Spin({
       group.current.rotation[axis] += delta * speed;
   });
   return (
-    <group ref={group} position={position}>
+    // Turning: drawn on its own, not merged with the still parts.
+    <group ref={group} position={position} userData-live={animate && enabled}>
       {children}
     </group>
   );
@@ -230,7 +241,7 @@ function Hall({ id, color, look }: { id: string; color: string; look: Look }) {
         shadow={false}
         finish="metal"
       />
-      <group position={[0.24, 1.38, 0.24]}>
+      <group position={[0.24, 1.38, 0.24]} userData-live={animate}>
         <mesh ref={flag} position={[0.1, 0, 0]}>
           <boxGeometry args={[0.2, 0.12, 0.01]} />
           <meshStandardMaterial color={color} roughness={0.95} />
@@ -501,6 +512,56 @@ function Park({ level, look }: { level: number; look: Look }) {
   );
 }
 
+const ROW_Z = [-0.32, -0.16, 0, 0.16];
+const ROW_HEIGHT = 0.1;
+// A crop row, centred so it sways about its middle.
+const rowGeometry = new BoxGeometry(0.56, ROW_HEIGHT, 0.08);
+const rowMaterial = partMaterial("#ffffff", { finish: "foliage" });
+const rowMatrix = new Matrix4();
+const rowAt = new Vector3();
+const rowScale = new Vector3();
+const rowTurn = new Quaternion();
+const rowColor = new Color();
+
+function placeRows(mesh: InstancedMesh, time: number | null) {
+  for (let i = 0; i < ROW_Z.length; i++) {
+    rowAt.set(-0.12, 0.04 + ROW_HEIGHT / 2, ROW_Z[i]!);
+    rowScale.set(1, time === null ? 1 : 1 + Math.sin(time * 2 + i) * 0.2, 1);
+    mesh.setMatrixAt(i, rowMatrix.compose(rowAt, rowTurn, rowScale));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+// A farm's four crop rows in one draw call (an instanced mesh, each row in
+// its own colour). They sway every frame while the farm works, so they cast
+// no shadow: the game map's shadows are redrawn only when the world changes
+// (shadowsFollowMotion).
+function CropRows({ running, colors }: { running: boolean; colors: string[] }) {
+  const animate = useContext(MotionContext);
+  const mesh = useRef<InstancedMesh>(null);
+  const key = colors.join();
+  useLayoutEffect(() => {
+    const m = mesh.current;
+    if (!m) return;
+    key.split(",").forEach((hex, i) => m.setColorAt(i, rowColor.set(hex)));
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, [key]);
+  useLayoutEffect(() => {
+    if (mesh.current) placeRows(mesh.current, null);
+  }, []);
+  useFrame(({ clock }) => {
+    if (!animate || !running || !mesh.current) return;
+    placeRows(mesh.current, clock.elapsedTime);
+  });
+  return (
+    <instancedMesh
+      ref={mesh}
+      args={[rowGeometry, rowMaterial, ROW_Z.length]}
+      receiveShadow
+    />
+  );
+}
+
 function Farm({
   level,
   running,
@@ -510,17 +571,7 @@ function Farm({
   running: boolean;
   look: Look;
 }) {
-  const animate = useContext(MotionContext);
   const paint = painter(look);
-  // The crop rows sway every frame, so they cast no shadow: the game map's
-  // shadows are redrawn only when the world changes (shadowsFollowMotion).
-  const rows = useRef<(Mesh | null)[]>([]);
-  useFrame(({ clock }) => {
-    if (!animate || !running) return;
-    rows.current.forEach((row, i) => {
-      if (row) row.scale.y = 1 + Math.sin(clock.elapsedTime * 2 + i) * 0.2;
-    });
-  });
   return (
     <>
       <Box
@@ -529,19 +580,12 @@ function Farm({
         shadow={false}
         finish="earth"
       />
-      {[-0.32, -0.16, 0, 0.16].map((z, i) => (
-        <Box
-          key={z}
-          ref={(mesh) => {
-            rows.current[i] = mesh;
-          }}
-          size={[0.56, 0.1, 0.08]}
-          position={[-0.12, 0.04, z]}
-          color={paint(running ? (i % 2 ? "#e0bf4f" : "#8cb850") : "#a39270")}
-          shadow={false}
-          finish="foliage"
-        />
-      ))}
+      <CropRows
+        running={running}
+        colors={ROW_Z.map((_, i) =>
+          paint(running ? (i % 2 ? "#e0bf4f" : "#8cb850") : "#a39270"),
+        )}
+      />
       <group position={[0.3, 0, 0.26]}>
         <Box
           size={[0.26, 0.22, 0.24]}
@@ -674,6 +718,7 @@ function FishingDock({
             dz * (0.75 + i * 0.1) + (along ? 0.24 : 0) * (i ? -1 : 1),
           ]}
           rotation={[0, along ? 0 : Math.PI / 2, 0]}
+          userData-live={animate && running}
         >
           <Box
             size={[0.3, 0.07, 0.13]}
@@ -820,16 +865,18 @@ function HuntingLodge({
         finish="stone"
       />
       {running ? (
-        <Cone
-          ref={flame}
-          radius={0.06}
-          height={0.15}
-          sides={5}
-          position={[0.18, 0.03, 0.18]}
-          color="#ff9a3c"
-          emissive="#ff6a1a"
-          shadow={false}
-        />
+        <group userData-live={animate}>
+          <Cone
+            ref={flame}
+            radius={0.06}
+            height={0.15}
+            sides={5}
+            position={[0.18, 0.03, 0.18]}
+            color="#ff9a3c"
+            emissive="#ff6a1a"
+            shadow={false}
+          />
+        </group>
       ) : null}
       <Box
         size={[0.24, 0.02, 0.02]}

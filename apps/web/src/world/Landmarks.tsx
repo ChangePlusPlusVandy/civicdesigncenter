@@ -5,6 +5,7 @@ import { useContext } from "react";
 import type { Landmark } from "@cs/idle";
 import { Box, Cone, Cylinder } from "./parts";
 import { MapContext, hash, toWorld } from "./scene";
+import { StaticBatch } from "./StaticBatch";
 
 const GLASS = ["#8fa9bf", "#a7b9c8", "#7f98ae", "#b9c6cf"];
 
@@ -141,8 +142,9 @@ function Bridge({ landmark }: { landmark: Landmark }) {
 
 export function Landmarks() {
   const map = useContext(MapContext);
+  // Nothing here moves: every tower and girder in a few draw calls.
   return (
-    <group>
+    <StaticBatch>
       {map.landmarks.map((landmark, i) =>
         landmark.kind === "skyline" ? (
           <Skyline key={i} landmark={landmark} />
@@ -150,6 +152,6 @@ export function Landmarks() {
           <Bridge key={i} landmark={landmark} />
         ),
       )}
-    </group>
+    </StaticBatch>
   );
 }

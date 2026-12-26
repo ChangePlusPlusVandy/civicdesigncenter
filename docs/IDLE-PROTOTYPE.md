@@ -129,6 +129,33 @@ once per map.
   at the Build list or the tabs, building something keeps the panel on the
   Build list instead of opening the new building's details, so the next
   step's control is in view.
+- **Unlock cards.** After the first-day tutorial, the first time each of the
+  game's systems reaches a student's city, a short card says what it is, why
+  it matters for the city and the river and woods every city shares, and one
+  thing to try, with a button that goes there. Each card shows once per
+  student: the cards a student has seen are kept on that device per game and
+  player, like the tutorial's step. They are worked out only from the
+  student's own projection (`apps/web/src/sandbox/game/unlocks.ts`), never
+  show during the tutorial, while placing a building or outside play, and
+  come one at a time in this order:
+
+  | Card                | Shows when                                                                                                      | Button                                       |
+  | ------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+  | Moments             | A moment is showing on the city's map                                                                           | Taps the moment                              |
+  | Where you build     | A building first gets an effect from a neighbor, or a house has no park in reach                                | Opens that building's details                |
+  | City policies       | The city has a fishing dock, clay pit or copper mine, or 6 buildings; it suggests a policy no class rule covers | City tab, at the policies                    |
+  | Where it comes from | A building first makes less because the city has many of its kind, or a store is full                           | Opens that good's "Where does it come from?" |
+  | Land                | The first outer field is open                                                                                   | Build tab, at the land                       |
+  | Research            | The city has 8 people                                                                                           | Civic tab, at Research                       |
+  | Civic projects      | The city has 10 people                                                                                          | Civic tab, at the projects                   |
+
+  The card sits in the column of cards over the map, so it covers no other
+  control, and takes the advisor's place while it shows unless the advisor
+  has a problem to report. It drops in with a transform only and stays
+  still with reduced motion, and its button, "Got it" and its close button
+  are at least 44 px. A moment's card goes when the moment does and comes back with
+  the next one if it wasn't answered.
+
 - **Buildings land with a puff of dust.** A new building pops up with a
   ring of dust that spreads out and fades in under a second (not with
   reduced motion).
@@ -160,7 +187,23 @@ once per map.
 - **An advisor** suggests the single most useful next step ("Start with food:
   a Farm feeds your people"), with a button that does it. Problems come first
   (hunger, full homes, no workers, pollution, a used-up river); ideas can be
-  dismissed.
+  dismissed. Its hints use the other systems when they would help, and only
+  name a policy, idea or project that would do something now:
+  - The river bordering the city is under 40% of its fish and the city runs a
+    fishing dock: try Fishing limits (unless it's on or a class rule covers
+    it), or pay into the Water Treatment Plant when the river's pollution is
+    8 or more (enough to slow the fish growing back), the plant isn't built
+    and the city has 10 people; otherwise rest a dock.
+  - A woods bordering the city is under 40% of its wood or animals and the
+    city runs a camp or lodge: study Careful Harvest when the city can start
+    it and pay for it, otherwise rest a camp or lodge.
+  - Pollution of 8 or more with running clay pits or copper mines: the
+    Renewable subsidy, or Clean Kilns research, before a park.
+  - Happiness under 40 with High taxes on: says they take 8.
+  - Ideas: a park for houses a park doesn't reach, keeping pits and mines
+    away from homes, research once it is open and nothing is being studied,
+    buying the next field when no house or farm fits on the open land, and
+    the Water Treatment Plant when the river's pollution is 8 or more.
 - **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
@@ -284,6 +327,41 @@ reports (`world/quality.ts`):
   software WebGL (stepped down to low), the main thread went from always
   busy to 82% busy, and page responsiveness from 30 to 43 animation frames
   a second.
+- **Still parts are merged.** Each city's fence and the parts of its
+  buildings that don't move are drawn as a few merged meshes, one per look
+  (finish and shadow flags), with each part's colour stored per vertex
+  (`world/StaticBatch.tsx`, `world/batch.ts`). The landmarks, project sites,
+  locked fields' padlocks, coverage marks, placement cells and the selected
+  tile's frame are merged the same way. A city is merged again only when
+  what it draws changes (a new building, a level, a colour). Anything that
+  moves (spinning blades, bobbing boats, flags, flames, a building popping
+  up, the tram, the crane's jib) is marked `userData.live` and drawn on its
+  own. Each farm's crop rows are one instanced mesh, and every city's
+  fence-walkers are two (bodies and heads). Taps still reach the original
+  parts, which stay in the scene, hidden.
+- Where two cities' fences meet, each city's fence sits 0.0001 higher than
+  the next city's, so the same colour always shows on the shared line.
+- The floating labels (city names, badges, field tags) are moved only on
+  frames where the camera, the canvas size or the labels changed.
+- Measured on the play page of a paused 5-city Nashville game with 20
+  buildings, the student's own city in view, pixel ratio 2, in headless
+  Chromium with the GPU; draw calls per frame from `renderer.info`, summed
+  over every render pass:
+
+  | View     | Tier | Draw calls before | Draw calls after |
+  | -------- | ---- | ----------------- | ---------------- |
+  | 1080×810 | High | 330               | 126              |
+  | 810×1080 | High | 236               | 106              |
+  | 1080×810 | Low  | 307               | 103              |
+  | 810×1080 | Low  | 213               | 83               |
+
+  With the CPU slowed 4× (high tier), the main thread went from 17% to 15%
+  busy at 1080×810 and from 17% to 13% at 810×1080, and each frame's
+  `render()` call from 4.0 to 2.7 ms and from 3.6 to 2.5 ms. Both builds held
+  60 animation frames a second. Screenshots of both builds at both sizes
+  differ in under 0.04% of pixels: the shared fence line and scattered
+  single pixels along edges.
+
 - `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
   a tier, to test a device's look or to lighten a slow projector.
 - Camera moves, the light's fades and the shake use the frame time, so they
@@ -383,7 +461,8 @@ flip while the game runs.
   The City tab says when a policy is covered, and by which rule.
 
 - **Public.** Every city's policies are in its public face, so other cities
-  and the projector see them. The projector lists them under each city.
+  and the projector see them. The projector lists them under each city,
+  beside its research path.
 - **Logged.** Each change is a `setCityPolicy` intent and a
   `city.policy_changed` event (EVENTS §7.3). When turning on one tax policy
   turns off the other, each change is its own event. Teammates see "turned
@@ -433,10 +512,11 @@ were 2.5 times, 85% and 10.
   once at the start. The projector's mute button silences the stings and its
   soundscape.
 - **A finale.** When the game ends, the projector's camera pulls back over the
-  whole region and orbits slowly, and a closing card shows how many seasons
-  the class played and who led each leaderboard (every city tied for first is
-  named; a board where nobody scored, such as no trades at all, is left out).
-  With reduced motion the camera and card stay still.
+  whole region and orbits slowly, and the projector plays the story of the
+  valley (below). When the teacher goes back to the map, a closing card shows
+  how many seasons the class played and who led each leaderboard (every city
+  tied for first is named; a board where nobody scored, such as no trades at
+  all, is left out). With reduced motion the camera and card stay still.
 - **Roster controls.** Beside each student's name the teacher can move them
   to another city, rename them or remove them, and a **Lock game** button
   stops anyone new joining (403 `ROOM_LOCKED`: the student is told the
@@ -451,6 +531,96 @@ were 2.5 times, 85% and 10.
   each reflection's text (EVT-008), and the JSON download holds the roster,
   with names, beside the log. CSVs defuse text a spreadsheet would run as a
   formula.
+
+## The story of our valley
+
+When the game ends, the class looks back at what happened to the river and
+woods it shared, together, on the projector (`sandbox/game/DebriefShow.tsx`).
+
+**The history.** The game keeps a compact story of the whole game in its
+state (`story`, `packages/idle/src/story.ts`), separate from the short
+trend charts:
+
+| What        | Kept                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Samples     | One every 10 days from the game's creation, and one when it ends: the season, region health, the river's fish and pollution, trees and animals in both woods together, and each city's people, happiness and pollution |
+| Their limit | 120. Past it every other sample is dropped and the gap doubles, so a game of any length keeps the start, the end and an even spread between                                                                            |
+| Moments     | Each Town Meeting's result with its tally, each civic project finished, each collapse and recovery (with how many running buildings were taking from that commons, by city), and each drought, festival and flood      |
+| Their limit | 40. A commons that keeps emptying and refilling makes repeat collapses and recoveries; those go first (each commons' first collapse stays), then the oldest                                                            |
+
+The story is written from the events and the state on every accepted
+action, like the Town Crier, so it adds no event types and replays exactly.
+Games saved before it existed start it when they are loaded. Everything in
+it is public, and projections carry it only once the game has ended (the
+same for every audience), so the running game's updates stay small.
+
+**On the projector.** Ending the game starts the debrief at once. The map
+takes the whole screen and the camera keeps its slow orbit while short
+chapters play (`DEBRIEF_CHAPTERS` in `world/cinematic.ts`, 41 s in all):
+
+| Chapter      | Seconds | Shows                                                                                                                         | Camera                                 |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Title        | 5       | "The story of our valley", the seasons and days played, and the question of what happened to the commons                      | The whole region                       |
+| The chart    | 10      | The commons over time, its lines drawing in from the left and each moment appearing as they reach it                          | The whole region                       |
+| The river    | 6       | Fish and pollution at the start and end, when it first collapsed and with how many docks, how often, and whether it came back | Over the river                         |
+| The woods    | 6       | Trees and animals in both woods at the start and end, and their collapses                                                     | Over the woods that collapsed, or West |
+| Who paid in  | 7       | Each shared project's share paid by each city, and who paid nothing                                                           | The whole region                       |
+| Then and now | 7       | Region health, fish, trees, river pollution and people at the start and end                                                   | The whole region                       |
+
+Then it holds on a summary with all of it on one screen: the chart, then and
+now, 3 or 4 questions for the class and who paid in. A **Skip to the
+summary** button skips ahead and **Play the story again** replays it on that
+screen. A projector opened after the debrief started, and one with reduced
+motion, shows the summary at once with the camera still: the same content,
+no movement. Text is sized from the screen's width (16 px at 1366 px wide,
+23 px at 1920), and on an upright screen the summary's parts stack and
+scroll.
+
+**The chart** puts fish (against what the river holds), the woods (trees
+and animals against what they hold) and region health on one 0–100% axis,
+with seasons as bands and each line named at its end with where it
+finished. Its colours (blue, teal and orange) were checked together for
+colour-blind readers and against the white card, and every line is named, so
+colour is never the only cue. Above it, up to 7 moments are marked, the
+most telling first: a commons' first collapse (with how many times it
+collapsed), its coming back for good, shared projects built, votes, then
+events. A label that would cover another is left off; a hidden table and
+list give screen readers the numbers and every moment. On the teacher's
+console, pointing at the chart shows the day's values.
+
+**Questions for the class** come from what happened (`debriefPrompts`), in
+this order, so a quiet game still gets 3:
+
+1. The commons: the first collapse and how many buildings were working it
+   ("The river collapsed in season 2 with 6 fishing docks working it. What
+   rule could have prevented it?"), else how low the fish fell, else that
+   it stayed healthy.
+2. The votes: a rule voted down that never passed, the most important to
+   the commons first, with its tally; else the rules passed; else that none
+   did.
+3. Who paid in: cities that paid nothing toward a finished shared project,
+   one city paying 40% or more, or everyone chipping in; a project started
+   but never finished; or no project at all.
+4. If any: a commons that came back for good, a drought or flood, or how
+   region health changed.
+
+The debrief ranks nobody: it names cities only for what they paid into
+shared projects, which every audience already sees.
+
+**For the teacher.** Once the game has ended the console opens with a
+**Debrief** panel: the same chart, then and now, questions and payments, a
+button to play the story on the projector again, and **Back to the map**,
+which hides it there and brings back the finale card. Both are a
+`showDebrief` intent, logged as `teacher.debrief_shown` (EVENTS §7.3); a
+student or a game still running is refused.
+
+**On students' devices** the game-over card becomes a recap of their own
+city: region health at the start and end, how many people their city grew
+to and its happiness, its research path, its policies at the end, the
+projects it paid into (with its share of each shared one) and its
+buildings, tied to the class's story where it can be ("When the river
+collapsed in season 2, 2 of the 6 fishing docks working it were yours."),
+and a pointer to the projector. The leaderboards fold under it.
 
 ## How the map shows the city
 
@@ -686,8 +856,10 @@ later (one day is one tick). Research opens when a city has 8 people.
   or takes less than nothing. A riverside city's pollution drifts into the
   river, so industry there hurts the river too.
 - **Everyone sees the choices.** Every city's branch, ideas and current
-  study are public: students see "What other cities chose", and the teacher
-  console has a Research panel.
+  study are public: students see "What other cities chose", the teacher
+  console has a Research panel, and the projector's city list shows each
+  city's path under its name ("🔬 Green growth: 🧱 Clean Kilns › 🌱 Careful
+  Harvest › studying ☀️ Solar Power") at 16 px or more, beside its policies.
 - **Industry Limits**, a Town Meeting rule: no city may start Heavy
   industry research past tier 1. What a city already learned stays.
 
@@ -806,7 +978,7 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 | `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / Civic / City tabs, spot picker, meeting, reports     |
 | `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                                           |
 | `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, civic projects, reflections, downloads |
-| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                                 |
+| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results; the debrief once the game ends |
 | `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                                    |
 | `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                            |
 
@@ -833,10 +1005,10 @@ work; the teacher console, the projector and the join page leave the map out.
 - **Big numbers.** The city strip shows counts up to 9,999 with a
   thousands separator ("3,412") and larger ones compactly ("12.3K",
   "1.2M"), so a rich city's coins still fit.
-- **Cards over the map.** The city strip, the tutorial or advisor, and the
-  lobby, pause or game-over card stack in one column at the top of the map,
-  so none covers another's buttons. The tutorial is hidden once the game
-  has ended.
+- **Cards over the map.** The city strip, the tutorial (or an unlock card
+  and the advisor), and the lobby, pause or game-over card stack in one
+  column at the top of the map, so none covers another's buttons. The
+  tutorial is hidden once the game has ended.
 - **Touch.** On a touch screen (CSS `any-pointer: coarse`) every sandbox
   control is at least 44×44 CSS px, and taps on controls don't wait for a
   double-tap zoom. Text fields students type in on an iPad are 16 px, so
@@ -921,11 +1093,11 @@ npm run dev                  # web on :5173, server on :3000
 Then open `/sandbox/lab` and click **Create test class**, or go to `/sandbox/teach` and
 create a game for real.
 
-| Check                                               | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                                          | Rules and map checks, balance simulations on every map, socket tests with a teacher and 5 students on a real server (sync, privacy, trades, market, meeting, retries, reconnects, roster, tick loop, team attribution), saving and a full server restart, and exports                                                                                                                                                                                                                                                                         |
-| `npm run test:e2e`                                  | Also in CI. Real browsers against the production build: teacher creates, 2 students join, tutorial, build, sync, Town Meeting, season report, reflection, projector; phones blocked, iPads allowed; `sandbox-devices.spec.ts` plays on iPad (portrait, landscape, mini) and Chromebook sizes with touch, and checks overflow, touch targets, covered buttons, dialogs and map gestures; `sandbox-resize.spec.ts` resizes and turns one game through Chromebook and iPad sizes and checks the layout, the canvas, big numbers and taps at each |
-| `npm run bots -- --create --players 30 --minutes 2` | A full class against a running server (`--url` defaults to `http://localhost:3000`, `--map nashville`): action latency and tick timing                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Check                                               | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                          | Rules and map checks, balance simulations on every map, socket tests with a teacher and 5 students on a real server (sync, privacy, trades, market, meeting, retries, reconnects, roster, tick loop, team attribution), saving and a full server restart, and exports                                                                                                                                                                                                                                                                                       |
+| `npm run test:e2e`                                  | Also in CI. Real browsers against the production build: teacher creates, 2 students join, tutorial, build, sync, Town Meeting, season report, reflection, projector; phones blocked, iPads allowed; `sandbox-devices.spec.ts` plays on iPad (portrait, landscape, mini) and Chromebook sizes with touch, and checks overflow, touch targets, covered buttons, dialogs, unlock cards and map gestures; `sandbox-resize.spec.ts` resizes and turns one game through Chromebook and iPad sizes and checks the layout, the canvas, big numbers and taps at each |
+| `npm run bots -- --create --players 30 --minutes 2` | A full class against a running server (`--url` defaults to `http://localhost:3000`, `--map nashville`): action latency and tick timing                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 One measured run on a laptop: 30 bots at ×2 speed had acks at p50 1 ms and
 p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).

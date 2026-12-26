@@ -395,7 +395,8 @@ export function Crowds({
       sendCarts(crowd, dt, CARTS_PER_CITY[tier]);
       for (const cart of crowd.carts)
         stepWalker(cart, crowd.grid, crowd.stops, dt);
-      // A cart that has arrived has unloaded.
+      // A cart that has arrived has unloaded. Dropped in place, so the frame
+      // makes no new array.
       keepInPlace(crowd.carts, (cart) => cart.state === "walk");
     }
     draw();

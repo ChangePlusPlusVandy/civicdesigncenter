@@ -28,7 +28,7 @@ import { RESEARCH_IDS } from "./research.ts";
 import { isPlainText } from "./text.ts";
 
 // Bumped whenever a payload's shape changes (EVT-010).
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const id = z
   .string()
@@ -162,6 +162,7 @@ export const clientIntentSchema = z.discriminatedUnion("type", [
   ),
   intent("triggerEvent", z.strictObject({ kind: eventKind })),
   intent("lockRoom", z.strictObject({ locked: z.boolean() })),
+  intent("showDebrief", z.strictObject({ show: z.boolean() })),
 ]);
 
 const movePlayer = z.strictObject({
@@ -305,6 +306,10 @@ export const EVENT_SCHEMAS = {
   // EVT-008: never the old or new name.
   "teacher.player_renamed": z.strictObject({ playerId: id }),
   "teacher.room_locked": z.strictObject({
+    before: z.boolean(),
+    after: z.boolean(),
+  }),
+  "teacher.debrief_shown": z.strictObject({
     before: z.boolean(),
     after: z.boolean(),
   }),

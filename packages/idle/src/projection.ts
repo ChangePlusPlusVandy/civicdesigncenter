@@ -20,10 +20,12 @@ import { projectViews, type ProjectView } from "./projectView.ts";
 import { fieldsOpen } from "./land.ts";
 import { momentFor, type Moment } from "./moments.ts";
 import { researchViews, type ResearchView } from "./researchView.ts";
+import { debriefPrompts, STORY_CAPS, type Story } from "./story.ts";
 import type {
   ActiveEvent,
   Building,
   CityState,
+  Debrief,
   HistoryPoint,
   IdleState,
   MeetingResult,
@@ -37,6 +39,15 @@ export type Audience =
   | { kind: "player"; cityId: CityId; playerId: string; name: string }
   | { kind: "teacher" }
   | { kind: "projector" };
+
+// The whole game's story for the debrief (story.ts), with questions for the
+// class and what each stock can hold at most, for shares. Public: the
+// commons, cities' people, happiness and pollution, votes, projects and
+// events.
+export interface StoryView extends Story {
+  prompts: string[];
+  caps: typeof STORY_CAPS;
+}
 
 // What everyone may see about a city: no coins or goods.
 export interface PublicCity {
@@ -176,6 +187,11 @@ export interface Projection {
   research: ResearchView[];
   // Player only: a moment to tap on their own city's map, if one is showing.
   myMoment: Moment | null;
+  // Once the game has ended: the story of the valley, the same for every
+  // audience. Null before, so the running game's updates stay small.
+  story: StoryView | null;
+  // Whether the projector shows the debrief, and how often it was started.
+  debrief: Debrief;
 }
 
 function publicCity(
@@ -398,5 +414,19 @@ export function project(
     projects: projectViews(state),
     research: researchViews(state),
     myMoment: mine ? momentFor(state, mine) : null,
+    story: state.phase === "ended" ? storyView(state) : null,
+    debrief: state.debrief,
   };
+}
+
+// Worked out once per ended state however many projections are made.
+const stories = new WeakMap<IdleState, StoryView>();
+
+function storyView(state: IdleState): StoryView {
+  let view = stories.get(state);
+  if (!view) {
+    view = { ...state.story, prompts: debriefPrompts(state), caps: STORY_CAPS };
+    stories.set(state, view);
+  }
+  return view;
 }

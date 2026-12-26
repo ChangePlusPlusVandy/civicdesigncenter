@@ -1,17 +1,20 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Volume2, VolumeX } from "lucide-react";
-import { POLICIES } from "@cs/idle";
+import { POLICIES, type PublicCity, type ResearchView } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
 import { happinessFace, panel } from "@/sandbox/game/format";
 import { Sparkline } from "@/sandbox/game/ui";
+import { DebriefShow } from "@/sandbox/game/DebriefShow";
+import { useDebrief } from "@/sandbox/game/useDebrief";
 import { FinaleCard } from "@/sandbox/game/FinaleCard";
 import { MeetingCard } from "@/sandbox/game/MeetingCard";
 import { isMuted, setMuted, unlockOnGesture } from "@/lib/sound";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
 import { ProjectCard } from "@/sandbox/game/ProjectCard";
+import { researchFor, researchPath } from "@/sandbox/game/research";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -45,6 +48,8 @@ export function ProjectorPage() {
   useEffect(() => {
     if (state && state.phase !== "ended") setSawPlay(true);
   }, [state]);
+  // The story of our valley, once the game ends (DebriefShow.tsx).
+  const debrief = useDebrief(state, sawPlay);
 
   if (error) {
     return (
@@ -62,6 +67,7 @@ export function ProjectorPage() {
   }
 
   const lastResult = state.meetingResults.at(-1);
+  const story = debrief.showing ? state.story : null;
   const joinHost = `${window.location.host}/sandbox/join`;
 
   return (
@@ -82,7 +88,7 @@ export function ProjectorPage() {
               finale={state.phase === "ended"}
               events={state.events.map((event) => event.kind)}
               flood={latestFlood(events)}
-              visit={visiting?.id ?? null}
+              visit={story ? debrief.shot : (visiting?.id ?? null)}
               ambience={!muted}
               projects={state.projects}
             />
@@ -95,15 +101,19 @@ export function ProjectorPage() {
         />
         <MeetingCard ballot={state.meeting?.policyIds ?? null} />
         <ProjectCard projects={state.projects} cities={state.cities} sound />
-        {state.phase === "ended" ? (
+        {story ? (
+          <DebriefShow game={state} story={story} debrief={debrief} />
+        ) : null}
+        {state.phase === "ended" && !story ? (
           <FinaleCard
             season={state.season}
             boards={state.leaderboards}
             cities={state.cities}
-            fanfare={sawPlay}
+            // The debrief plays the finale's sting when it starts.
+            fanfare={sawPlay && state.debrief.plays === 0}
           />
         ) : null}
-        {visiting ? (
+        {visiting && !story ? (
           <p
             key={visiting.id}
             className={cn(
@@ -150,12 +160,14 @@ export function ProjectorPage() {
                 : ""}
           </p>
         </div>
-        <NewsFeed
-          variant="projector"
-          news={state.news}
-          cities={state.cities}
-          className="absolute right-4 top-4 w-[min(40rem,55%)]"
-        />
+        {story ? null : (
+          <NewsFeed
+            variant="projector"
+            news={state.news}
+            cities={state.cities}
+            className="absolute right-4 top-4 w-[min(40rem,55%)]"
+          />
+        )}
         {state.events.length ? (
           <div className="absolute inset-x-0 bottom-6 flex justify-center">
             <p className={cn(panel, "px-6 py-3 text-2xl font-semibold")}>
@@ -173,7 +185,11 @@ export function ProjectorPage() {
         ) : null}
       </div>
 
-      <aside className="flex w-[26rem] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-5 portrait:h-[45%] portrait:w-full portrait:border-t portrait:border-l-0">
+      {/* The debrief takes the whole screen. */}
+      <aside
+        hidden={Boolean(story)}
+        className="flex w-[26rem] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-5 portrait:h-[45%] portrait:w-full portrait:border-t portrait:border-l-0"
+      >
         {state.phase === "lobby" || state.phase === "running" ? (
           <section className="rounded-2xl bg-primary p-4 text-primary-foreground">
             <p className="text-base font-medium">Join at {joinHost}</p>
@@ -243,7 +259,10 @@ export function ProjectorPage() {
                     {happinessFace(city.happiness)} {city.happiness}
                   </span>
                 </span>
-                <PolicyBadges city={city} className="w-full pl-6" />
+                <CityChoices
+                  city={city}
+                  research={researchFor(state.research, city.id)}
+                />
               </li>
             ))}
           </ul>
@@ -267,5 +286,50 @@ export function ProjectorPage() {
         </section>
       </aside>
     </main>
+  );
+}
+
+// Under each city in the projector's list: its research path and its own
+// policies, both public (IDLE-PROTOTYPE §Research, §City policies), at a
+// size the back of the room can read.
+function CityChoices({
+  city,
+  research,
+}: {
+  city: PublicCity;
+  research: ResearchView;
+}) {
+  const path = researchPath(research);
+  const studied = path.learned.length > 0 || path.studying !== null;
+  if (!studied && !city.policies.length) return null;
+  return (
+    <div className="w-full space-y-1 pl-6" data-testid="city-choices">
+      {studied ? (
+        <p className="flex flex-wrap items-baseline gap-x-1.5 text-base leading-6">
+          <span className="font-semibold">
+            <span aria-hidden="true">🔬 </span>
+            {path.branch ?? "Research"}:
+          </span>
+          {path.learned.map((idea, index) => (
+            <span key={idea.name} className="whitespace-nowrap">
+              {index ? (
+                <span className="text-muted-foreground" aria-hidden="true">
+                  ›{" "}
+                </span>
+              ) : null}
+              <span aria-hidden="true">{idea.icon}</span> {idea.name}
+            </span>
+          ))}
+          {path.studying ? (
+            <span className="whitespace-nowrap text-muted-foreground">
+              {path.learned.length ? <span aria-hidden="true">› </span> : null}
+              studying <span aria-hidden="true">{path.studying.icon}</span>{" "}
+              {path.studying.name}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      <PolicyBadges city={city} large />
+    </div>
   );
 }

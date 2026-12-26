@@ -795,9 +795,10 @@ describe("trade offers over a long game", () => {
   it("keeps only recent closed offers, so the state stops growing", () => {
     const short = longGame(40);
     const long = longGame(400);
-    // The news feed has its own cap (NEWS.keep), checked below.
+    // The news feed has its own cap (NEWS.keep), checked below, and the
+    // story its own (STORY, story.test.ts).
     const size = (state: IdleState) =>
-      JSON.stringify({ ...state, news: [] }).length;
+      JSON.stringify({ ...state, news: [], story: null }).length;
     const teacherView = (state: IdleState) =>
       JSON.stringify({
         ...project(state, { kind: "teacher" }, 1, []),

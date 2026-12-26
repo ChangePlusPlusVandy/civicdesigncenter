@@ -25,6 +25,7 @@ import {
 } from "../format";
 import { Meter, Section, Sparkline } from "../ui";
 import type { Run } from "./BuildPanel";
+import { CityRecap } from "./CityRecap";
 
 const CONTRIBUTION_LABELS: [keyof Contribution, string, string][] = [
   ["builds", "🏗️", "built"],
@@ -633,6 +634,8 @@ export function PhaseCard({
       className={cn(
         panel,
         "pointer-events-auto w-full max-w-md self-center px-5 py-4 text-center",
+        // The recap scrolls inside the card on a short map.
+        game.phase === "ended" && "max-h-[min(70dvh,40rem)] overflow-y-auto",
       )}
       role="status"
     >
@@ -663,13 +666,7 @@ export function PhaseCard({
             <span aria-hidden="true">🎉 </span>
             Game over!
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {city.name} finished with {city.population} people and{" "}
-            {Math.round(city.happiness)} happiness.
-          </p>
-          <div className="mt-3 text-left">
-            <Leaderboards game={game} highlight={city.id} level={3} />
-          </div>
+          <CityRecap game={game} city={city} />
         </>
       )}
     </div>
