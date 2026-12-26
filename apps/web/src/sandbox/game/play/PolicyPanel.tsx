@@ -113,9 +113,12 @@ export function PolicyPanel({
 export function PolicyBadges({
   city,
   className,
+  large = false,
 }: {
   city: Pick<PublicCity, "policies">;
   className?: string;
+  // Bigger text, for the projector.
+  large?: boolean;
 }) {
   if (!city.policies.length) return null;
   return (
@@ -123,7 +126,10 @@ export function PolicyBadges({
       {city.policies.map((id: CityPolicyId) => (
         <span
           key={id}
-          className="rounded-full bg-secondary px-2 py-0.5 text-sm font-medium"
+          className={cn(
+            "rounded-full bg-secondary px-2 py-0.5 font-medium",
+            large ? "text-base" : "text-sm",
+          )}
         >
           <span aria-hidden="true">{CITY_POLICIES[id].icon}</span>{" "}
           {CITY_POLICIES[id].name}

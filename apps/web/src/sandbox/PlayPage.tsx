@@ -58,6 +58,13 @@ import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/components/Confetti";
 import { StatBar } from "@/sandbox/game/play/StatBreakdown";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
+import { UnlockCard } from "@/sandbox/game/play/UnlockCard";
+import {
+  UNLOCK_SECTIONS,
+  type UnlockCard as Unlock,
+} from "@/sandbox/game/unlocks";
+import { useUnlocks } from "@/sandbox/game/useUnlocks";
+import type { StatId } from "@/sandbox/game/breakdown";
 import {
   DemandChip,
   previewLine,
@@ -180,7 +187,14 @@ function PlayerGame({
       />
     );
   }
-  return <PlayView game={game} state={game.state} city={game.state.myCity} />;
+  return (
+    <PlayView
+      code={session.code}
+      game={game}
+      state={game.state}
+      city={game.state.myCity}
+    />
+  );
 }
 
 const ACTION_SOUNDS: Partial<Record<ClientIntent["type"], Sound>> = {
@@ -227,10 +241,12 @@ function useRun(
 }
 
 function PlayView({
+  code,
   game,
   state,
   city,
 }: {
+  code: string;
   game: GameConnection;
   state: Projection;
   city: PrivateCity;
@@ -247,6 +263,8 @@ function PlayView({
   // The "Your buildings" row that opened the details, for focus (#159).
   const [listSpot, setListSpot] = useState<ListSpot | null>(null);
   const [quarterTurns, setQuarterTurns] = useState(0);
+  // An unlock card asking the city strip to open one stat's panel.
+  const [statRequest, setStatRequest] = useState<{ stat: StatId } | null>(null);
   const [reportSeen, setReportSeen] = useState(
     () => city.lastReport?.season ?? 0,
   );
@@ -389,6 +407,49 @@ function PlayView({
   const { ref: headerRef, insetTop } = usePortraitInset();
   const tutorial = useTutorial({ state, city, tab });
   const target = tutorial.step?.target;
+  // Never during the first-day tutorial, and not while placing a building.
+  const unlocks = useUnlocks({
+    code,
+    state,
+    city,
+    paused: Boolean(tutorial.step) || placing !== null,
+  });
+
+  function handleUnlock(card: Unlock) {
+    unlocks.dismiss(card.id);
+    const action = card.action;
+    if (action.kind === "moment") {
+      tapMoment();
+    } else if (action.kind === "stat") {
+      setStatRequest({ stat: action.stat });
+    } else if (action.kind === "tile") {
+      setListSpot(null);
+      setSelected(map.tileAt(action.x, action.y) ?? null);
+    } else {
+      setSelected(null);
+      setTab(action.tab);
+      const section = action.section;
+      // Scroll only the side panel: scrolling the section into view would
+      // also move the page, which never scrolls.
+      if (section)
+        requestAnimationFrame(() => {
+          const panelBox = document.getElementById("side-panel");
+          const target = document.getElementById(section);
+          if (!panelBox || !target) return;
+          panelBox.scrollTo({
+            top:
+              target.getBoundingClientRect().top -
+              panelBox.getBoundingClientRect().top +
+              panelBox.scrollTop -
+              12,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "auto"
+              : "smooth",
+          });
+        });
+    }
+  }
 
   function handleTip(tip: Tip) {
     setSelected(null);
@@ -529,6 +590,7 @@ function PlayView({
                 setSelected(null);
                 setTab("city");
               }}
+              openRequest={statRequest}
             >
               <DemandChip city={city} />
             </StatBar>
@@ -544,9 +606,25 @@ function PlayView({
               onNext={tutorial.next}
               onSkip={tutorial.skip}
             />
-          ) : state.phase === "running" && !placing ? (
-            <AdvisorCard tips={tips} onAction={handleTip} />
-          ) : null}
+          ) : (
+            <>
+              {unlocks.card ? (
+                <UnlockCard
+                  key={unlocks.card.id}
+                  card={unlocks.card}
+                  onAction={handleUnlock}
+                  onDismiss={(card) => unlocks.dismiss(card.id)}
+                />
+              ) : null}
+              {/* While a card shows, the advisor steps aside unless a
+                  problem needs attention now. */}
+              {state.phase === "running" &&
+              !placing &&
+              (!unlocks.card || tips[0]?.tone === "warn") ? (
+                <AdvisorCard tips={tips} onAction={handleTip} />
+              ) : null}
+            </>
+          )}
           <MomentButton
             moment={state.phase === "running" ? state.myMoment : null}
             tick={state.tick}
@@ -674,7 +752,9 @@ function PlayView({
               </h2>
               {tab === "build" ? (
                 <>
-                  <LandPanel city={city} run={run} />
+                  <div id={UNLOCK_SECTIONS.land}>
+                    <LandPanel city={city} run={run} />
+                  </div>
                   {placing ? (
                     <SpotPicker
                       map={map}
@@ -716,12 +796,18 @@ function PlayView({
                 <TradePanel game={state} city={city} run={run} />
               ) : tab === "civic" ? (
                 <div className="space-y-6">
-                  <ResearchPanel game={state} city={city} run={run} />
-                  <ProjectsPanel game={state} city={city} run={run} />
+                  <div id={UNLOCK_SECTIONS.research}>
+                    <ResearchPanel game={state} city={city} run={run} />
+                  </div>
+                  <div id={UNLOCK_SECTIONS.projects}>
+                    <ProjectsPanel game={state} city={city} run={run} />
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-5">
-                  <PolicyPanel game={state} city={city} run={run} />
+                  <div id={UNLOCK_SECTIONS.policies}>
+                    <PolicyPanel game={state} city={city} run={run} />
+                  </div>
                   <CityPanel game={state} city={city} events={game.events} />
                 </div>
               )}
