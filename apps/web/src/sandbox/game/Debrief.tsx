@@ -196,7 +196,7 @@ export function DebriefSummary({
   return (
     <section
       aria-labelledby="debrief-title"
-      className="absolute inset-0 z-20 grid grid-rows-[auto_minmax(0,1fr)] gap-[0.8em] overflow-hidden bg-background p-[1em] text-foreground portrait:grid-rows-none portrait:overflow-y-auto"
+      className="absolute inset-0 z-20 grid grid-rows-[auto_minmax(0,1fr)] gap-[0.8em] overflow-hidden bg-background p-[1em] text-foreground portrait:block portrait:space-y-[0.8em] portrait:overflow-y-auto"
       style={{ fontSize: "clamp(16px, 1.2vw, 26px)" }}
     >
       <header className="flex flex-wrap items-baseline gap-x-[1em] gap-y-[0.2em]">
@@ -213,11 +213,11 @@ export function DebriefSummary({
           <div className="ml-auto flex gap-[0.5em]">{actions}</div>
         ) : null}
       </header>
-      <div className="grid min-h-0 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-[0.8em] portrait:min-h-fit portrait:grid-cols-1">
+      <div className="grid min-h-0 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-[0.8em] portrait:flex portrait:flex-col">
         <div
           className={cn(
             card,
-            "flex min-h-0 flex-col gap-[0.6em] p-[0.9em] portrait:min-h-fit",
+            "flex min-h-0 flex-col gap-[0.6em] p-[0.9em] portrait:shrink-0",
           )}
         >
           <h3 className="text-[1.15em] font-semibold">
@@ -230,11 +230,11 @@ export function DebriefSummary({
           />
           <ThenAndNow story={story} />
         </div>
-        <div className="flex min-h-0 flex-col gap-[0.8em] portrait:min-h-fit">
+        <div className="flex min-h-0 flex-col gap-[0.8em] portrait:shrink-0">
           <div
             className={cn(
               card,
-              "min-h-0 flex-1 overflow-hidden p-[0.9em] portrait:min-h-fit",
+              "min-h-0 flex-1 overflow-hidden p-[0.9em] portrait:shrink-0",
             )}
           >
             <h3 className="mb-[0.5em] text-[1.15em] font-semibold">
