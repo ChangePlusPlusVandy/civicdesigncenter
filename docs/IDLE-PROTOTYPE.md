@@ -284,6 +284,41 @@ reports (`world/quality.ts`):
   software WebGL (stepped down to low), the main thread went from always
   busy to 82% busy, and page responsiveness from 30 to 43 animation frames
   a second.
+- **Still parts are merged.** Each city's fence and the parts of its
+  buildings that don't move are drawn as a few merged meshes, one per look
+  (finish and shadow flags), with each part's colour stored per vertex
+  (`world/StaticBatch.tsx`, `world/batch.ts`). The landmarks, project sites,
+  locked fields' padlocks, coverage marks, placement cells and the selected
+  tile's frame are merged the same way. A city is merged again only when
+  what it draws changes (a new building, a level, a colour). Anything that
+  moves (spinning blades, bobbing boats, flags, flames, a building popping
+  up, the tram, the crane's jib) is marked `userData.live` and drawn on its
+  own. Each farm's crop rows are one instanced mesh, and every city's
+  fence-walkers are two (bodies and heads). Taps still reach the original
+  parts, which stay in the scene, hidden.
+- Where two cities' fences meet, each city's fence sits 0.0001 higher than
+  the next city's, so the same colour always shows on the shared line.
+- The floating labels (city names, badges, field tags) are moved only on
+  frames where the camera, the canvas size or the labels changed.
+- Measured on the play page of a paused 5-city Nashville game with 20
+  buildings, the student's own city in view, pixel ratio 2, in headless
+  Chromium with the GPU; draw calls per frame from `renderer.info`, summed
+  over every render pass:
+
+  | View     | Tier | Draw calls before | Draw calls after |
+  | -------- | ---- | ----------------- | ---------------- |
+  | 1080×810 | High | 330               | 126              |
+  | 810×1080 | High | 236               | 106              |
+  | 1080×810 | Low  | 307               | 103              |
+  | 810×1080 | Low  | 213               | 83               |
+
+  With the CPU slowed 4× (high tier), the main thread went from 17% to 15%
+  busy at 1080×810 and from 17% to 13% at 810×1080, and each frame's
+  `render()` call from 4.0 to 2.7 ms and from 3.6 to 2.5 ms. Both builds held
+  60 animation frames a second. Screenshots of both builds at both sizes
+  differ in under 0.04% of pixels: the shared fence line and scattered
+  single pixels along edges.
+
 - `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
   a tier, to test a device's look or to lighten a slow projector.
 - Camera moves, the light's fades and the shake use the frame time, so they

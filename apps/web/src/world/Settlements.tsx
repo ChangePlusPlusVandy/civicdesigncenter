@@ -1,6 +1,7 @@
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,18 +9,39 @@ import {
 } from "react";
 import { Billboard } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import type { Group, Mesh, MeshStandardMaterial } from "three";
+import {
+  BoxGeometry,
+  Color,
+  InstancedBufferAttribute,
+  Matrix4,
+  Quaternion,
+  SphereGeometry,
+  Vector3,
+  type Group,
+  type InstancedMesh,
+  type Mesh,
+  type MeshStandardMaterial,
+} from "three";
 import { BUILDINGS, type PublicCity } from "@cs/idle";
 import { BuildingModel, type Look } from "./Buildings";
 import { LIGHT_FADE_SECONDS, easeInOutCubic } from "./cinematic";
 import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
-import { Ball, Box } from "./parts";
+import { Box } from "./parts";
+import { partMaterial } from "./partMaterials";
 import { MapContext, MotionContext, hash, toWorld } from "./scene";
 import { cityStory, homeFill, variantOf, windowGlow } from "./storyCues";
 import { getWindowGlow, setWindowGlow } from "./storyLight";
 import { CitySmoke } from "./storySmoke";
+import { StaticBatch } from "./StaticBatch";
+import { useBatchRefresh } from "./batchContext";
+import { pointAt, walkPath } from "./walkers";
 
-function Fence({ city }: { city: PublicCity }) {
+// Neighbouring cities' fences meet on the same line. Each sits a hair
+// higher than the next city's (far too little to see), so where they
+// overlap the same colour always shows, whatever order they are drawn in.
+const FENCE_STEP = 0.0001;
+
+function Fence({ city, rank }: { city: PublicCity; rank: number }) {
   const { plot } = useContext(MapContext).cityInfo(city.id);
   const [x0, z0] = toWorld(plot.x, plot.y);
   const left = x0 - 0.5;
@@ -27,7 +49,7 @@ function Fence({ city }: { city: PublicCity }) {
   const right = left + plot.width;
   const bottom = top + plot.height;
   return (
-    <group>
+    <group position-y={rank * FENCE_STEP}>
       {(
         [
           [(left + right) / 2, top, plot.width, 0.05],
@@ -69,78 +91,104 @@ const AHEAD: [number, number] = [0, 0];
 
 // Citizens strolling along their city's fence. More people, more walkers.
 // They cast no shadow, so the game map's shadows need no redraw every frame
-// (shadowsFollowMotion).
-function Walkers({ city }: { city: PublicCity }) {
-  const animate = useContext(MotionContext);
-  const walkers = useRef<(Group | null)[]>([]);
-  const { plot } = useContext(MapContext).cityInfo(city.id);
-  const count = Math.min(Math.max(Math.round(city.population / 2), 1), 10);
-  const [x0, z0] = toWorld(plot.x, plot.y);
-  const inset = 0.12;
-  const minX = x0 - 0.5 + inset;
-  const minZ = z0 - 0.5 + inset;
-  const width = plot.width - inset * 2;
-  const depth = plot.height - inset * 2;
-  const perimeter = 2 * (width + depth);
+// (shadowsFollowMotion). Every city's walkers are two instanced meshes (bodies
+// in their city's colour, heads), so they cost two draw calls in all.
+const WALKERS_PER_CITY = 10;
+const MAX_CITIES = 5;
+const WALKER_MAX = WALKERS_PER_CITY * MAX_CITIES;
+const bodyGeometry = new BoxGeometry(0.06, 0.1, 0.05);
+// A box whose bottom sits 0.02 above the walker's feet, as parts.tsx Box.
+bodyGeometry.translate(0, 0.07, 0);
+const headGeometry = new SphereGeometry(0.032, 6, 4);
+headGeometry.translate(0, 0.16, 0);
+const walkerMatrix = new Matrix4();
+const walkerTurn = new Quaternion();
+const walkerAt = new Vector3();
+const walkerScale = new Vector3(1, 1, 1);
+const Y_AXIS = new Vector3(0, 1, 0);
+const walkerColor = new Color();
 
-  // Writes into `out`, so the frame loop makes no garbage.
-  function pointAt(distance: number, out: [number, number]) {
-    const d = ((distance % perimeter) + perimeter) % perimeter;
-    if (d < width) {
-      out[0] = minX + d;
-      out[1] = minZ;
-    } else if (d < width + depth) {
-      out[0] = minX + width;
-      out[1] = minZ + d - width;
-    } else if (d < 2 * width + depth) {
-      out[0] = minX + width - (d - width - depth);
-      out[1] = minZ + depth;
-    } else {
-      out[0] = minX;
-      out[1] = minZ + depth - (d - 2 * width - depth);
+function Walkers({ cities }: { cities: PublicCity[] }) {
+  const animate = useContext(MotionContext);
+  const map = useContext(MapContext);
+  const bodies = useRef<InstancedMesh>(null);
+  const heads = useRef<InstancedMesh>(null);
+  // White bodies, tinted per walker by the instance colour.
+  const bodyMaterial = useMemo(() => partMaterial("#ffffff"), []);
+  const headMaterial = useMemo(() => partMaterial("#f0c9a0"), []);
+  const paths = useMemo(
+    () =>
+      cities
+        .slice(0, MAX_CITIES)
+        .map((city) =>
+          walkPath(map.cityInfo(city.id).plot, city.population, city.color),
+        ),
+    [cities, map],
+  );
+
+  // Body colours change only when the cities do.
+  useLayoutEffect(() => {
+    const b = bodies.current;
+    if (!b) return;
+    let n = 0;
+    for (const path of paths) {
+      walkerColor.set(path.color);
+      for (let i = 0; i < path.count; i++) b.setColorAt(n++, walkerColor);
     }
-    return out;
-  }
+    if (b.instanceColor) b.instanceColor.needsUpdate = true;
+  }, [paths]);
 
   useFrame(({ clock }) => {
+    const b = bodies.current;
+    const h = heads.current;
+    if (!b || !h) return;
     const time = animate ? clock.elapsedTime : 0;
-    walkers.current.forEach((walker, i) => {
-      if (!walker) return;
-      const direction = i % 2 ? -1 : 1;
-      const speed = 0.2 + hash(i, plot.x, plot.y) * 0.14;
-      const distance = (i / count) * perimeter + direction * speed * time;
-      const [x, z] = pointAt(distance, HERE);
-      const [ax, az] = pointAt(distance + direction * 0.05, AHEAD);
-      walker.position.set(x, Math.abs(Math.sin(time * 9 + i)) * 0.02, z);
-      walker.rotation.y = Math.atan2(ax - x, az - z);
-    });
+    let n = 0;
+    for (const path of paths) {
+      for (let i = 0; i < path.count; i++) {
+        const direction = i % 2 ? -1 : 1;
+        const speed = 0.2 + hash(i, path.seedX, path.seedY) * 0.14;
+        const distance =
+          (i / path.count) * path.perimeter + direction * speed * time;
+        const [x, z] = pointAt(path, distance, HERE);
+        const [ax, az] = pointAt(path, distance + direction * 0.05, AHEAD);
+        walkerAt.set(x, Math.abs(Math.sin(time * 9 + i)) * 0.02, z);
+        walkerTurn.setFromAxisAngle(Y_AXIS, Math.atan2(ax - x, az - z));
+        walkerMatrix.compose(walkerAt, walkerTurn, walkerScale);
+        b.setMatrixAt(n, walkerMatrix);
+        h.setMatrixAt(n, walkerMatrix);
+        n++;
+      }
+    }
+    b.count = n;
+    h.count = n;
+    b.instanceMatrix.needsUpdate = true;
+    h.instanceMatrix.needsUpdate = true;
   });
 
   return (
-    <group>
-      {Array.from({ length: count }, (_, i) => (
-        <group
-          key={i}
-          ref={(group) => {
-            walkers.current[i] = group;
-          }}
-        >
-          <Box
-            size={[0.06, 0.1, 0.05]}
-            position={[0, 0.02, 0]}
-            color={city.color}
-            shadow={false}
-          />
-          <Ball
-            radius={0.032}
-            detail={0}
-            position={[0, 0.16, 0]}
-            color="#f0c9a0"
-            shadow={false}
-          />
-        </group>
-      ))}
-    </group>
+    <>
+      <instancedMesh
+        ref={(m) => {
+          bodies.current = m;
+          if (m && !m.instanceColor)
+            m.instanceColor = new InstancedBufferAttribute(
+              new Float32Array(WALKER_MAX * 3),
+              3,
+            );
+        }}
+        args={[bodyGeometry, bodyMaterial, WALKER_MAX]}
+        frustumCulled={false}
+        receiveShadow
+        raycast={() => null}
+      />
+      <instancedMesh
+        ref={heads}
+        args={[headGeometry, headMaterial, WALKER_MAX]}
+        frustumCulled={false}
+        raycast={() => null}
+      />
+    </>
   );
 }
 
@@ -161,12 +209,21 @@ function Appear({
   const group = useRef<Group>(null);
   const start = useRef<number | null>(null);
   const done = useRef(false);
+  const refresh = useBatchRefresh();
+  // Drawn on its own while it grows, then merged into its city (StaticBatch).
+  useLayoutEffect(() => {
+    if (group.current) group.current.userData.live = enabled && !done.current;
+  }, [enabled]);
   useFrame(({ clock, gl }) => {
     if (!enabled || done.current || !group.current) return;
     const t = Math.min(secondsSince(start, clock.elapsedTime) / 0.5, 1);
     group.current.scale.setScalar(Math.max(easeOutBack(t), 0.001));
     gl.shadowMap.needsUpdate = true;
     done.current = t >= 1;
+    if (done.current) {
+      group.current.userData.live = false;
+      refresh();
+    }
   });
   return (
     <group ref={group} scale={enabled ? 0.001 : 1}>
@@ -201,7 +258,7 @@ function DustPuff() {
   });
   if (done) return null;
   return (
-    <group>
+    <group userData-live>
       {Array.from({ length: PUFF_COUNT }, (_, i) => (
         <mesh
           key={i}
@@ -225,7 +282,7 @@ function DustPuff() {
 
 function PausedSign() {
   return (
-    <Billboard position={[0, 1.05, 0]}>
+    <Billboard position={[0, 1.05, 0]} userData-live>
       <mesh rotation-x={Math.PI / 2}>
         <cylinderGeometry args={[0.13, 0.13, 0.02, 8]} />
         <meshBasicMaterial color="#d6453b" />
@@ -269,7 +326,16 @@ function WindowGlow({ season }: { season?: number }) {
   return null;
 }
 
-function City({ city, known }: { city: PublicCity; known: Set<string> }) {
+function City({
+  city,
+  rank,
+  known,
+}: {
+  city: PublicCity;
+  // Higher fences win where two cities' fences meet (Fence).
+  rank: number;
+  known: Set<string>;
+}) {
   const animate = useContext(MotionContext);
   // What the city's numbers look like on the map (storyCues.ts).
   const story = useMemo(() => cityStory(city), [city]);
@@ -277,36 +343,38 @@ function City({ city, known }: { city: PublicCity; known: Set<string> }) {
 
   return (
     <group>
-      <Fence city={city} />
-      <Walkers city={city} />
       <CitySmoke city={city} smog={story.smog} fill={fill} />
-      {city.buildings.map((building) => {
-        const [x, z] = toWorld(building.x, building.y);
-        const hasWorkers = BUILDINGS[building.kind].workers > 0;
-        const look: Look = {
-          variant: variantOf(building.id),
-          gloom: story.gloom,
-          soot: story.soot,
-          boarded: story.boarded,
-          thriving: story.thriving,
-          fill: fill.get(building.id) ?? 0,
-          litShare: story.litShare,
-          crowded: story.crowded,
-        };
-        return (
-          <group key={building.id} position={[x, 0, z]}>
-            <Appear enabled={animate && !known.has(building.id)}>
-              <BuildingModel
-                building={building}
-                color={city.color}
-                look={look}
-              />
-            </Appear>
-            {animate && !known.has(building.id) ? <DustPuff /> : null}
-            {hasWorkers && !building.running ? <PausedSign /> : null}
-          </group>
-        );
-      })}
+      {/* The fence and every building's still parts in a few draw calls. */}
+      <StaticBatch>
+        <Fence city={city} rank={rank} />
+        {city.buildings.map((building) => {
+          const [x, z] = toWorld(building.x, building.y);
+          const hasWorkers = BUILDINGS[building.kind].workers > 0;
+          const look: Look = {
+            variant: variantOf(building.id),
+            gloom: story.gloom,
+            soot: story.soot,
+            boarded: story.boarded,
+            thriving: story.thriving,
+            fill: fill.get(building.id) ?? 0,
+            litShare: story.litShare,
+            crowded: story.crowded,
+          };
+          return (
+            <group key={building.id} position={[x, 0, z]}>
+              <Appear enabled={animate && !known.has(building.id)}>
+                <BuildingModel
+                  building={building}
+                  color={city.color}
+                  look={look}
+                />
+              </Appear>
+              {animate && !known.has(building.id) ? <DustPuff /> : null}
+              {hasWorkers && !building.running ? <PausedSign /> : null}
+            </group>
+          );
+        })}
+      </StaticBatch>
     </group>
   );
 }
@@ -327,8 +395,14 @@ export function Settlements({
   return (
     <group>
       <WindowGlow season={season} />
-      {cities.map((city) => (
-        <City key={city.id} city={city} known={known} />
+      <Walkers cities={cities} />
+      {cities.map((city, i) => (
+        <City
+          key={city.id}
+          city={city}
+          rank={cities.length - 1 - i}
+          known={known}
+        />
       ))}
     </group>
   );

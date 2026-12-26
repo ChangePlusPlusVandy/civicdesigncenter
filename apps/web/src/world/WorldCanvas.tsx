@@ -636,6 +636,9 @@ function Lights({
   const sunHeight = useRef(1);
   // Weather as shown now, read by Rain.
   const weather = useRef<Weather>({ rain: 0, heat: 0 });
+  // Reused every frame, so the light's frame callback allocates nothing.
+  const lightRefs = useRef<Partial<LightRefs>>({});
+  const mood = useRef({ night: 0, sunHeight: 1 });
 
   useEffect(() => {
     const to = lookOf(seasonLight(season));
@@ -701,13 +704,11 @@ function Lights({
   }, [shadowMapSize, shadowRadius, get]);
 
   useFrame((_, delta) => {
-    const [h, d, b, f, c] = [
-      hemi.current,
-      sun.current,
-      bounce.current,
-      fog.current,
-      background.current,
-    ];
+    const h = hemi.current;
+    const d = sun.current;
+    const b = bounce.current;
+    const f = fog.current;
+    const c = background.current;
     const season = now.current;
     const w = weather.current;
     if (!h || !d || !b || !f || !c || !season) return;
@@ -749,14 +750,17 @@ function Lights({
     }
     nightGlow.value = night.current;
     mixed.current ??= lookOf(start);
+    const refs = lightRefs.current;
+    refs.hemi = h;
+    refs.sun = d;
+    refs.bounce = b;
+    refs.fog = f;
+    refs.background = c;
+    mood.current.night = night.current;
+    mood.current.sunHeight = sunHeight.current;
     showLook(
-      { hemi: h, sun: d, bounce: b, fog: f, background: c },
-      moodLook(
-        mixed.current,
-        season,
-        { night: night.current, sunHeight: sunHeight.current },
-        w,
-      ),
+      refs as LightRefs,
+      moodLook(mixed.current, season, mood.current, w),
     );
   });
 
