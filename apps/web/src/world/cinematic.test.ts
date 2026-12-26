@@ -6,6 +6,11 @@ import {
   beatPose,
   decayTrauma,
   easeInOutCubic,
+  LOBBY_BREATH,
+  LOBBY_EASE_SECONDS,
+  LOBBY_SWAY,
+  LOBBY_SWAY_SECONDS,
+  lobbyPose,
   poseAt,
   SEASON_LIGHTS,
   seasonLight,
@@ -151,5 +156,59 @@ describe("approach", () => {
     expect(approach(0, 1, 8, 1)).toBeCloseTo(many, 10);
     expect(approach(0, 1, 8, 0)).toBe(0);
     expect(approach(0, 1, 8, 100)).toBeCloseTo(1);
+  });
+});
+
+describe("the projector's lobby drift", () => {
+  const base: Pose = { x: 0, z: 0, zoom: 40, yaw: Math.PI / 4 };
+
+  it("opens still on the framed map, then eases into the drift", () => {
+    expect(lobbyPose(base, 0)).toEqual(base);
+    // A second in, it has barely moved: no jolt as the page opens.
+    const early = lobbyPose(base, 1);
+    expect(Math.abs(early.yaw - base.yaw)).toBeLessThan(0.002);
+    expect(early.zoom).toBeGreaterThan(base.zoom * 0.999);
+  });
+
+  it("sways a little either side of the usual angle, never round", () => {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let s = 0; s < 400; s += 0.5) {
+      const { yaw } = lobbyPose(base, s);
+      low = Math.min(low, yaw);
+      high = Math.max(high, yaw);
+    }
+    expect(high - base.yaw).toBeCloseTo(LOBBY_SWAY, 2);
+    expect(base.yaw - low).toBeCloseTo(LOBBY_SWAY, 2);
+    expect(lobbyPose(base, LOBBY_SWAY_SECONDS * 3).yaw).toBeCloseTo(
+      base.yaw,
+      6,
+    );
+  });
+
+  it("only breathes out, so the whole map stays in view", () => {
+    for (let s = 0; s < 400; s += 0.5) {
+      const { zoom } = lobbyPose(base, s);
+      expect(zoom).toBeLessThanOrEqual(base.zoom);
+      expect(zoom).toBeGreaterThanOrEqual(base.zoom * (1 - LOBBY_BREATH));
+    }
+  });
+
+  it("moves slowly enough to stay calm", () => {
+    // Under a twentieth of a radian a second: no faster than the finale.
+    for (let s = LOBBY_EASE_SECONDS; s < 200; s += 0.25) {
+      const turn = Math.abs(
+        lobbyPose(base, s + 0.25).yaw - lobbyPose(base, s).yaw,
+      );
+      expect(turn / 0.25).toBeLessThan(0.05);
+    }
+  });
+
+  it("lifts the map's middle by looking toward the camera", () => {
+    const pose = lobbyPose(base, 0, 2);
+    // The camera sits along (sin yaw, cos yaw) from what it looks at.
+    expect(pose.x).toBeCloseTo(2 * Math.sin(base.yaw), 6);
+    expect(pose.z).toBeCloseTo(2 * Math.cos(base.yaw), 6);
+    expect(Math.hypot(pose.x, pose.z)).toBeCloseTo(2, 6);
   });
 });

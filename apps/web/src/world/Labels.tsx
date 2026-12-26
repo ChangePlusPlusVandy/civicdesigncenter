@@ -13,6 +13,7 @@ import {
   type BuildingStatus,
   type Good,
 } from "@cs/idle";
+import { Pop } from "@/components/Pop";
 import type { StoryHint } from "./storyCues";
 
 export interface Label {
@@ -123,6 +124,41 @@ export function MapTag({
           </span>
         ))}
       </span>
+    </span>
+  );
+}
+
+// A city's tag in the projector's lobby: its name large enough to read from
+// the back of a classroom, and a note with a count ("3 joined") that pops
+// when the count goes up.
+export function LobbyTag({
+  text,
+  color,
+  note,
+  value,
+}: {
+  text: string;
+  color: string;
+  note: string;
+  value: number;
+}) {
+  return (
+    // Sized by the map's width (WorldCanvas is a size container), so the
+    // tags of neighbouring towns don't crowd on a small projector.
+    <span className="flex flex-col items-center gap-0.5 whitespace-nowrap @min-[72rem]:gap-1">
+      <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-base font-semibold text-foreground shadow-md @min-[72rem]:gap-2 @min-[72rem]:px-3 @min-[72rem]:py-1 @min-[72rem]:text-xl">
+        <span
+          className="size-2.5 rounded-full @min-[72rem]:size-3"
+          style={{ background: color }}
+        />
+        {text}
+      </span>
+      <Pop
+        value={value}
+        className="rounded-full bg-foreground/85 px-2.5 py-0.5 text-sm font-bold text-background shadow-md @min-[72rem]:px-3 @min-[72rem]:text-lg"
+      >
+        {note}
+      </Pop>
     </span>
   );
 }

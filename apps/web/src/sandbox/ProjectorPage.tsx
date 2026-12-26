@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Volume2, VolumeX } from "lucide-react";
-import { POLICIES } from "@cs/idle";
+import { getMap, POLICIES } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
 import { happinessFace, panel } from "@/sandbox/game/format";
@@ -12,6 +12,15 @@ import { isMuted, setMuted, unlockOnGesture } from "@/lib/sound";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
 import { ProjectCard } from "@/sandbox/game/ProjectCard";
+import { KickoffCard, LobbyCard } from "@/sandbox/game/ProjectorLobby";
+import { useKickoff } from "@/sandbox/game/useKickoff";
+import {
+  joinedText,
+  lobbyIntro,
+  lobbyNotes,
+  totalJoined,
+} from "@/sandbox/game/lobby";
+import { Pop } from "@/components/Pop";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -34,7 +43,30 @@ export function ProjectorPage() {
     [code],
   );
   const { state, error, events } = useGame(auth);
-  const visiting = useTour(state?.cities ?? [], state?.phase === "running");
+  const lobby = state?.phase === "lobby";
+  // The game just began here: the camera glides from the lobby onto the
+  // map and plays the season beat with a title card; the tour waits.
+  const kickoff = useKickoff(state?.phase);
+  const visiting = useTour(
+    state?.cities ?? [],
+    state?.phase === "running" && !kickoff,
+  );
+  // How much of the map the join card covers, for the lobby's framing.
+  const [cardHeight, setCardHeight] = useState(0);
+  const cities = state?.cities;
+  const lobbyView = useMemo(() => {
+    if (!lobby || !cities) return null;
+    const notes = lobbyNotes(cities);
+    return {
+      insetBottom: cardHeight,
+      notes: Object.fromEntries(
+        cities.map((city) => [
+          city.id,
+          { text: notes[city.id] ?? "", value: city.playerCount },
+        ]),
+      ),
+    };
+  }, [lobby, cities, cardHeight]);
   // Whether this page saw the game before it ended (for the finale's fanfare).
   const [sawPlay, setSawPlay] = useState(false);
   const [muted, setMutedState] = useState(isMuted);
@@ -63,6 +95,7 @@ export function ProjectorPage() {
 
   const lastResult = state.meetingResults.at(-1);
   const joinHost = `${window.location.host}/sandbox/join`;
+  const map = getMap(state.mapId);
 
   return (
     // An upright screen (an iPad mirrored to the board) puts the panel under
@@ -77,12 +110,14 @@ export function ProjectorPage() {
               cities={state.cities}
               commons={state.commons}
               tick={state.tick}
-              beat={state.season}
+              // The kickoff marks the start with the season beat too.
+              beat={state.season + (kickoff ? 1 : 0)}
               season={state.season}
               finale={state.phase === "ended"}
               events={state.events.map((event) => event.kind)}
               flood={latestFlood(events)}
               visit={visiting?.id ?? null}
+              lobby={lobbyView}
               ambience={!muted}
               projects={state.projects}
             />
@@ -94,6 +129,15 @@ export function ProjectorPage() {
           sound
         />
         <MeetingCard ballot={state.meeting?.policyIds ?? null} />
+        <KickoffCard on={kickoff} />
+        <LobbyCard
+          open={lobby}
+          code={code}
+          joinAddress={joinHost}
+          intro={lobbyIntro(map)}
+          total={totalJoined(state.cities)}
+          onHeight={setCardHeight}
+        />
         <ProjectCard projects={state.projects} cities={state.cities} sound />
         {state.phase === "ended" ? (
           <FinaleCard
@@ -142,7 +186,9 @@ export function ProjectorPage() {
             </button>
           </div>
           <p className="text-lg font-semibold text-muted-foreground">
-            Season {state.season} · Day {state.tick}
+            {lobby
+              ? "Waiting for the teacher to start"
+              : `Season ${state.season} · Day ${state.tick}`}
             {state.phase === "paused"
               ? " · Paused"
               : state.phase === "ended"
@@ -174,7 +220,8 @@ export function ProjectorPage() {
       </div>
 
       <aside className="flex w-[26rem] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-5 portrait:h-[45%] portrait:w-full portrait:border-t portrait:border-l-0">
-        {state.phase === "lobby" || state.phase === "running" ? (
+        {/* In the lobby the join card over the map holds the code. */}
+        {state.phase === "running" ? (
           <section className="rounded-2xl bg-primary p-4 text-primary-foreground">
             <p className="text-base font-medium">Join at {joinHost}</p>
             <p
@@ -237,12 +284,20 @@ export function ProjectorPage() {
                   aria-hidden="true"
                 />
                 <span className="font-semibold">{city.name}</span>
-                <span className="ml-auto flex gap-4 tabular-nums">
-                  <span title="People">👥 {city.population}</span>
-                  <span title="Happiness">
-                    {happinessFace(city.happiness)} {city.happiness}
+                {lobby ? (
+                  <span className="ml-auto font-semibold tabular-nums">
+                    <Pop value={city.playerCount}>
+                      {joinedText(city.playerCount)}
+                    </Pop>
                   </span>
-                </span>
+                ) : (
+                  <span className="ml-auto flex gap-4 tabular-nums">
+                    <span title="People">👥 {city.population}</span>
+                    <span title="Happiness">
+                      {happinessFace(city.happiness)} {city.happiness}
+                    </span>
+                  </span>
+                )}
                 <PolicyBadges city={city} className="w-full pl-6" />
               </li>
             ))}

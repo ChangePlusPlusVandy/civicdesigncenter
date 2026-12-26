@@ -417,6 +417,23 @@ were 2.5 times, 85% and 10.
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
+- **A lobby on the projector.** Before the teacher starts, the projector's
+  camera drifts slowly over the whole map, swaying a little either side of
+  its usual angle and breathing out and back (never round, so towns sit
+  where students' screens will show them). A card over the bottom of the
+  map says "Go to … and type the code" with the join address, shows the
+  code in large type, gives one line on the stakes in the map's own words
+  (its blurb, then "Every city shares" its river and woods, "use them up,
+  and every city pays."), and counts the students who have joined. Each
+  city's plot glows softly in its colour under its name and a count ("No
+  one yet", "3 joined"), and the Cities panel shows the same counts. A
+  count that goes up gives a small pop (scale only). The projector shows
+  counts, never names. When the teacher starts, the card slides off the
+  map, the camera glides down onto the whole map and plays the season beat
+  with a "Season 1" title card and the season's sting, and the tour begins
+  about 6 s later. With reduced motion the map is framed and still, counts
+  change without a pop, the card goes at once and the camera cuts. The
+  projector still takes no game input; its mute button stays.
 - **A projector tour.** While the game runs, the projector's camera glides
   from city to city every 12 s, with a caption of the city's name, people and
   happiness, so the class sees every town. It stops for meetings, pauses and
@@ -787,7 +804,8 @@ The server is authoritative, as in `ARCHITECTURE.md`:
      and a trade refused because of what the other city holds doesn't say
      what or which city.
    - **Teacher:** everything, plus the roster.
-   - **Projector:** public information only.
+   - **Projector:** public information only. Every audience gets each
+     city's number of students (`playerCount`), never their names.
    - **Everyone:** the same Town Crier feed, built only from public facts.
 3. Retried actions are deduplicated. The client keeps one `clientActionId`
    per action until the server answers, so pressing "Try again" after a
@@ -806,7 +824,7 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 | `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / Civic / City tabs, spot picker, meeting, reports     |
 | `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                                           |
 | `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, civic projects, reflections, downloads |
-| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                                 |
+| `/sandbox/projector/:code` | Classroom screen                | Lobby (code, counts per city), whole world, leaderboards, region health, meeting status and results  |
 | `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                                    |
 | `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                            |
 

@@ -57,6 +57,39 @@ export function beatPose(base: Pose, progress: number): Pose {
   };
 }
 
+// The projector's lobby, before the teacher starts: the camera drifts over
+// the whole map, swaying a little either side of its usual angle and
+// breathing out and back, so the room watches a living map while students
+// join. It stays near the usual angle so the class finds each town where
+// their own screens will show it, and so the hand-off into the game (an
+// arrival-style glide, ARRIVAL_SECONDS) only has a little way to turn.
+export const LOBBY_SWAY = Math.PI / 7;
+export const LOBBY_SWAY_SECONDS = 72;
+export const LOBBY_BREATH = 0.06;
+export const LOBBY_BREATH_SECONDS = 47;
+// The drift eases in from still over this long after the page opens.
+export const LOBBY_EASE_SECONDS = 8;
+
+// The lobby pose `seconds` into the drift. `base` frames the whole map; the
+// camera looks `lift` world units toward itself from there, so the map's
+// middle sits that much higher on screen (above the join card). Reduced
+// motion holds the pose at 0 seconds: the framed map, still.
+export function lobbyPose(base: Pose, seconds: number, lift = 0): Pose {
+  const s = Math.max(seconds, 0);
+  const ease = easeInOutCubic(s / LOBBY_EASE_SECONDS);
+  const yaw =
+    base.yaw +
+    ease * LOBBY_SWAY * Math.sin((2 * Math.PI * s) / LOBBY_SWAY_SECONDS);
+  // 0 to 1 and back: it only ever pulls back, so the map is never cropped.
+  const out = (1 - Math.cos((2 * Math.PI * s) / LOBBY_BREATH_SECONDS)) / 2;
+  return {
+    x: base.x + lift * Math.sin(yaw),
+    z: base.z + lift * Math.cos(yaw),
+    zoom: base.zoom * (1 - LOBBY_BREATH * ease * out),
+    yaw,
+  };
+}
+
 // The light of each season, in turn: the first is the map's usual light, then
 // bright, golden and cool, and round again. A mood, not a rule: the game has
 // no weather.

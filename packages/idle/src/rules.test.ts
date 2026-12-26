@@ -532,6 +532,37 @@ describe("projection", () => {
     expect(teacherView.allCities).toHaveLength(5);
   });
 
+  it("counts each city's students for every audience, without names", () => {
+    const state = running();
+    const roster = [
+      { playerId: "p1", name: "Ana", cityId: "green" as const },
+      { playerId: "p2", name: "Ben", cityId: "green" as const },
+      { playerId: "p3", name: "Cy", cityId: "blue" as const },
+    ];
+    const counts = (view: ReturnType<typeof project>) =>
+      Object.fromEntries(view.cities.map((c) => [c.id, c.playerCount]));
+    const expected = { green: 2, blue: 1, red: 0 };
+
+    const projector = project(state, { kind: "projector" }, 1, roster);
+    expect(counts(projector)).toMatchObject(expected);
+    expect(JSON.stringify(projector)).not.toMatch(/Ana|Ben|Cy/);
+    expect(
+      counts(
+        project(
+          state,
+          { kind: "player", cityId: "red", playerId: "p9", name: "Dee" },
+          1,
+          roster,
+        ),
+      ),
+    ).toMatchObject(expected);
+    const teacher = project(state, { kind: "teacher" }, 1, roster);
+    expect(counts(teacher)).toMatchObject(expected);
+    expect(teacher.allCities?.find((c) => c.id === "green")?.playerCount).toBe(
+      2,
+    );
+  });
+
   it("shows students' names only to teammates and the teacher", () => {
     const state = running();
     const roster = [

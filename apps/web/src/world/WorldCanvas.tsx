@@ -33,6 +33,7 @@ import {
   Badge,
   LabelLayer,
   LabelTracker,
+  LobbyTag,
   MapTag,
   Popup,
   type Label,
@@ -47,6 +48,7 @@ import {
   decayTrauma,
   easeInOutCubic,
   LIGHT_FADE_SECONDS,
+  lobbyPose,
   seasonLight,
   poseAt,
   type Pose,
@@ -66,6 +68,7 @@ import {
 } from "./daylight";
 import { Landmarks } from "./Landmarks";
 import { LandFog, landLabels } from "./LandFog";
+import { LobbyPlots } from "./LobbyPlots";
 import { MomentMarker } from "./MomentMarker";
 import { ProjectSites } from "./ProjectSites";
 import { TileMarkers, type PlacementCell } from "./Markers";
@@ -178,6 +181,8 @@ function InteractiveCamera({
   beat,
   visit,
   finale = false,
+  lobby = false,
+  insetBottom = 0,
   shake,
   insetTop = 0,
 }: {
@@ -186,6 +191,8 @@ function InteractiveCamera({
   beat?: number;
   visit?: CityId | null;
   finale?: boolean;
+  lobby?: boolean;
+  insetBottom?: number;
   shake?: number;
   insetTop?: number;
 }) {
@@ -207,6 +214,13 @@ function InteractiveCamera({
   const visitAsked = useRef<CityId | null | undefined>(undefined);
   // The finale: pull back over the whole region, then orbit slowly.
   const finaleStarted = useRef(false);
+  // The projector's lobby: seconds into its drift, whether someone took the
+  // camera (it then stays where they left it), and the hand-off asked for
+  // when the game begins.
+  const lobbyClock = useRef(0);
+  const lobbyTaken = useRef(false);
+  const wasLobby = useRef(lobby);
+  const handoffAsked = useRef(false);
   // Camera trauma, the shake's clock, and the offset drawn last frame (taken
   // off again before anything else moves the camera).
   const lastShake = useRef(shake);
@@ -269,6 +283,7 @@ function InteractiveCamera({
       arrival.current = null;
       beatShot.current = null;
       beatAsked.current = false;
+      lobbyTaken.current = true;
     };
     controls.addEventListener("start", stop);
     return () => controls.removeEventListener("start", stop);
@@ -288,6 +303,18 @@ function InteractiveCamera({
   useEffect(() => {
     if (!finale) finaleStarted.current = false;
   }, [finale]);
+
+  // The game begins: glide from the lobby's drift onto the whole map (the
+  // season beat and the tour follow), instead of cutting.
+  useEffect(() => {
+    const before = wasLobby.current;
+    wasLobby.current = lobby;
+    if (before && !lobby) handoffAsked.current = true;
+    if (!lobby) lobbyTaken.current = false;
+  }, [lobby]);
+
+  // A still lobby (reduced motion) redraws when the join card's size changes.
+  useEffect(() => invalidate(), [lobby, insetBottom, invalidate]);
 
   useEffect(() => {
     const before = lastShake.current;
@@ -326,11 +353,25 @@ function InteractiveCamera({
       beatShot.current ||
       beatAsked.current ||
       visitAsked.current !== undefined ||
+      handoffAsked.current ||
       (finale && animate) ||
+      (lobby && animate && !lobbyTaken.current) ||
       trauma.current > 0
     )
       invalidate();
   });
+
+  // Puts the camera at `pose` at once.
+  function place(camera: RootState["camera"], pose: Pose) {
+    if (!controls) return;
+    yaw.current = pose.yaw;
+    controls.target.set(pose.x, 0, pose.z);
+    camera.zoom = pose.zoom;
+    camera.updateProjectionMatrix();
+    camera.position.set(...orbit(pose.yaw, pose.x, pose.z));
+    camera.lookAt(controls.target);
+    controls.update();
+  }
 
   function steer(camera: RootState["camera"], delta: number) {
     if (!controls) return;
@@ -390,6 +431,27 @@ function InteractiveCamera({
       }
     }
 
+    if (handoffAsked.current) {
+      handoffAsked.current = false;
+      const to: Pose = {
+        x: 0,
+        z: 0,
+        zoom: fit,
+        yaw: BASE_YAW + (quarterTurns * Math.PI) / 2,
+      };
+      if (animate) {
+        const from = {
+          x: target.x,
+          z: target.z,
+          zoom: camera.zoom,
+          yaw: yaw.current,
+        };
+        arrival.current = { from, to, t: 0 };
+      } else {
+        place(camera, to);
+      }
+    }
+
     const shot = arrival.current;
     if (shot) {
       shot.t += delta / ARRIVAL_SECONDS;
@@ -402,6 +464,24 @@ function InteractiveCamera({
       camera.lookAt(target);
       controls.update();
       if (shot.t >= 1) arrival.current = null;
+      return;
+    }
+
+    if (lobby && !lobbyTaken.current) {
+      if (animate) lobbyClock.current += delta;
+      // The whole map, framed in what the join card leaves visible, its
+      // middle lifted above the card (cinematic.ts lobbyPose).
+      const covered = Math.min(insetBottom, size.height * 0.45);
+      // A little closer than `fit`: nothing else shares the map yet.
+      const zoom = Math.min(size.width / 24, (size.height - covered) / 20);
+      const lift = covered / 2 / (zoom * Math.sin(PITCH));
+      const base = {
+        x: 0,
+        z: 0,
+        zoom,
+        yaw: BASE_YAW + (quarterTurns * Math.PI) / 2,
+      };
+      place(camera, lobbyPose(base, lobbyClock.current, lift));
       return;
     }
 
@@ -471,9 +551,36 @@ function InteractiveCamera({
 // that produced something on the last tick (re-keyed by tick to replay).
 // Names floating over each city, the river and woods, and landmarks, so
 // students know who they're trading with and what they share.
-function mapLabels(map: GameMap, cities: PublicCity[]): Label[] {
+// In the projector's lobby each city's tag is larger and carries its note
+// ("3 joined") instead of story hints.
+function mapLabels(
+  map: GameMap,
+  cities: PublicCity[],
+  lobby: LobbyView | null,
+): Label[] {
   const labels: Label[] = cities.map((city) => {
     const { plot } = map.cityInfo(city.id);
+    const note = lobby?.notes[city.id];
+    if (lobby) {
+      // Over the middle of the plot, which glows beneath it (LobbyPlots).
+      const [x, z] = toWorld(
+        plot.x + (plot.width - 1) / 2,
+        plot.y + (plot.height - 1) / 2,
+      );
+      return {
+        id: `city-${city.id}`,
+        position: [x, 0.6, z],
+        front: true,
+        node: (
+          <LobbyTag
+            text={city.name}
+            color={city.color}
+            note={note?.text ?? ""}
+            value={note?.value ?? 0}
+          />
+        ),
+      };
+    }
     const [x, z] = toWorld(plot.x + (plot.width - 1) / 2, plot.y);
     return {
       id: `city-${city.id}`,
@@ -831,6 +938,17 @@ function StaticShadows({
   return null;
 }
 
+// The projector's lobby: the camera drifts slowly over the whole map
+// (lobbyPose; still with reduced motion), each city's plot glows, and its
+// tag carries a note ("3 joined") whose count pops when it goes up. When
+// the lobby ends the camera glides onto the map instead of cutting.
+export interface LobbyView {
+  notes: Partial<Record<CityId, { text: string; value: number }>>;
+  // CSS px of the map's bottom covered by the join card: the camera frames
+  // the map above it.
+  insetBottom: number;
+}
+
 export interface WorldCanvasProps extends TileHandlers {
   mode: "backdrop" | "interactive";
   // CSS px of the map's top hidden under panels; the camera centres what it
@@ -855,6 +973,8 @@ export interface WorldCanvasProps extends TileHandlers {
   // A city for the camera to glide to (the projector's tour); null for the
   // whole map.
   visit?: CityId | null;
+  // The projector's lobby, before the game starts; null once it has.
+  lobby?: LobbyView | null;
   // The soundscape (WorldLife): true to play, false while muted.
   ambience?: boolean;
   // Goes up when something big is built: the view gives a short shake.
@@ -924,6 +1044,7 @@ export function WorldCanvas({
   quarterTurns = 0,
   beat,
   visit,
+  lobby = null,
   season,
   finale,
   ambience,
@@ -948,15 +1069,16 @@ export function WorldCanvas({
   const map = getMap(mapId);
   const labels = useMemo(
     () => [
-      ...(interactive ? mapLabels(map, cities) : []),
+      ...(interactive ? mapLabels(map, cities, lobby) : []),
       ...cityLabels(cities, myCityId, tick, animate),
       ...landLabels(map, cities, myCityId),
     ],
-    [map, interactive, cities, myCityId, tick, animate],
+    [map, interactive, cities, lobby, myCityId, tick, animate],
   );
 
   return (
-    <div ref={container} className="relative h-full w-full">
+    // A size container, so labels can size to the map (Labels.tsx LobbyTag).
+    <div ref={container} className="@container relative h-full w-full">
       <Canvas
         orthographic
         // PCF shadows; three softens them with the light's shadow radius.
@@ -1005,6 +1127,8 @@ export function WorldCanvas({
                   beat={beat}
                   visit={visit}
                   finale={finale}
+                  lobby={lobby !== null}
+                  insetBottom={lobby?.insetBottom}
                   shake={shake}
                   insetTop={insetTop}
                 />
@@ -1023,6 +1147,7 @@ export function WorldCanvas({
               <Landmarks />
               <ProjectSites projects={projects ?? []} />
               <LandFog cities={cities} />
+              {lobby && interactive ? <LobbyPlots cities={cities} /> : null}
               {moment ? (
                 <MomentMarker moment={moment} onTap={onMomentTap} />
               ) : null}
