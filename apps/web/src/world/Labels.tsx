@@ -199,7 +199,10 @@ export function LabelLayer({
 }) {
   return (
     <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      // Its own stacking layer: a city's name (z-10 among the labels) stays
+      // under the controls drawn over the map, like the turn buttons and
+      // the Town Crier.
+      className="pointer-events-none absolute inset-0 isolate overflow-hidden"
       aria-hidden="true"
     >
       {labels.map((label) => (
