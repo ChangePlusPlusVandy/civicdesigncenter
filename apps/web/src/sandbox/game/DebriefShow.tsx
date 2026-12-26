@@ -93,7 +93,8 @@ export function DebriefShow({
           key={chapter}
           chapter={chapter}
           title="The river and woods over time"
-          className="inset-x-[3%] bottom-[4%] flex h-[66%] flex-col"
+          // Ends above the skip button in the corner.
+          className="inset-x-[3%] bottom-[3.5em] flex h-[66%] flex-col"
         >
           <ValleyChart
             story={story}
@@ -137,9 +138,10 @@ export function DebriefShow({
           <ThenAndNow story={story} className="mt-[0.6em]" />
         </ChapterCard>
       )}
+      {/* Above every chapter card (z-20), so none ever covers it. */}
       <button
         type="button"
-        className={cn(button, "absolute right-[1em] bottom-[1em]")}
+        className={cn(button, "absolute right-[1em] bottom-[1em] z-30")}
         onClick={debrief.skip}
       >
         Skip to the summary

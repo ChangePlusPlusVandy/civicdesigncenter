@@ -57,17 +57,20 @@ export function ThenAndNow({
             <dt className="text-[0.85em] font-medium text-muted-foreground">
               {row.label}
             </dt>
-            <dd className="flex items-baseline gap-x-[0.35em] font-semibold whitespace-nowrap tabular-nums">
-              <span className="text-[1.05em] text-muted-foreground">
-                {row.before}
+            {/* "before →" and "after ▲" each stay whole, and the second
+                wraps under the first in a narrow tile instead of running
+                under the next one. */}
+            <dd className="flex flex-wrap items-baseline gap-x-[0.35em] font-semibold tabular-nums">
+              <span className="whitespace-nowrap text-muted-foreground">
+                <span className="text-[1.05em]">{row.before}</span>{" "}
+                <span aria-hidden="true">→</span>
               </span>
-              <span aria-hidden="true" className="text-muted-foreground">
-                →
-              </span>
-              <span className="text-[1.45em]">{row.after}</span>
-              <span className={cn("text-[0.9em]", a.tone)}>
-                <span aria-hidden="true">{a.mark}</span>
-                <span className="sr-only">{a.word}</span>
+              <span className="whitespace-nowrap">
+                <span className="text-[1.45em]">{row.after}</span>{" "}
+                <span className={cn("text-[0.9em]", a.tone)}>
+                  <span aria-hidden="true">{a.mark}</span>
+                  <span className="sr-only">{a.word}</span>
+                </span>
               </span>
             </dd>
           </div>
