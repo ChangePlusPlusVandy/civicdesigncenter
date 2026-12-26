@@ -63,6 +63,10 @@ function Fence({ city }: { city: PublicCity }) {
   );
 }
 
+// Scratch points for the walkers' frame loop.
+const HERE: [number, number] = [0, 0];
+const AHEAD: [number, number] = [0, 0];
+
 // Citizens strolling along their city's fence. More people, more walkers.
 // They cast no shadow, so the game map's shadows need no redraw every frame
 // (shadowsFollowMotion).
@@ -79,13 +83,23 @@ function Walkers({ city }: { city: PublicCity }) {
   const depth = plot.height - inset * 2;
   const perimeter = 2 * (width + depth);
 
-  function pointAt(distance: number): [number, number] {
+  // Writes into `out`, so the frame loop makes no garbage.
+  function pointAt(distance: number, out: [number, number]) {
     const d = ((distance % perimeter) + perimeter) % perimeter;
-    if (d < width) return [minX + d, minZ];
-    if (d < width + depth) return [minX + width, minZ + d - width];
-    if (d < 2 * width + depth)
-      return [minX + width - (d - width - depth), minZ + depth];
-    return [minX, minZ + depth - (d - 2 * width - depth)];
+    if (d < width) {
+      out[0] = minX + d;
+      out[1] = minZ;
+    } else if (d < width + depth) {
+      out[0] = minX + width;
+      out[1] = minZ + d - width;
+    } else if (d < 2 * width + depth) {
+      out[0] = minX + width - (d - width - depth);
+      out[1] = minZ + depth;
+    } else {
+      out[0] = minX;
+      out[1] = minZ + depth - (d - 2 * width - depth);
+    }
+    return out;
   }
 
   useFrame(({ clock }) => {
@@ -95,8 +109,8 @@ function Walkers({ city }: { city: PublicCity }) {
       const direction = i % 2 ? -1 : 1;
       const speed = 0.2 + hash(i, plot.x, plot.y) * 0.14;
       const distance = (i / count) * perimeter + direction * speed * time;
-      const [x, z] = pointAt(distance);
-      const [ax, az] = pointAt(distance + direction * 0.05);
+      const [x, z] = pointAt(distance, HERE);
+      const [ax, az] = pointAt(distance + direction * 0.05, AHEAD);
       walker.position.set(x, Math.abs(Math.sin(time * 9 + i)) * 0.02, z);
       walker.rotation.y = Math.atan2(ax - x, az - z);
     });
@@ -165,11 +179,15 @@ function Appear({
 function DustPuff() {
   const parts = useRef<(Mesh | null)[]>([]);
   const start = useRef<number | null>(null);
+  // Frames can run before the re-render that removes the puff; the ref
+  // stops them from asking for it again and again.
+  const finished = useRef(false);
   const [done, setDone] = useState(false);
   useFrame(({ clock }) => {
-    if (done) return;
+    if (finished.current) return;
     const t = secondsSince(start, clock.elapsedTime);
     if (t >= PUFF_SECONDS) {
+      finished.current = true;
       setDone(true);
       return;
     }

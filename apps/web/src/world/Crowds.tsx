@@ -20,6 +20,7 @@ import {
 } from "three";
 import type { CityId, Good, PublicCity } from "@cs/idle";
 import { mulberry32, type LifeTier, type Rng } from "./boids";
+import { keepInPlace } from "./inPlace";
 import {
   assignRoles,
   buildNavGrid,
@@ -395,7 +396,7 @@ export function Crowds({
       for (const cart of crowd.carts)
         stepWalker(cart, crowd.grid, crowd.stops, dt);
       // A cart that has arrived has unloaded.
-      crowd.carts = crowd.carts.filter((cart) => cart.state === "walk");
+      keepInPlace(crowd.carts, (cart) => cart.state === "walk");
     }
     draw();
   });
