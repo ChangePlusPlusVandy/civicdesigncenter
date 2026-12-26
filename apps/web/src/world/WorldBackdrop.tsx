@@ -1,34 +1,31 @@
-import { useState } from "react";
-import { cn } from "@/lib/utils";
 import { buildDemoWorld } from "./demoWorld";
 import { WebGLBoundary } from "./WebGLBoundary";
 import { WorldCanvas } from "./WorldCanvas";
 
-// Nashville is the first city this game is built for.
+// Nashville is the first city this game is built for. backdrop.webp is a
+// picture of this same world (apps/web/scripts/render-backdrop.mjs).
 const DEMO = buildDemoWorld("nashville");
 
-export function WorldBackdrop({ className }: { className?: string }) {
-  const [ready, setReady] = useState(false);
-
+// The live 3D map behind a page. Use it through Backdrop.tsx, which decides
+// whether this device should draw it at all.
+export function WorldBackdrop({
+  paused,
+  onReady,
+}: {
+  paused: boolean;
+  onReady: () => void;
+}) {
   return (
     <WebGLBoundary>
-      <div
-        aria-hidden="true"
-        className={cn(
-          "transition-opacity duration-1000",
-          ready ? "opacity-100" : "opacity-0",
-          className,
-        )}
-      >
-        <WorldCanvas
-          mode="backdrop"
-          mapId={DEMO.mapId}
-          cities={DEMO.cities}
-          commons={DEMO.commons}
-          tick={DEMO.tick}
-          onReady={() => setReady(true)}
-        />
-      </div>
+      <WorldCanvas
+        mode="backdrop"
+        mapId={DEMO.mapId}
+        cities={DEMO.cities}
+        commons={DEMO.commons}
+        tick={DEMO.tick}
+        paused={paused}
+        onReady={onReady}
+      />
     </WebGLBoundary>
   );
 }

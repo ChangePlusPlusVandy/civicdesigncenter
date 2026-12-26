@@ -19,6 +19,13 @@ export function frameloopFor(_animate: boolean, onScreen: boolean): Frameloop {
 // every frame themselves.
 export const AMBIENT_FPS = 30;
 
+// A decorative page background (the join page's map) is slower still: its
+// camera turns slowly under an overlay, and the page's form matters more
+// than its frames.
+export const BACKDROP_FPS = 15;
+// It also draws fewer pixels than the low tier's pixel ratio of 1.
+export const BACKDROP_DPR: [number, number] = [0.75, 0.75];
+
 // Whether the ambient clock is due to draw at `now` (ms), `last` being when
 // it last drew. A little early is fine: display frames arrive in steps of
 // 1000/60 or 1000/120 ms.
@@ -109,4 +116,20 @@ export function useOnScreen(ref: RefObject<Element | null>): boolean {
   }, [ref]);
 
   return onScreen;
+}
+
+// False while the browser tab is hidden (another tab, a minimised window, a
+// sleeping iPad).
+export function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden,
+  );
+
+  useEffect(() => {
+    const onChange = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+
+  return visible;
 }

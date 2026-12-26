@@ -141,14 +141,15 @@ function readGpu(): string | undefined {
   }
 }
 
-export function readDeviceHints(): DeviceHints {
+// `gpu`: the graphics card's name if already read, to skip another context.
+export function readDeviceHints(gpu?: string): DeviceHints {
   const nav = navigator as Navigator & NavigatorHints;
   return {
     cores: nav.hardwareConcurrency || undefined,
     memory: nav.deviceMemory,
     dpr: window.devicePixelRatio || 1,
     width: Math.min(window.screen.width, window.screen.height) || undefined,
-    gpu: readGpu(),
+    gpu: gpu ?? readGpu(),
     saveData: nav.connection?.saveData,
   };
 }
