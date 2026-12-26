@@ -160,7 +160,9 @@ export function describeEvent(
   }
 }
 
-function withArticle(name: string): string {
+function withArticle(kind: BuildingKind): string {
+  const { name } = BUILDINGS[kind];
+  if (kind === "house") return name; // "Houses" is already plural.
   return `${/^[AEIOU]/.test(name) ? "an" : "a"} ${name}`;
 }
 
@@ -173,13 +175,13 @@ export function describeAction(
   const building = (kind: BuildingKind) => BUILDINGS[kind].name;
   switch (event.type) {
     case "building.built":
-      return `built ${withArticle(building((payload.building as { kind: BuildingKind }).kind))}`;
+      return `built ${withArticle((payload.building as { kind: BuildingKind }).kind)}`;
     case "building.upgraded":
       return `upgraded ${building(payload.kind as BuildingKind)} to level ${String(payload.after)}`;
     case "building.upgraded_all":
       return `upgraded ${String(payload.count)} ${BUILDINGS[payload.kind as BuildingKind].plural}`;
     case "building.demolished":
-      return `removed ${withArticle(building((payload.building as { kind: BuildingKind }).kind))}`;
+      return `removed ${withArticle((payload.building as { kind: BuildingKind }).kind)}`;
     case "building.toggled":
       return payload.after ? "restarted a building" : "stopped a building";
     case "market.bought":

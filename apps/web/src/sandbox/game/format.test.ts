@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { getMap, type LoggedEvent } from "@cs/idle";
-import { describeEvent, formatCount, refusalTone } from "./format";
+import {
+  describeAction,
+  describeEvent,
+  formatCount,
+  refusalTone,
+} from "./format";
 
 const goal = (payload: Record<string, unknown>) =>
   describeEvent(
@@ -41,5 +46,17 @@ describe("formatCount", () => {
     expect(formatCount(9999.9)).toBe("9,999");
     expect(formatCount(12_345)).toBe("12.3K");
     expect(formatCount(1_234_567)).toBe("1.2M");
+  });
+});
+
+describe("describeAction", () => {
+  it("names a new building with the right article", () => {
+    const built = (kind: string) =>
+      describeAction(
+        { type: "building.built", payload: { building: { kind } } } as never,
+        getMap("nashville"),
+      );
+    expect(built("farm")).toBe("built a Farm");
+    expect(built("house")).toBe("built Houses");
   });
 });
