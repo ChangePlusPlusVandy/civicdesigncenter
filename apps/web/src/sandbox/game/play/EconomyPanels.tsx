@@ -372,9 +372,10 @@ export function TradePanel({
             Send offer
           </Button>
           {problem && problem.code !== "BAD_REQUEST" ? (
-            <p className="text-xs text-muted-foreground" role="status">
+            // An <output> is announced as it changes, like a status line.
+            <output className="block text-xs text-muted-foreground">
               {problem.message}
-            </p>
+            </output>
           ) : null}
         </form>
       </Section>
