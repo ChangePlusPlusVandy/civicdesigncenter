@@ -159,11 +159,14 @@ export function SpotPicker({
 export function BuildPanel({
   city,
   placing,
+  building = false,
   highlight,
   onPick,
 }: {
   city: PrivateCity;
   placing: BuildableKind | null;
+  // A spot is chosen and the server hasn't answered yet.
+  building?: boolean;
   // The tutorial points at a building to try.
   highlight?: BuildableKind;
   onPick: (kind: BuildableKind | null) => void;
@@ -220,7 +223,7 @@ export function BuildPanel({
                   </span>
                   {active ? (
                     <span className="text-xs font-semibold text-primary">
-                      Placing…
+                      {building ? "Building…" : "Placing…"}
                     </span>
                   ) : !affordable ? (
                     <span className="text-xs text-muted-foreground">

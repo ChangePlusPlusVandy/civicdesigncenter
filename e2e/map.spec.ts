@@ -65,3 +65,33 @@ test("the join page's background map always draws in the low tier", async ({
     timeout: 30_000,
   });
 });
+
+test("a second tap while the server is slow to answer builds nothing more", async ({
+  browser,
+}) => {
+  const teacher = await openStill(browser);
+  await teacher.goto("/sandbox/teach");
+  await teacher.getByRole("button", { name: "Create game" }).click();
+  const code = (await teacher.getByTestId("join-code").textContent())?.trim();
+  const ana = await openStill(browser);
+  // Everything from the server arrives 2 s late, as on a bad connection.
+  await ana.routeWebSocket(/socket\.io/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      setTimeout(() => socket.send(message), 2_000);
+    });
+  });
+  await ana.goto(`/sandbox/join?code=${code}`);
+  await ana.getByLabel("Your name").fill("Ana");
+  await ana.getByRole("button", { name: "Join game" }).click();
+  await expect(ana.getByText(/You're on/)).toBeVisible({ timeout: 20_000 });
+  await teacher.getByRole("button", { name: "Start game" }).click();
+  await ana.getByRole("button", { name: /^Farm\b/ }).click();
+  const spots = ana.getByRole("button", { name: /^Build here/ });
+  await spots.nth(0).click();
+  await spots.nth(1).click();
+  await expect(ana.getByText(/Farm built/)).toBeVisible();
+  // Long enough for the answer to a second build.
+  await ana.waitForTimeout(3_000);
+  await expect(teacher.getByTitle("built 1×")).toBeVisible();
+});

@@ -248,6 +248,10 @@ function PlayView({
   const run = useRun(game, push);
   const [tab, setTab] = useState<Tab>("build");
   const [placing, setPlacing] = useState<BuildableKind | null>(null);
+  // True from the tap that places a building until the server answers. More
+  // taps in that time do nothing: each would build, and pay for, another.
+  const sending = useRef(false);
+  const [building, setBuilding] = useState(false);
   const [hovered, setHovered] = useState<Tile | null>(null);
   const [selected, setSelected] = useState<Tile | null>(null);
   // The "Your buildings" row that opened the details, for focus (#159).
@@ -343,6 +347,7 @@ function PlayView({
   useZoneMarks({ map, city, placing, hovered, selected });
 
   async function handleTileClick(tile: Tile) {
+    if (sending.current) return;
     if (!placing) {
       setListSpot(null);
       setBuiltAt(null);
@@ -355,12 +360,16 @@ function PlayView({
       return;
     }
     const kind = placing;
+    sending.current = true;
+    setBuilding(true);
     const built = await run(
       { type: "build", payload: { kind, x: tile.x, y: tile.y } },
       hasBonusAt(map, kind, tile.x, tile.y)
         ? `${BUILDINGS[kind].name} built, with a bonus! ✨`
         : `${BUILDINGS[kind].name} built!`,
     );
+    sending.current = false;
+    setBuilding(false);
     if (built) {
       // The details replace the panel, taking the focused spot with them.
       // When focus was there (or nowhere), move it to the details' title.
@@ -721,6 +730,7 @@ function PlayView({
                   <BuildPanel
                     city={city}
                     placing={placing}
+                    building={building}
                     highlight={
                       target === "build-farm"
                         ? "farm"

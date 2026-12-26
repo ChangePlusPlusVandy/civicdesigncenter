@@ -185,6 +185,9 @@ once per map.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
+- **One building per choice.** After a student picks a spot, the list says
+  "Building…" and more taps do nothing until the server answers, so a slow
+  connection never builds, or charges for, a second one.
 - **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
   cancels. The Build tab's spot picker is the keyboard path for placing a
   building (REQ-106): one button per spot on the city's plot, and a spot that

@@ -307,8 +307,8 @@ async function buildByMapTap(page: Page, device: Device): Promise<boolean> {
       const y = cy + Math.sin(angle) * ring * 30;
       if (device.touch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y);
-      // Placing ends when the server answers. Tapping again before that would
-      // build a second one.
+      // It says "Building…" as soon as a tap picks a spot, however slow the
+      // server is to answer.
       const built = await placing
         .waitFor({ state: "hidden", timeout: 1000 })
         .then(() => true)
@@ -536,7 +536,9 @@ test.describe("sandbox on classroom devices", () => {
           device,
         );
       }
-      await expect(ana.getByText(/Farm built/)).toBeVisible();
+      await expect(ana.getByText(/Farm built/)).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(tutorial).toContainText("Make room for more people");
       // During the tutorial the Build list stays, so the next step's
       // Houses are right there.
