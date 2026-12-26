@@ -66,6 +66,15 @@ const bundle = z.strictObject({
   clay: count.optional(),
   copper: count.optional(),
 });
+// A reward as really paid: goods stop at the storage cap, which can leave a
+// part of a unit (IDLE-PROTOTYPE "Moments", EVENTS §7.3).
+const paid = z.strictObject({
+  coins: amount.optional(),
+  food: amount.optional(),
+  wood: amount.optional(),
+  clay: amount.optional(),
+  copper: amount.optional(),
+});
 const goods = z.strictObject({
   food: amount,
   wood: amount,
@@ -256,7 +265,7 @@ export const EVENT_SCHEMAS = {
   "goal.achieved": z.strictObject({
     goal: z.enum(Object.keys(GOALS) as GoalId[]),
     // Absent on rows written before schema version 2.
-    reward: bundle.optional(),
+    reward: paid.optional(),
   }),
   "reflection.submitted": z.strictObject({
     season: z.int().positive(),
@@ -285,7 +294,7 @@ export const EVENT_SCHEMAS = {
   "moment.claimed": z.strictObject({
     kind: z.enum(Object.keys(MOMENTS) as MomentKind[]),
     startTick: count,
-    reward: bundle,
+    reward: paid,
   }),
   "teacher.player_moved": z.strictObject({
     playerId: id,

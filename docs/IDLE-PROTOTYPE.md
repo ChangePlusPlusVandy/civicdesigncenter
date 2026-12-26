@@ -511,8 +511,10 @@ in `packages/idle/src/content.ts`.
   for example "Less output: you have many farms (this is your 4th): −15%",
   and the Build tab warns before the next one would make less.
 - **Goals pay a reward (milestone rewards).** Reaching a goal pays its
-  reward once, added like income (goods only up to storage). The goal toast
-  and the City tab's goal list show it.
+  reward once, added like income (goods only up to storage). The goal
+  toast shows what was paid, and the City tab's goal list shows the full
+  reward. `goal.achieved` logs what was paid, which is less than the reward
+  when storage is nearly full.
 
   | Goal           | Reward           |
   | -------------- | ---------------- |
