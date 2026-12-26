@@ -175,6 +175,9 @@ test("main game screens", async ({ browser }) => {
 });
 
 test("the sandbox screens", async ({ browser }) => {
+  // The 3D map and axe at several sizes run past the 90 s limit on CI's
+  // software WebGL.
+  test.slow();
   const phone = await newPage(browser, PHONE);
   await phone.goto("/sandbox/join");
   await expect(phone.getByTestId("device-gate")).toBeVisible();
