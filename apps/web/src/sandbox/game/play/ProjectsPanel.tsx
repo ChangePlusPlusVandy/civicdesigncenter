@@ -116,7 +116,7 @@ function ProjectItem({
                     <Button
                       key={key}
                       variant="outline"
-                      disabled={!amount}
+                      disabled={!amount || game.phase !== "running"}
                       onClick={() =>
                         run(
                           {

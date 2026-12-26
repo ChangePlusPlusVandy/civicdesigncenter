@@ -154,11 +154,15 @@ export function SpotPicker({
 
 export function BuildPanel({
   city,
+  live,
   placing,
   highlight,
   onPick,
 }: {
   city: PrivateCity;
+  // The game refuses a building unless it is running, so nothing can be
+  // picked to place before then.
+  live: boolean;
   placing: BuildableKind | null;
   // The tutorial points at a building to try.
   highlight?: BuildableKind;
@@ -180,9 +184,10 @@ export function BuildPanel({
             <button
               type="button"
               aria-pressed={active}
+              disabled={!live}
               onClick={() => onPick(active ? null : kind)}
               className={cn(
-                "flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                 active
                   ? "bg-primary/10 ring-1 ring-primary/40"
                   : "hover:bg-secondary",

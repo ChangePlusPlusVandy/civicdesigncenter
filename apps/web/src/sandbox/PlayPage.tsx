@@ -418,6 +418,15 @@ function PlayView({
       );
   }
 
+  // Only a running game takes actions (PLAYER_INTENTS in rules.ts); a
+  // meeting, pause or the end stops any building being placed.
+  const live = state.phase === "running";
+  const [placingPhase, setPlacingPhase] = useState(state.phase);
+  if (placingPhase !== state.phase) {
+    setPlacingPhase(state.phase);
+    if (!live) setPlacing(null);
+  }
+
   const tips = useMemo(() => advise(state, city), [state, city]);
   const { ref: headerRef, insetTop } = usePortraitInset();
   const tutorial = useTutorial({ state, city, tab });
@@ -768,7 +777,7 @@ function PlayView({
               {tab === "build" ? (
                 <>
                   <div id={UNLOCK_SECTIONS.land}>
-                    <LandPanel city={city} run={run} />
+                    <LandPanel city={city} live={live} run={run} />
                   </div>
                   {placing ? (
                     <SpotPicker
@@ -780,6 +789,7 @@ function PlayView({
                   ) : null}
                   <BuildPanel
                     city={city}
+                    live={live}
                     placing={placing}
                     highlight={
                       target === "build-farm"

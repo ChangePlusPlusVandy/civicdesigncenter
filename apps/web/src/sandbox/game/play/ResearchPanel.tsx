@@ -66,6 +66,7 @@ export function ResearchPanel({
                       mine.current ? "" : researchProblem(state, city, id)
                     }
                     coins={city.coins}
+                    live={game.phase === "running"}
                     run={run}
                   />
                 ),
@@ -101,6 +102,7 @@ function Idea({
   studying,
   problem,
   coins,
+  live,
   run,
 }: {
   id: ResearchId;
@@ -108,6 +110,8 @@ function Idea({
   studying: boolean;
   problem: string | null;
   coins: number;
+  // The game refuses a study unless it is running.
+  live: boolean;
   run: Run;
 }) {
   const def = RESEARCH[id];
@@ -141,7 +145,7 @@ function Idea({
           <Button
             variant="outline"
             className="mt-1.5"
-            disabled={coins < def.cost}
+            disabled={!live || coins < def.cost}
             onClick={() =>
               run(
                 { type: "research", payload: { researchId: id } },
