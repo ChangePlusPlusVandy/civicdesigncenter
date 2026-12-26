@@ -3,16 +3,31 @@
 
 import {
   BUILDINGS,
+  CITY_POLICIES,
+  CITY_POLICY_NUMBERS,
+  COMMONS,
+  PROJECTS,
+  RESEARCH,
+  RESEARCH_IDS,
+  RESEARCH_MIN_PEOPLE,
   buildCost,
   PROJECT_MIN_PEOPLE,
   canAfford,
+  coverageEffect,
+  coveredBy,
   getMap,
+  nextField,
   placementProblem,
+  researchProblem,
   type BuildableKind,
+  type CityPolicyId,
+  type CommonsView,
   type GameMap,
   type PrivateCity,
   type Projection,
+  type ResearchId,
 } from "@cs/idle";
+import { researchFor } from "./research";
 
 export type AdvisorTab = "build" | "market" | "trade" | "civic" | "city";
 
@@ -51,7 +66,58 @@ function canPlaceSomewhere(
 }
 
 function build(kind: BuildableKind): Tip["action"] {
-  return { label: `Build a ${BUILDINGS[kind].name}`, build: kind };
+  const { name, plural } = BUILDINGS[kind];
+  // "Build Houses", not "Build a Houses": a name that is already plural
+  // takes no "a".
+  const label =
+    name.toLowerCase() === plural ? `Build ${name}` : `Build a ${name}`;
+  return { label, build: kind };
+}
+
+// Below this share of its cap a stock is "running low": past half full it
+// regrows more slowly every day (IDLE-PROTOTYPE §The commons).
+export const LOW_STOCK = 0.4;
+// River pollution at which the advisor mentions the Water Treatment Plant:
+// enough to slow the fish growing back.
+export const DIRTY_RIVER = 8;
+
+// The share of its cap the commons' lowest stock holds (fish for the river;
+// wood or animals for a woods).
+function stockShare(commons: CommonsView): number {
+  return Math.min(
+    ...Object.entries(COMMONS[commons.id].stocks).map(
+      ([stock, def]) => (commons.stocks[stock] ?? 0) / def.cap,
+    ),
+  );
+}
+
+// A city policy the city could turn on and that would do something now.
+function policyHelps(
+  game: Projection,
+  city: PrivateCity,
+  id: CityPolicyId,
+): boolean {
+  return !city.policies.includes(id) && !coveredBy(game, id);
+}
+
+// A research idea the city could start now and pay for.
+function canStudy(game: Projection, city: PrivateCity, id: ResearchId) {
+  const mine = researchFor(game.research, city.id);
+  const state = {
+    policies: game.policies,
+    research: { [city.id]: { done: mine.done, current: mine.current } },
+  };
+  return (
+    researchProblem(state, city, id) === null && city.coins >= RESEARCH[id].cost
+  );
+}
+
+// The Water Treatment Plant, if it's still to build and the city may pay in.
+function plantToBuild(game: Projection, city: PrivateCity): boolean {
+  return (
+    city.population >= PROJECT_MIN_PEOPLE &&
+    game.projects.some((p) => p.id === "water-treatment" && !p.done)
+  );
 }
 
 export function advise(game: Projection, city: PrivateCity): Tip[] {
@@ -90,6 +156,57 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
       action: { label: "See nature health", tab: "city" },
     });
   }
+  const river = game.commons.find((c) => c.id === "river");
+  const plant = PROJECTS["water-treatment"].name;
+  const running = (...kinds: string[]) =>
+    city.buildings.some((b) => b.running && kinds.includes(b.kind));
+  if (
+    river &&
+    !river.collapsed &&
+    map.citiesBordering("river").includes(city.id) &&
+    running("fishing-dock") &&
+    stockShare(river) < LOW_STOCK
+  ) {
+    const limits = policyHelps(game, city, "fishing-limits");
+    const clean = river.pollution >= DIRTY_RIVER && plantToBuild(game, city);
+    tips.push({
+      id: "river-low",
+      tone: "warn",
+      icon: "🐟",
+      text: limits
+        ? `${river.name} is running low on fish. Try ${CITY_POLICIES["fishing-limits"].name}${clean ? `, or pay into the ${plant} so the water gets clean` : ""}.`
+        : clean
+          ? `${river.name} is running low on fish, and dirty water slows them growing back. Pay into the ${plant}.`
+          : `${river.name} is running low on fish. Stop a fishing dock for a while so they can grow back.`,
+      action: limits
+        ? { label: `Try ${CITY_POLICIES["fishing-limits"].name}`, tab: "city" }
+        : clean
+          ? { label: "Open Civic projects", tab: "civic" }
+          : { label: "See your buildings", tab: "build" },
+    });
+  }
+  for (const woods of game.commons) {
+    if (
+      woods.id === "river" ||
+      woods.collapsed ||
+      !map.citiesBordering(woods.id).includes(city.id) ||
+      !running("lumber-camp", "hunting-lodge") ||
+      stockShare(woods) >= LOW_STOCK
+    )
+      continue;
+    const study = canStudy(game, city, "careful-harvest");
+    tips.push({
+      id: `low-${woods.id}`,
+      tone: "warn",
+      icon: "🌲",
+      text: study
+        ? `${woods.name} is running low. Study ${RESEARCH["careful-harvest"].name} so your camps take less, or stop one for a while.`
+        : `${woods.name} is running low. Stop a lumber camp or hunting lodge for a while so it can grow back.`,
+      action: study
+        ? { label: "Open Research", tab: "civic" }
+        : { label: "See your buildings", tab: "build" },
+    });
+  }
   if (city.buildings.some((b) => b.running && b.status === "no-workers")) {
     tips.push({
       id: "workers",
@@ -114,21 +231,42 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
     });
   }
   if (city.pollution >= 8) {
+    const mines = running("clay-pit", "copper-mine");
+    const subsidy = mines && policyHelps(game, city, "renewable-subsidy");
+    const kilns = mines && canStudy(game, city, "clean-kilns");
     tips.push({
       id: "pollution",
       tone: "warn",
       icon: "🏭",
-      text: "Pollution is making people unhappy and dirtying the nature you share.",
-      action: build("park"),
+      text: `Pollution is making people unhappy and dirtying the nature you share.${
+        subsidy
+          ? ` A ${CITY_POLICIES["renewable-subsidy"].name} cuts smoke from pits and mines.`
+          : kilns
+            ? ` ${RESEARCH["clean-kilns"].name} research cuts smoke from pits and mines.`
+            : ""
+      }`,
+      action: subsidy
+        ? {
+            label: `Try the ${CITY_POLICIES["renewable-subsidy"].name}`,
+            tab: "city",
+          }
+        : kilns
+          ? { label: "Open Research", tab: "civic" }
+          : build("park"),
     });
   }
   if (city.happiness < 40) {
+    const highTaxes = city.policies.includes("high-taxes");
     tips.push({
       id: "unhappy",
       tone: "warn",
       icon: "😐",
-      text: "People only move in when happiness is 40 or more.",
-      action: { label: "See why", tab: "city" },
+      text: highTaxes
+        ? `People only move in when happiness is 40 or more. High taxes take ${-CITY_POLICY_NUMBERS.highTaxHappiness} of it.`
+        : "People only move in when happiness is 40 or more.",
+      action: highTaxes
+        ? { label: "See your policies", tab: "city" }
+        : { label: "See why", tab: "city" },
     });
   }
 
@@ -188,6 +326,61 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
       action: build("park"),
     });
   }
+  const uncovered = city.buildings.filter((b) =>
+    coverageEffect(city, b),
+  ).length;
+  if (has(city, "park") && uncovered) {
+    tips.push({
+      id: "uncovered-homes",
+      tone: "idea",
+      icon: "🌳",
+      text: `${uncovered === 1 ? "One of your houses has" : `${uncovered} of your houses have`} no park within 2 steps, so people there are less happy. Build a Park near them.`,
+      action: build("park"),
+    });
+  }
+  if (
+    city.happinessFactors.some(
+      (f) => f.label === "Homes next to pits and mines",
+    )
+  ) {
+    tips.push({
+      id: "homes-by-mines",
+      tone: "idea",
+      icon: "🔇",
+      text: "Homes next to a clay pit or copper mine are unhappy. Next time, build pits and mines away from homes.",
+    });
+  }
+  const mine = researchFor(game.research, city.id);
+  if (
+    city.population >= RESEARCH_MIN_PEOPLE &&
+    !mine.current &&
+    RESEARCH_IDS.some((id) => canStudy(game, city, id))
+  ) {
+    tips.push({
+      id: "research",
+      tone: "idea",
+      icon: "🔬",
+      text: mine.done.length
+        ? "Nobody in your city is studying right now. Pick the next idea."
+        : "Research is open! Green growth is kinder to the river and woods; Heavy industry makes more but pollutes more.",
+      action: { label: "Open Research", tab: "civic" },
+    });
+  }
+  const field = nextField(city);
+  if (
+    field &&
+    city.coins >= field.cost &&
+    !canPlaceSomewhere(map, city, "house") &&
+    !canPlaceSomewhere(map, city, "farm")
+  ) {
+    tips.push({
+      id: "land",
+      tone: "idea",
+      icon: "🗺️",
+      text: `Your open land is full. Open field ${field.field} now for ${field.cost} coins, or wait until your city has ${field.people} people.`,
+      action: { label: "Open more land", tab: "build" },
+    });
+  }
   if (city.goods.copper < 3 && city.buildings.length >= 5) {
     tips.push({
       id: "copper",
@@ -204,6 +397,20 @@ export function advise(game: Projection, city: PrivateCity): Tip[] {
       icon: "🤝",
       text: "Talk to another city and trade what you have extra of.",
       action: { label: "Make an offer", tab: "trade" },
+    });
+  }
+  if (
+    river &&
+    river.pollution >= DIRTY_RIVER &&
+    map.citiesBordering("river").includes(city.id) &&
+    plantToBuild(game, city)
+  ) {
+    tips.push({
+      id: "river-dirty",
+      tone: "idea",
+      icon: "💧",
+      text: `${river.name} is getting dirty, which slows the fish growing back. The ${plant} cleans it for every city.`,
+      action: { label: "Open Civic projects", tab: "civic" },
     });
   }
   if (

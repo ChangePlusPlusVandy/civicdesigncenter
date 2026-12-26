@@ -36,3 +36,24 @@ export function branchLabel(research: ResearchView): string {
   ].filter(Boolean);
   return parts.join(" · ");
 }
+
+// A city's research path for the projector, short enough to read from the
+// back of the room: the branch it committed to (or null), every idea it
+// learned in order (icon and name), and what it's studying now.
+export interface ResearchPath {
+  branch: string | null;
+  learned: { icon: string; name: string }[];
+  studying: { icon: string; name: string } | null;
+}
+
+export function researchPath(research: ResearchView): ResearchPath {
+  const idea = (id: ResearchView["done"][number]) => ({
+    icon: RESEARCH[id].icon,
+    name: RESEARCH[id].name,
+  });
+  return {
+    branch: research.branch ? RESEARCH_BRANCHES[research.branch].name : null,
+    learned: research.done.map(idea),
+    studying: research.current ? idea(research.current.id) : null,
+  };
+}

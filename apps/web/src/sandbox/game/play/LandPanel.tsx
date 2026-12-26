@@ -5,7 +5,16 @@ import type { Run } from "./BuildPanel";
 
 // At the top of the Build tab while some of the city's land is locked: what
 // opens the next field, and a button to open it now for coins.
-export function LandPanel({ city, run }: { city: PrivateCity; run: Run }) {
+export function LandPanel({
+  city,
+  live,
+  run,
+}: {
+  city: PrivateCity;
+  // The game refuses a purchase unless it is running.
+  live: boolean;
+  run: Run;
+}) {
   const next = nextField(city);
   if (!next) return null;
   return (
@@ -23,7 +32,7 @@ export function LandPanel({ city, run }: { city: PrivateCity; run: Run }) {
       <Button
         variant="outline"
         className="mt-2"
-        disabled={city.coins < next.cost}
+        disabled={!live || city.coins < next.cost}
         onClick={() =>
           run(
             { type: "buyLand", payload: {} },

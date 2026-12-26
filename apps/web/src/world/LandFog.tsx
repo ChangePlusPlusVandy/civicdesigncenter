@@ -13,6 +13,7 @@ import {
 import { MapTag, type Label } from "./Labels";
 import { Box, Cylinder } from "./parts";
 import { MapContext, toWorld } from "./scene";
+import { StaticBatch } from "./StaticBatch";
 
 const FIELDS = [1, 2] as const;
 
@@ -42,8 +43,10 @@ function Padlock({ position }: { position: [number, number, number] }) {
 
 export function LandFog({ cities }: { cities: PublicCity[] }) {
   const map = useContext(MapContext);
+  // The padlocks in a couple of draw calls; each field's see-through tiles
+  // merged on their own, so they are still sorted field by field.
   return (
-    <group>
+    <StaticBatch>
       {cities.flatMap((city) =>
         FIELDS.filter((field) => field > city.land).map((field) => {
           const tiles = fieldTiles(map, city.id, field);
@@ -51,25 +54,27 @@ export function LandFog({ cities }: { cities: PublicCity[] }) {
           const [cx, cz] = centre(tiles);
           return (
             <group key={`${city.id}-${field}`}>
-              {tiles.map(({ x, y }) => {
-                const [wx, wz] = toWorld(x, y);
-                return (
-                  <Box
-                    key={`${x},${y}`}
-                    size={[0.98, 0.03, 0.98]}
-                    position={[wx, 0.005, wz]}
-                    color="#b9bfba"
-                    opacity={0.6}
-                    shadow={false}
-                  />
-                );
-              })}
+              <StaticBatch transparent>
+                {tiles.map(({ x, y }) => {
+                  const [wx, wz] = toWorld(x, y);
+                  return (
+                    <Box
+                      key={`${x},${y}`}
+                      size={[0.98, 0.03, 0.98]}
+                      position={[wx, 0.005, wz]}
+                      color="#b9bfba"
+                      opacity={0.6}
+                      shadow={false}
+                    />
+                  );
+                })}
+              </StaticBatch>
               <Padlock position={[cx, 0.03, cz]} />
             </group>
           );
         }),
       )}
-    </group>
+    </StaticBatch>
   );
 }
 

@@ -28,7 +28,7 @@ export function MomentButton({
     <div
       className={cn(
         panel,
-        "pointer-events-auto flex max-w-sm items-center gap-3 px-3 py-2",
+        "pointer-events-auto flex max-w-sm shrink-0 items-center gap-3 px-3 py-2",
       )}
     >
       <span aria-hidden="true" className="text-2xl">

@@ -26,7 +26,7 @@ export function AdvisorCard({
     <section
       className={cn(
         panel,
-        "pointer-events-auto w-[22rem] max-w-full px-4 py-3",
+        "pointer-events-auto min-h-0 w-[22rem] max-w-full overflow-y-auto overscroll-contain px-4 py-3",
         warn && "border-destructive/40",
       )}
       aria-label="Advisor"

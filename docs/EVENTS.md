@@ -243,8 +243,9 @@ city stats factors.
 Status: Implemented. The sandbox prototype
 ([`ARCHITECTURE.md`](ARCHITECTURE.md) §11) logs its own events to
 `sandbox_events`. EVT-001 to EVT-003, EVT-008 and EVT-010 apply to it. Its
-catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 2 (version 2
-added `building.upgraded_all` and the `reward` on `goal.achieved`).
+catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 3 (version 2
+added `building.upgraded_all` and the `reward` on `goal.achieved`; version 3
+added `showDebrief` and `teacher.debrief_shown`).
 
 ### 7.1 Log row
 
@@ -277,7 +278,11 @@ added `building.upgraded_all` and the `reward` on `goal.achieved`).
   actor's current city is the event's `city`.
 - EVT-034: Production, consumption and population changes on each tick are
   not logged per tick. City trends are kept in the game state
-  (`history`) and exported with the season reports.
+  (`history`) and exported with the season reports. The whole game's story
+  for the debrief (`story`: samples of the commons and each city's people,
+  happiness and pollution, and the moments that mattered) is kept in the
+  state too, built from logged events and the state, so it adds no event
+  types.
 - EVT-038: The stored `trade.accepted` row keeps `fromBefore` and
   `toBefore`. The server MUST remove both fields from the event before
   sending it to any receiver other than the teacher, in live updates and in
@@ -343,6 +348,7 @@ added nothing.
 | `teacher.player_removed` | teacher         | Teacher removes a student                       | `playerId`, `city`                                                                               |
 | `teacher.player_renamed` | teacher         | Teacher renames a student                       | `playerId` (no names, EVT-033)                                                                   |
 | `teacher.room_locked`    | teacher         | Teacher locks or unlocks the game               | `before`, `after` (locked, boolean)                                                              |
+| `teacher.debrief_shown`  | teacher         | Teacher shows the debrief again, or hides it    | `before`, `after` (showing, boolean)                                                             |
 | `action.invalid`         | player, teacher | A message fails validation (EVT-032)            | none                                                                                             |
 
 Each intent a student or the teacher sends, and the event types it is
@@ -379,5 +385,6 @@ here once.
 | `startMeeting`  | teacher | `meeting.started`                                                   |
 | `triggerEvent`  | teacher | `event.triggered`                                                   |
 | `lockRoom`      | teacher | `teacher.room_locked`                                               |
+| `showDebrief`   | teacher | `teacher.debrief_shown`                                             |
 
 A player action may also log `goal.achieved` for a goal it completes.

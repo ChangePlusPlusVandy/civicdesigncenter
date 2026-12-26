@@ -566,6 +566,16 @@ test.describe("sandbox on classroom devices", () => {
       await expectTouchTargets(ana, device, `${name} building details`);
       await shot(ana, info, `${name}-play-details`);
       await press(ana.getByRole("button", { name: "Close" }), device);
+      // A farm and houses with no park bring the "Where you build" unlock
+      // card; it fits, its controls are big enough, and "Got it" hands the
+      // spot back to the advisor.
+      const unlock = ana.getByRole("region", { name: /^New: / });
+      while (await unlock.count()) {
+        await expectNoSideways(ana, `${name} unlock card`);
+        await expectTouchTargets(ana, device, `${name} unlock card`);
+        await shot(ana, info, `${name}-play-unlock`);
+        await press(unlock.getByRole("button", { name: "Got it" }), device);
+      }
       const advisor = ana.getByRole("region", { name: "Advisor" });
       await expect(advisor).toBeVisible();
       await expectNoSideways(ana, `${name} advisor`);
@@ -663,6 +673,34 @@ test.describe("sandbox on classroom devices", () => {
       });
       await expectNoSideways(projector, `${name} projector`);
       await shot(projector, info, `${name}-projector`);
+      await projector.context().close();
+
+      // The game ends: the game-over card stays on the map, under the city
+      // strip, so none of it runs under the panels (an upright iPad's map
+      // is short), and its leaderboards can be opened.
+      if (device.touch)
+        await ana.setViewportSize({
+          width: device.width,
+          height: device.height,
+        });
+      await teacher.getByRole("button", { name: "End game" }).click();
+      await teacher.getByRole("button", { name: "Click again to end" }).click();
+      const over = ana.getByRole("status").filter({ hasText: "Game over!" });
+      await expect(over).toBeVisible();
+      const [card, map] = await Promise.all([
+        over.boundingBox(),
+        ana.locator("main > div").first().boundingBox(),
+      ]);
+      expect
+        .soft(
+          card && map && card.y + card.height <= map.y + map.height + 1,
+          `${name} game over: the card ends inside the map (${JSON.stringify({ card, map })})`,
+        )
+        .toBe(true);
+      const leaderboards = over.locator("summary", { hasText: "Leaderboards" });
+      await leaderboards.scrollIntoViewIfNeeded();
+      await expectNotCovered(leaderboards, `${name} game over leaderboards`);
+      await shot(ana, info, `${name}-play-ended`);
     });
   }
 });

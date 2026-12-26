@@ -579,6 +579,101 @@ export function marketQuote(
 
 // Today's per-unit buy and sell prices for an order of `amount` (one unit by
 // default) of a good.
+// Why the city's trade offer would be refused for what it holds and how
+// many offers it already has open, or null. The reducer and the Trade tab
+// run the same check.
+export function offerProblem(
+  city: Pick<CityState, "coins" | "goods">,
+  give: Bundle,
+  get: Bundle,
+  openOffers: number,
+): RuleError | null {
+  if (bundleIsEmpty(give) && bundleIsEmpty(get))
+    return {
+      code: "BAD_REQUEST",
+      message: "Say what you'll give and what you want.",
+    };
+  if (!canAfford(city, give))
+    return {
+      code: "CANT_AFFORD",
+      message: `You don't have that much ${missing(city, give)}.`,
+    };
+  if (openOffers >= TRADE.maxOpenPerCity)
+    return {
+      code: "TOO_MANY_OFFERS",
+      message: "Cancel an offer before making a new one.",
+    };
+  return null;
+}
+
+// Why the city can't take an offer made to it, from its own side only (what
+// the other city holds stays private, REQ-108), or null. The reducer and the
+// Trade tab run the same check.
+export function takeProblem(
+  city: Pick<CityState, "coins" | "goods">,
+  offer: Pick<TradeOffer, "give" | "get">,
+): RuleError | null {
+  if (!canAfford(city, offer.get))
+    return {
+      code: "CANT_AFFORD",
+      message: `You need more ${missing(city, offer.get)}.`,
+    };
+  const full = overfilled(city, offer.get, offer.give);
+  if (full)
+    return {
+      code: "STORAGE_FULL",
+      message: `Your storage can't hold that much ${full}. Use or sell some first.`,
+    };
+  return null;
+}
+
+// The first good that would end up over the storage cap after the city pays
+// `out` and receives `incoming`, or undefined if everything fits. Storage
+// would clamp the extra away, so a swap that overfills either city is
+// refused instead of destroying goods.
+export function overfilled(
+  city: Pick<CityState, "goods">,
+  out: Bundle,
+  incoming: Bundle,
+): Good | undefined {
+  return GOODS.find((good) => {
+    const after = city.goods[good] - (out[good] ?? 0) + (incoming[good] ?? 0);
+    return after > STORAGE_CAP && after > city.goods[good];
+  });
+}
+
+// Why a market order would be refused for what the city holds and what the
+// market has, or null. The reducer and the Market tab run the same check, so
+// the tab never offers an order the game would refuse.
+export function marketProblem(
+  city: { coins: number; goods: Record<Good, number> },
+  stock: number,
+  good: Good,
+  amount: number,
+  side: "buy" | "sell",
+  freeTrade: boolean,
+): RuleError | null {
+  if (side === "sell") {
+    return city.goods[good] < amount
+      ? {
+          code: "CANT_AFFORD",
+          message: `You only have ${Math.floor(city.goods[good])} ${good}.`,
+        }
+      : null;
+  }
+  if (stock < amount)
+    return {
+      code: "SOLD_OUT",
+      message: `The market only has ${Math.floor(stock)} ${good}.`,
+    };
+  const total = marketQuote(stock, good, amount, freeTrade).buy * amount;
+  if (city.coins < total)
+    return { code: "CANT_AFFORD", message: `That costs ${total} coins.` };
+  if (city.goods[good] + amount > STORAGE_CAP)
+    return { code: "STORAGE_FULL", message: "Your storage is full." };
+  return null;
+}
+
 export function marketPrice(
   state: IdleState,
   good: Good,

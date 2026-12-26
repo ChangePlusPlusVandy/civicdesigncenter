@@ -3,9 +3,9 @@
 // canvas moves them to their building's screen position every frame. (drei's
 // <Html> mounts a separate React root per label, which never rendered here.)
 
-import type { ReactNode, RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import {
   BUILDINGS,
   GOOD_INFO,
@@ -129,7 +129,19 @@ export function MapTag({
 
 const projected = new Vector3();
 
-// Inside the canvas: moves each label element to its point on screen.
+function allPlaced(
+  labels: Label[],
+  elements: Map<string, HTMLElement>,
+  placed: Map<string, HTMLElement>,
+): boolean {
+  for (const label of labels)
+    if (elements.get(label.id) !== placed.get(label.id)) return false;
+  return true;
+}
+
+// Inside the canvas: moves each label element to its point on screen. Most
+// frames only the ambient life moves, so while the camera, the canvas size
+// and the labels stay the same it touches no element.
 export function LabelTracker({
   labels,
   elements,
@@ -137,10 +149,37 @@ export function LabelTracker({
   labels: Label[];
   elements: RefObject<Map<string, HTMLElement>>;
 }) {
+  const last = useRef({
+    view: new Matrix4(),
+    projection: new Matrix4(),
+    width: 0,
+    height: 0,
+    labels: null as Label[] | null,
+    // The element each label was last placed on: a label whose element
+    // mounted (or was replaced) since then still needs placing.
+    placed: new Map<string, HTMLElement>(),
+  });
   useFrame(({ camera, size }) => {
+    const seen = last.current;
+    if (
+      seen.labels === labels &&
+      seen.width === size.width &&
+      seen.height === size.height &&
+      seen.view.equals(camera.matrixWorldInverse) &&
+      seen.projection.equals(camera.projectionMatrix) &&
+      allPlaced(labels, elements.current, seen.placed)
+    )
+      return;
+    seen.labels = labels;
+    seen.width = size.width;
+    seen.height = size.height;
+    seen.view.copy(camera.matrixWorldInverse);
+    seen.projection.copy(camera.projectionMatrix);
+    seen.placed.clear();
     for (const label of labels) {
       const element = elements.current.get(label.id);
       if (!element) continue;
+      seen.placed.set(label.id, element);
       projected.set(...label.position).project(camera);
       const x = ((projected.x + 1) / 2) * size.width;
       const y = ((1 - projected.y) / 2) * size.height;
@@ -160,7 +199,10 @@ export function LabelLayer({
 }) {
   return (
     <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      // Its own stacking layer: a city's name (z-10 among the labels) stays
+      // under the controls drawn over the map, like the turn buttons and
+      // the Town Crier.
+      className="pointer-events-none absolute inset-0 isolate overflow-hidden"
       aria-hidden="true"
     >
       {labels.map((label) => (

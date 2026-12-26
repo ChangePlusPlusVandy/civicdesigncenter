@@ -36,6 +36,7 @@ import {
 } from "@/sandbox/game/play/CityPanels";
 import { QuickStart } from "@/sandbox/game/play/QuickStart";
 import { LockRoom, PlayerControls } from "@/sandbox/RosterControls";
+import { DebriefPanel } from "@/sandbox/game/DebriefPanel";
 import { ProjectsOverview } from "@/sandbox/game/ProjectsOverview";
 import { ResearchOverview } from "@/sandbox/game/ResearchOverview";
 import { loadSession, saveSession } from "@/sandbox/game/session";
@@ -422,6 +423,9 @@ function Console({
           instead of widening the page (iPad mini in Safari). */}
       <main className="grid gap-5 p-5 xl:grid-cols-[1fr_26rem]">
         <div className="min-w-0 space-y-5">
+          {state.phase === "ended" && state.story ? (
+            <DebriefPanel game={state} story={state.story} run={run} />
+          ) : null}
           {state.meetingResults.length < 2 ? (
             <QuickStart state={state} joinUrl={joinUrl} />
           ) : null}
@@ -558,7 +562,11 @@ function Console({
         <div className="min-w-0 space-y-5">
           <section className={cn(surface, "space-y-3 p-4")}>
             <h2 className="font-semibold">Town Meeting</h2>
-            {state.meeting ? (
+            {state.phase === "ended" ? (
+              <p className="text-sm text-muted-foreground">
+                The game is over, so there are no more meetings.
+              </p>
+            ) : state.meeting ? (
               <>
                 <ul className="space-y-2 text-sm">
                   {state.meeting.policyIds.map((id) => {
