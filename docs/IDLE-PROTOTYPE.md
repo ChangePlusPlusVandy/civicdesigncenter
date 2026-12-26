@@ -433,10 +433,11 @@ were 2.5 times, 85% and 10.
   once at the start. The projector's mute button silences the stings and its
   soundscape.
 - **A finale.** When the game ends, the projector's camera pulls back over the
-  whole region and orbits slowly, and a closing card shows how many seasons
-  the class played and who led each leaderboard (every city tied for first is
-  named; a board where nobody scored, such as no trades at all, is left out).
-  With reduced motion the camera and card stay still.
+  whole region and orbits slowly, and the projector plays the story of the
+  valley (below). When the teacher goes back to the map, a closing card shows
+  how many seasons the class played and who led each leaderboard (every city
+  tied for first is named; a board where nobody scored, such as no trades at
+  all, is left out). With reduced motion the camera and card stay still.
 - **Roster controls.** Beside each student's name the teacher can move them
   to another city, rename them or remove them, and a **Lock game** button
   stops anyone new joining (403 `ROOM_LOCKED`: the student is told the
@@ -451,6 +452,96 @@ were 2.5 times, 85% and 10.
   each reflection's text (EVT-008), and the JSON download holds the roster,
   with names, beside the log. CSVs defuse text a spreadsheet would run as a
   formula.
+
+## The story of our valley
+
+When the game ends, the class looks back at what happened to the river and
+woods it shared, together, on the projector (`sandbox/game/DebriefShow.tsx`).
+
+**The history.** The game keeps a compact story of the whole game in its
+state (`story`, `packages/idle/src/story.ts`), separate from the short
+trend charts:
+
+| What        | Kept                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Samples     | One every 10 days from the game's creation, and one when it ends: the season, region health, the river's fish and pollution, trees and animals in both woods together, and each city's people, happiness and pollution |
+| Their limit | 120. Past it every other sample is dropped and the gap doubles, so a game of any length keeps the start, the end and an even spread between                                                                            |
+| Moments     | Each Town Meeting's result with its tally, each civic project finished, each collapse and recovery (with how many running buildings were taking from that commons, by city), and each drought, festival and flood      |
+| Their limit | 40. A commons that keeps emptying and refilling makes repeat collapses and recoveries; those go first (each commons' first collapse stays), then the oldest                                                            |
+
+The story is written from the events and the state on every accepted
+action, like the Town Crier, so it adds no event types and replays exactly.
+Games saved before it existed start it when they are loaded. Everything in
+it is public, and projections carry it only once the game has ended (the
+same for every audience), so the running game's updates stay small.
+
+**On the projector.** Ending the game starts the debrief at once. The map
+takes the whole screen and the camera keeps its slow orbit while short
+chapters play (`DEBRIEF_CHAPTERS` in `world/cinematic.ts`, 41 s in all):
+
+| Chapter      | Seconds | Shows                                                                                                                         | Camera                                 |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Title        | 5       | "The story of our valley", the seasons and days played, and the question of what happened to the commons                      | The whole region                       |
+| The chart    | 10      | The commons over time, its lines drawing in from the left and each moment appearing as they reach it                          | The whole region                       |
+| The river    | 6       | Fish and pollution at the start and end, when it first collapsed and with how many docks, how often, and whether it came back | Over the river                         |
+| The woods    | 6       | Trees and animals in both woods at the start and end, and their collapses                                                     | Over the woods that collapsed, or West |
+| Who paid in  | 7       | Each shared project's share paid by each city, and who paid nothing                                                           | The whole region                       |
+| Then and now | 7       | Region health, fish, trees, river pollution and people at the start and end                                                   | The whole region                       |
+
+Then it holds on a summary with all of it on one screen: the chart, then and
+now, 3 or 4 questions for the class and who paid in. A **Skip to the
+summary** button skips ahead and **Play the story again** replays it on that
+screen. A projector opened after the debrief started, and one with reduced
+motion, shows the summary at once with the camera still: the same content,
+no movement. Text is sized from the screen's width (16 px at 1366 px wide,
+23 px at 1920), and on an upright screen the summary's parts stack and
+scroll.
+
+**The chart** puts fish (against what the river holds), the woods (trees
+and animals against what they hold) and region health on one 0–100% axis,
+with seasons as bands and each line named at its end with where it
+finished. Its colours (blue, teal and orange) were checked together for
+colour-blind readers and against the white card, and every line is named, so
+colour is never the only cue. Above it, up to 7 moments are marked, the
+most telling first: a commons' first collapse (with how many times it
+collapsed), its coming back for good, shared projects built, votes, then
+events. A label that would cover another is left off; a hidden table and
+list give screen readers the numbers and every moment. On the teacher's
+console, pointing at the chart shows the day's values.
+
+**Questions for the class** come from what happened (`debriefPrompts`), in
+this order, so a quiet game still gets 3:
+
+1. The commons: the first collapse and how many buildings were working it
+   ("The river collapsed in season 2 with 6 fishing docks working it. What
+   rule could have prevented it?"), else how low the fish fell, else that
+   it stayed healthy.
+2. The votes: a rule voted down that never passed, the most important to
+   the commons first, with its tally; else the rules passed; else that none
+   did.
+3. Who paid in: cities that paid nothing toward a finished shared project,
+   one city paying 40% or more, or everyone chipping in; a project started
+   but never finished; or no project at all.
+4. If any: a commons that came back for good, a drought or flood, or how
+   region health changed.
+
+The debrief ranks nobody: it names cities only for what they paid into
+shared projects, which every audience already sees.
+
+**For the teacher.** Once the game has ended the console opens with a
+**Debrief** panel: the same chart, then and now, questions and payments, a
+button to play the story on the projector again, and **Back to the map**,
+which hides it there and brings back the finale card. Both are a
+`showDebrief` intent, logged as `teacher.debrief_shown` (EVENTS §7.3); a
+student or a game still running is refused.
+
+**On students' devices** the game-over card becomes a recap of their own
+city: region health at the start and end, how many people their city grew
+to and its happiness, its research path, its policies at the end, the
+projects it paid into (with its share of each shared one) and its
+buildings, tied to the class's story where it can be ("When the river
+collapsed in season 2, 2 of the 6 fishing docks working it were yours."),
+and a pointer to the projector. The leaderboards fold under it.
 
 ## How the map shows the city
 
@@ -806,7 +897,7 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 | `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / Civic / City tabs, spot picker, meeting, reports     |
 | `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                                           |
 | `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, civic projects, reflections, downloads |
-| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                                 |
+| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results; the debrief once the game ends |
 | `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                                    |
 | `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                            |
 

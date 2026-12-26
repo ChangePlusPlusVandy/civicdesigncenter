@@ -193,6 +193,57 @@ html {
   animation: finale-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* ValleyChart.tsx (the debrief): the chart's lines draw in from the left
+   (each path has pathLength 1 and dash "1 1"), and each moment and end label
+   drops in when the lines reach it. Hidden until its delay, never faded, so
+   its text keeps full contrast. */
+@keyframes line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility animate-line-draw {
+  animation: line-draw 6s linear both;
+}
+
+@keyframes marker-in {
+  0% {
+    visibility: hidden;
+    transform: translateY(-0.5em);
+  }
+  1% {
+    visibility: visible;
+    transform: translateY(-0.5em);
+  }
+  100% {
+    visibility: visible;
+    transform: none;
+  }
+}
+
+@utility animate-marker-in {
+  transform-box: fill-box;
+  animation: marker-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* DebriefShow.tsx: each chapter's card slides up into place. */
+@keyframes chapter-in {
+  from {
+    transform: translateY(28px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@utility animate-chapter-in {
+  animation: chapter-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 /* MapView.tsx (REQ-039): a building placed while the page is open pops up
    from its tile. Scale only, never a fade, so the building keeps full
    contrast. */
@@ -249,6 +300,9 @@ html {
   .animate-title-card,
   .animate-row-reveal,
   .animate-finale-in,
+  .animate-line-draw,
+  .animate-marker-in,
+  .animate-chapter-in,
   .animate-building-pop {
     animation: none;
   }

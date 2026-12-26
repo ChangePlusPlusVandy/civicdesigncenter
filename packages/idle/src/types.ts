@@ -14,6 +14,7 @@ import type { CityPolicyId } from "./policies.ts";
 import type { ProjectId } from "./projects.ts";
 import type { MomentsClaimed } from "./moments.ts";
 import type { ResearchId } from "./research.ts";
+import type { Story } from "./story.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
 // over.
@@ -193,6 +194,19 @@ export interface IdleState {
   research: Partial<Record<CityId, CityResearch>>;
   // The moment each city last tapped (moments.ts), by its start tick.
   moments: MomentsClaimed;
+  // The whole game's history and the moments that mattered (story.ts), for
+  // the debrief when the game ends.
+  story: Story;
+  // Whether the projector shows the debrief, and how many times the teacher
+  // has started it (the projector plays it again each time this grows).
+  debrief: Debrief;
+}
+
+// The end-of-game debrief on the projector (IDLE-PROTOTYPE "The story of our
+// valley").
+export interface Debrief {
+  showing: boolean;
+  plays: number;
 }
 
 // What a student can ask to do for their own city.
@@ -226,6 +240,7 @@ export type TeacherIntent =
   | { type: "closeMeeting"; payload?: undefined }
   | { type: "triggerEvent"; payload: { kind: EventKind } }
   | { type: "lockRoom"; payload: { locked: boolean } }
+  | { type: "showDebrief"; payload: { show: boolean } }
   | { type: "end"; payload?: undefined };
 
 // Every intent, including the server's tick.
