@@ -4,6 +4,11 @@ import {
   approach,
   arrivalFrom,
   beatPose,
+  cellsCentre,
+  DEBRIEF_CHAPTERS,
+  DEBRIEF_SECONDS,
+  debriefChapterAt,
+  debriefShot,
   decayTrauma,
   easeInOutCubic,
   poseAt,
@@ -151,5 +156,45 @@ describe("approach", () => {
     expect(approach(0, 1, 8, 1)).toBeCloseTo(many, 10);
     expect(approach(0, 1, 8, 0)).toBe(0);
     expect(approach(0, 1, 8, 100)).toBeCloseTo(1);
+  });
+});
+
+describe("the debrief's chapters", () => {
+  it("plays each chapter in turn, then holds on the summary", () => {
+    expect(debriefChapterAt(0)).toEqual({ id: "title", progress: 0 });
+    expect(debriefChapterAt(5)).toEqual({ id: "chart", progress: 0 });
+    expect(debriefChapterAt(10)).toEqual({ id: "chart", progress: 0.5 });
+    const ids: string[] = [];
+    for (let t = 0; t < DEBRIEF_SECONDS + 5; t += 0.5) {
+      const { id } = debriefChapterAt(t);
+      if (ids.at(-1) !== id) ids.push(id);
+    }
+    expect(ids).toEqual([
+      ...DEBRIEF_CHAPTERS.map((chapter) => chapter.id),
+      "summary",
+    ]);
+    expect(debriefChapterAt(DEBRIEF_SECONDS)).toEqual({
+      id: "summary",
+      progress: 1,
+    });
+    // Short enough for a class to watch together.
+    expect(DEBRIEF_SECONDS).toBeLessThanOrEqual(45);
+  });
+
+  it("sends the camera over the river and the woods, else the whole map", () => {
+    expect(debriefShot("river", "eastWoods")).toBe("river");
+    expect(debriefShot("woods", "eastWoods")).toBe("eastWoods");
+    for (const id of ["title", "chart", "paid", "change", "summary"] as const)
+      expect(debriefShot(id, "eastWoods")).toBeNull();
+  });
+
+  it("looks at the middle of a set of cells", () => {
+    expect(
+      cellsCentre([
+        { x: 0, y: 0 },
+        { x: 2, y: 4 },
+      ]),
+    ).toEqual({ x: 1, y: 2 });
+    expect(cellsCentre([])).toBeNull();
   });
 });

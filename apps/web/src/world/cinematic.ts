@@ -173,3 +173,70 @@ export function approach(
 ): number {
   return goal + (value - goal) * Math.exp(-rate * dt);
 }
+
+// The debrief: when the game ends, the projector tells the story of the
+// valley in short chapters while the camera moves over the map, then holds
+// on a summary (sandbox/game/DebriefShow.tsx). Each chapter's length in
+// seconds; after the last comes the summary, which stays.
+export type DebriefChapter =
+  "title" | "chart" | "river" | "woods" | "paid" | "change" | "summary";
+
+export const DEBRIEF_CHAPTERS: readonly {
+  id: Exclude<DebriefChapter, "summary">;
+  seconds: number;
+}[] = [
+  { id: "title", seconds: 5 },
+  { id: "chart", seconds: 10 },
+  { id: "river", seconds: 6 },
+  { id: "woods", seconds: 6 },
+  { id: "paid", seconds: 7 },
+  { id: "change", seconds: 7 },
+];
+
+// The whole sequence before the summary.
+export const DEBRIEF_SECONDS = DEBRIEF_CHAPTERS.reduce(
+  (sum, chapter) => sum + chapter.seconds,
+  0,
+);
+
+// The chapter `seconds` into the debrief, and how far through it (0 to 1).
+// The summary's progress is always 1.
+export function debriefChapterAt(seconds: number): {
+  id: DebriefChapter;
+  progress: number;
+} {
+  let start = 0;
+  for (const chapter of DEBRIEF_CHAPTERS) {
+    if (seconds < start + chapter.seconds)
+      return {
+        id: chapter.id,
+        progress: Math.max(seconds - start, 0) / chapter.seconds,
+      };
+    start += chapter.seconds;
+  }
+  return { id: "summary", progress: 1 };
+}
+
+// Where the camera goes in each chapter: over the river, over the woods
+// (`woods`, the one that changed most), or the whole region (null).
+export function debriefShot<W>(
+  chapter: DebriefChapter,
+  woods: W,
+): "river" | W | null {
+  if (chapter === "river") return "river";
+  if (chapter === "woods") return woods;
+  return null;
+}
+
+// The middle of a set of cells (a river or a woods), in grid cells, for the
+// camera to look at.
+export function cellsCentre(
+  cells: readonly { x: number; y: number }[],
+): { x: number; y: number } | null {
+  if (!cells.length) return null;
+  const sum = cells.reduce((a, c) => ({ x: a.x + c.x, y: a.y + c.y }), {
+    x: 0,
+    y: 0,
+  });
+  return { x: sum.x / cells.length, y: sum.y / cells.length };
+}

@@ -20,6 +20,7 @@ import {
 import {
   getMap,
   type CityId,
+  type CommonsId,
   type CommonsView,
   type EventKind,
   type GameMap,
@@ -44,6 +45,7 @@ import {
   arrivalFrom,
   BEAT_SECONDS,
   beatPose,
+  cellsCentre,
   decayTrauma,
   easeInOutCubic,
   LIGHT_FADE_SECONDS,
@@ -184,7 +186,7 @@ function InteractiveCamera({
   quarterTurns: number;
   focus?: CityId;
   beat?: number;
-  visit?: CityId | null;
+  visit?: CityId | CommonsId | null;
   finale?: boolean;
   shake?: number;
   insetTop?: number;
@@ -204,7 +206,7 @@ function InteractiveCamera({
   const beatAsked = useRef(false);
   const beatShot = useRef<{ base: Pose; t: number } | null>(null);
   // A tour stop: glide to `visit`'s city, or back to the whole map for null.
-  const visitAsked = useRef<CityId | null | undefined>(undefined);
+  const visitAsked = useRef<CityId | CommonsId | null | undefined>(undefined);
   // The finale: pull back over the whole region, then orbit slowly.
   const finaleStarted = useRef(false);
   // Camera trauma, the shake's clock, and the offset drawn last frame (taken
@@ -345,7 +347,16 @@ function InteractiveCamera({
       const city = visitAsked.current;
       visitAsked.current = undefined;
       let to: Pose = { x: 0, z: 0, zoom: fit, yaw: yaw.current };
-      if (city) {
+      if (city === "river" || city === "westWoods" || city === "eastWoods") {
+        // The debrief's shots over the river or a woods.
+        const centre = cellsCentre(
+          map.tiles.filter((tile) => tile.commons === city),
+        );
+        if (centre) {
+          const [x, z] = toWorld(centre.x, centre.y);
+          to = { x, z, zoom: fit * 1.5, yaw: yaw.current };
+        }
+      } else if (city) {
         const { plot } = map.cityInfo(city);
         const [x, z] = toWorld(
           plot.x + (plot.width - 1) / 2,
@@ -852,9 +863,9 @@ export interface WorldCanvasProps extends TileHandlers {
   season?: number;
   // The game is over: the camera pulls back over the region and orbits.
   finale?: boolean;
-  // A city for the camera to glide to (the projector's tour); null for the
-  // whole map.
-  visit?: CityId | null;
+  // A city for the camera to glide to (the projector's tour), the river or
+  // a woods (the debrief); null for the whole map.
+  visit?: CityId | CommonsId | null;
   // The soundscape (WorldLife): true to play, false while muted.
   ambience?: boolean;
   // Goes up when something big is built: the view gives a short shake.

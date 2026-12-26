@@ -65,10 +65,9 @@ export type StoryMoment = { tick: number; season: number } & (
   | {
       kind: "collapse" | "recovery";
       commons: CommonsId;
-      // Running buildings taking from it just before, and how many cities
-      // they belonged to.
+      // Running buildings taking from it just before, in all and by city.
       takers: number;
-      cities: number;
+      byCity: Partial<Record<CityId, number>>;
     }
   | { kind: "event"; event: EventKind }
 );
@@ -151,13 +150,13 @@ function withPoint(story: Story, point: StoryPoint): Story {
   };
 }
 
-// Running buildings drawing on a commons, and how many cities own them.
+// Running buildings drawing on a commons, in all and by city.
 function takers(
   state: IdleState,
   commons: CommonsId,
-): { takers: number; cities: number } {
+): { takers: number; byCity: Partial<Record<CityId, number>> } {
   let count = 0;
-  let cities = 0;
+  const byCity: Partial<Record<CityId, number>> = {};
   for (const id of state.cityIds) {
     const city = state.cities[id];
     if (!city) continue;
@@ -167,9 +166,9 @@ function takers(
       if (buildingRates(state, building).takes?.commons === commons) mine += 1;
     }
     count += mine;
-    if (mine) cities += 1;
+    if (mine) byCity[id] = mine;
   }
-  return { takers: count, cities };
+  return { takers: count, byCity };
 }
 
 // The moments one change's events add.
