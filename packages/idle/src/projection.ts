@@ -57,6 +57,9 @@ export interface PublicCity {
   // Students' names: only for the viewer's own city, or every city for the
   // teacher. Empty otherwise, so names reach only teammates and the teacher.
   players: string[];
+  // How many students are on the city: a count, never names, so every
+  // audience may see it (the projector's lobby shows it filling up).
+  playerCount: number;
 }
 
 // A city as its own students and the teacher see it.
@@ -182,6 +185,7 @@ function publicCity(
   map: GameMap,
   city: CityState,
   players: string[],
+  playerCount: number,
 ): PublicCity {
   const info = map.cities.find((c) => c.id === city.id);
   return {
@@ -197,6 +201,7 @@ function publicCity(
     policies: [...policiesOf(city)],
     land: fieldsOpen(city),
     players,
+    playerCount,
   };
 }
 
@@ -227,7 +232,7 @@ function privateCity(
   }
 
   return {
-    ...publicCity(mapOf(state), city, players),
+    ...publicCity(mapOf(state), city, players, players.length),
     coins: city.coins,
     goods: city.goods,
     growth: city.growth,
@@ -288,7 +293,12 @@ export function project(
       ? (playersByCity[id] ?? [])
       : [];
   const cities = cityStates.map((city) =>
-    publicCity(map, city, namesFor(city.id)),
+    publicCity(
+      map,
+      city,
+      namesFor(city.id),
+      playersByCity[city.id]?.length ?? 0,
+    ),
   );
 
   const mine =

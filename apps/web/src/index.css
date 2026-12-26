@@ -235,6 +235,30 @@ html {
   animation: dust-puff 0.9s ease-out both;
 }
 
+/* Pop.tsx: a count that goes up (the projector lobby's "3 joined") swells
+   a little and settles. Scale only, so its text keeps full contrast. */
+@keyframes count-pop {
+  40% {
+    transform: scale(1.22);
+  }
+}
+
+@utility animate-count-pop {
+  animation: count-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ProjectorLobby.tsx: the join card slides down off the map as the game
+   begins. Transform only, never a fade. */
+@keyframes lobby-out {
+  to {
+    transform: translateY(calc(100% + 2rem));
+  }
+}
+
+@utility animate-lobby-out {
+  animation: lobby-out 0.7s cubic-bezier(0.6, 0, 0.8, 0.4) forwards;
+}
+
 /* Tailwind's pulse, ping and bounce too: a tutorial or build highlight keeps
    its ring and stays still. Spinners keep turning, since they only say
    something is loading. */
@@ -249,7 +273,9 @@ html {
   .animate-title-card,
   .animate-row-reveal,
   .animate-finale-in,
-  .animate-building-pop {
+  .animate-building-pop,
+  .animate-count-pop,
+  .animate-lobby-out {
     animation: none;
   }
   .animate-dust-puff {
