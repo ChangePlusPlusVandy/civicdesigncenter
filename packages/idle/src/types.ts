@@ -9,6 +9,7 @@ import type {
   Speed,
 } from "./content.ts";
 import type { CityId, CommonsId, MapId } from "./map.ts";
+import type { NewsItem } from "./news.ts";
 
 // Where the game is: waiting to start, running, paused, in a Town Meeting, or
 // over.
@@ -147,6 +148,9 @@ export interface IdleState {
   seasonStartHealth: Record<CommonsId, number>;
   regionHistory: { tick: number; health: number }[];
   reflections: Reflection[];
+  // The Town Crier's newest stories, oldest first (news.ts). Missing in
+  // games saved before the feed existed.
+  news?: NewsItem[];
 }
 
 // What a student can ask to do for their own city.
