@@ -1028,7 +1028,12 @@ work; the teacher console, the projector and the join page leave the map out.
   market order the city can't pay for, doesn't hold enough to sell, can't
   store, or the market doesn't have enough for is disabled, with the game's
   reason under its buttons (`marketProblem`, the check the game itself
-  runs); so is an upgrade the city can't pay for.
+  runs); so is an upgrade the city can't pay for. In the Trade tab, **Send
+  offer** is disabled, with the reason, when the city offers more than it
+  holds or already has 5 offers open (`offerProblem`), and **Accept** when
+  the city can't pay its side or store what it would get (`takeProblem`).
+  Whether the other city can still pay or store its side stays private, so
+  that refusal can still come from the game.
 - **Reloads.** The tutorial remembers the step a student reached on that
   device, so a reload carries on from there. iPad Safari reloads a tab it
   put to sleep when the student comes back to it.

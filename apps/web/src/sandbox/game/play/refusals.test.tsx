@@ -6,13 +6,14 @@ import {
   getMap,
   project,
   reduce,
+  type Bundle,
   type CityState,
   type IdleState,
   type Intent,
   type Projection,
 } from "@cs/idle";
 import { TileDetails } from "./BuildPanel";
-import { MarketPanel } from "./EconomyPanels";
+import { MarketPanel, TradePanel } from "./EconomyPanels";
 
 vi.mock(
   "@/components/ui/button",
@@ -23,7 +24,10 @@ const run = async () => true;
 
 // A running two-city game; `green` changes the green city before its player
 // sees it.
-function view(green: (city: CityState) => CityState): Projection {
+function view(
+  green: (city: CityState) => CityState,
+  more: (state: IdleState) => IdleState = (state) => state,
+): Projection {
   let state: IdleState = createGame(2);
   const step = (intent: Intent) => {
     const result = reduce(state, { kind: "teacher" }, intent);
@@ -38,6 +42,7 @@ function view(green: (city: CityState) => CityState): Projection {
       green: green(state.cities.green as CityState),
     },
   };
+  state = more(state);
   return project(
     state,
     { kind: "player", cityId: "green", playerId: "p1", name: "Ana" },
@@ -150,5 +155,53 @@ describe("orders the game would refuse", () => {
       ).find((b) => b.text.startsWith("Upgrade to level 2"));
     };
     expect(upgrade(withFarm(0))?.disabled).toBe(true);
+  });
+
+  it("leave Accept disabled when the city can't give or store its side", () => {
+    const offerTo = (give: Bundle, get: Bundle) =>
+      view(
+        (city) => ({
+          ...city,
+          coins: 0,
+          goods: { food: STORAGE_CAP - 1, wood: 0, clay: 0, copper: 0 },
+        }),
+        (state) => {
+          const from = state.cityIds.find((id) => id !== "green");
+          if (!from) throw new Error("no second city");
+          return {
+            ...state,
+            offers: [
+              {
+                id: "t1",
+                from,
+                to: "green",
+                give,
+                get,
+                createdTick: 0,
+                status: "open",
+              },
+            ],
+          };
+        },
+      );
+    const accept = (game: Projection) => {
+      const city = game.myCity;
+      if (!city) throw new Error("no city");
+      const html = renderToStaticMarkup(
+        <TradePanel game={game} city={city} run={run} />,
+      );
+      return {
+        button: buttons(html).find((b) => b.text === "Accept"),
+        text: html.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'"),
+      };
+    };
+    const fine = accept(offerTo({ coins: 5 }, {}));
+    expect(fine.button?.disabled).toBe(false);
+    const poor = accept(offerTo({ food: 1 }, { coins: 10 }));
+    expect(poor.button?.disabled).toBe(true);
+    expect(poor.text).toMatch(/You need more coins\./);
+    const full = accept(offerTo({ food: 5 }, {}));
+    expect(full.button?.disabled).toBe(true);
+    expect(full.text).toMatch(/Your storage can't hold that much food/);
   });
 });

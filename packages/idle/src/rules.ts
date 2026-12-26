@@ -14,8 +14,6 @@ import {
   REFLECTION_MAX_LENGTH,
   SPEEDS,
   START,
-  STORAGE_CAP,
-  TRADE,
   type BuildableKind,
   type Bundle,
   type EventKind,
@@ -25,7 +23,6 @@ import {
 import {
   applyBundle,
   buildCost,
-  bundleIsEmpty,
   canAfford,
   closeOffer,
   commonsHealth,
@@ -33,6 +30,9 @@ import {
   mapOf,
   marketPrice,
   marketProblem,
+  offerProblem,
+  overfilled,
+  takeProblem,
   missing,
   placementProblem,
   round3,
@@ -570,24 +570,14 @@ function proposeTrade(
   const { to, give, get } = payload ?? {};
   if (!Object.hasOwn(state.cities, to) || !state.cities[to] || to === city.id)
     return fail("BAD_REQUEST", "Pick another city.");
-  if (
-    !isBundle(give) ||
-    !isBundle(get) ||
-    (bundleIsEmpty(give) && bundleIsEmpty(get))
-  ) {
+  if (!isBundle(give) || !isBundle(get)) {
     return fail("BAD_REQUEST", "Say what you'll give and what you want.");
   }
-  if (!canAfford(city, give))
-    return fail(
-      "CANT_AFFORD",
-      `You don't have that much ${missing(city, give)}.`,
-    );
   const open = state.offers.filter(
     (o) => o.from === city.id && o.status === "open",
   );
-  if (open.length >= TRADE.maxOpenPerCity) {
-    return fail("TOO_MANY_OFFERS", "Cancel an offer before making a new one.");
-  }
+  const problem = offerProblem(city, give, get, open.length);
+  if (problem) return fail(problem.code, problem.message);
   const offer = {
     id: `t${state.nextId}`,
     from: city.id,
@@ -622,18 +612,8 @@ function acceptTrade(
       "This trade can't go through right now. Try a different offer.",
     );
   }
-  if (!canAfford(city, offer.get)) {
-    return fail("CANT_AFFORD", `You need more ${missing(city, offer.get)}.`);
-  }
-  // Storage would clamp the extra away, so a swap that overfills either
-  // city is refused instead of destroying goods.
-  const takerFull = overfilled(city, offer.get, offer.give);
-  if (takerFull) {
-    return fail(
-      "STORAGE_FULL",
-      `Your storage can't hold that much ${takerFull}. Use or sell some first.`,
-    );
-  }
+  const takerProblem = takeProblem(city, offer);
+  if (takerProblem) return fail(takerProblem.code, takerProblem.message);
   // Naming the good or the city here would tell the accepter what the other
   // city holds (REQ-108), so this refusal stays neutral.
   if (overfilled(giver, offer.give, offer.get)) {
@@ -673,19 +653,6 @@ function acceptTrade(
     events.push(...checked.events);
   }
   return ok(next, events);
-}
-
-// The first good that would end up over the storage cap after the city pays
-// `out` and receives `incoming`, or undefined if everything fits.
-function overfilled(
-  city: CityState,
-  out: Bundle,
-  incoming: Bundle,
-): Good | undefined {
-  return GOODS.find((good) => {
-    const after = city.goods[good] - (out[good] ?? 0) + (incoming[good] ?? 0);
-    return after > STORAGE_CAP && after > city.goods[good];
-  });
 }
 
 function closeTrade(

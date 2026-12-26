@@ -4,6 +4,8 @@ import {
   GOOD_INFO,
   marketProblem,
   marketQuote,
+  offerProblem,
+  takeProblem,
   type Bundle,
   type CityId,
   type Good,
@@ -186,11 +188,13 @@ function BundleInputs({
 function OfferRow({
   offer,
   game,
+  city,
   mine,
   run,
 }: {
   offer: TradeOffer;
   game: Projection;
+  city: PrivateCity;
   mine: boolean;
   run: Run;
 }) {
@@ -198,6 +202,10 @@ function OfferRow({
     (c) => c.id === (mine ? offer.to : offer.from),
   );
   const live = game.phase === "running";
+  // What stops this city taking the offer, from its own side (the other
+  // city's goods stay private).
+  const problem =
+    !mine && offer.status === "open" ? takeProblem(city, offer) : null;
   return (
     <li className="rounded-lg border p-2.5 text-sm">
       <p className="flex items-center gap-1.5 font-semibold">
@@ -239,7 +247,7 @@ function OfferRow({
             <>
               <Button
                 className="h-8 flex-1"
-                disabled={!live}
+                disabled={!live || problem !== null}
                 onClick={() =>
                   run(
                     { type: "acceptTrade", payload: { offerId: offer.id } },
@@ -262,6 +270,11 @@ function OfferRow({
             </>
           )}
         </div>
+      ) : null}
+      {problem && live ? (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {problem.message}
+        </p>
       ) : null}
     </li>
   );
@@ -291,6 +304,9 @@ export function TradePanel({
     .filter((o) => o.status !== "open")
     .slice(-4)
     .reverse();
+  // The game's own check on this offer. An empty form just waits; any other
+  // reason shows under the button.
+  const problem = offerProblem(city, give, get, outgoing.length);
 
   return (
     <div className="space-y-5">
@@ -302,6 +318,7 @@ export function TradePanel({
                 key={offer.id}
                 offer={offer}
                 game={game}
+                city={city}
                 mine={false}
                 run={run}
               />
@@ -350,10 +367,15 @@ export function TradePanel({
           <Button
             type="submit"
             className="w-full"
-            disabled={game.phase !== "running" || !to}
+            disabled={game.phase !== "running" || !to || problem !== null}
           >
             Send offer
           </Button>
+          {problem && problem.code !== "BAD_REQUEST" ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              {problem.message}
+            </p>
+          ) : null}
         </form>
       </Section>
 
@@ -365,6 +387,7 @@ export function TradePanel({
                 key={offer.id}
                 offer={offer}
                 game={game}
+                city={city}
                 mine
                 run={run}
               />
@@ -381,6 +404,7 @@ export function TradePanel({
                 key={offer.id}
                 offer={offer}
                 game={game}
+                city={city}
                 mine={offer.from === city.id}
                 run={run}
               />
