@@ -180,10 +180,13 @@ once per map.
 - **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
   cancels. The Build tab's spot picker is the keyboard path for placing a
   building (REQ-106): one button per spot on the city's plot, and a spot that
-  can't take the building is disabled with the reason in its label. Below the
-  building list, **Your buildings** is the keyboard path to an existing
-  building: one row per building with its name, level, state (working,
-  stopped, needs workers) and spot. The list is one Tab stop; the arrow keys
+  can't take the building is disabled with the reason in its label. Placing
+  a building from the panel opens its details with focus on their title;
+  closing them moves focus to the building's row in **Your buildings**, or to
+  the list's heading if the building is gone. Below the building list,
+  **Your buildings** is the keyboard path to an existing building: one row
+  per building with its name, level, state (working, stopped, needs workers)
+  and spot. The list is one Tab stop; the arrow keys
   move between rows and Home and End jump to the ends. A focused row outlines
   its building on the map. A row opens the same details as tapping the
   building (upgrade, start or stop, remove) and moves focus to their title;

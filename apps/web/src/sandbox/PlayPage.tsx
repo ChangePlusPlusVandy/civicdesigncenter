@@ -30,7 +30,7 @@ import {
   type Run,
 } from "@/sandbox/game/play/BuildPanel";
 import { MyBuildings } from "@/sandbox/game/play/MyBuildings";
-import type { ListSpot } from "@/sandbox/game/myBuildings";
+import { spotAt, type ListSpot } from "@/sandbox/game/myBuildings";
 import {
   CityPanel,
   MeetingModal,
@@ -246,6 +246,9 @@ function PlayView({
   const [selected, setSelected] = useState<Tile | null>(null);
   // The "Your buildings" row that opened the details, for focus (#159).
   const [listSpot, setListSpot] = useState<ListSpot | null>(null);
+  // Where a building was just placed from the panel, so focus can follow
+  // its details and then come back to its row (REQ-106).
+  const [builtAt, setBuiltAt] = useState<{ x: number; y: number } | null>(null);
   const [quarterTurns, setQuarterTurns] = useState(0);
   const [reportSeen, setReportSeen] = useState(
     () => city.lastReport?.season ?? 0,
@@ -327,15 +330,16 @@ function PlayView({
   );
 
   useEffect(() => {
-    if (selected && listSpot)
+    if (selected && (listSpot || builtAt))
       document.getElementById(DETAILS_TITLE_ID)?.focus();
-  }, [selected, listSpot]);
+  }, [selected, listSpot, builtAt]);
 
   useZoneMarks({ map, city, placing, hovered, selected });
 
   async function handleTileClick(tile: Tile) {
     if (!placing) {
       setListSpot(null);
+      setBuiltAt(null);
       setSelected(tile);
       return;
     }
@@ -352,13 +356,24 @@ function PlayView({
         : `${BUILDINGS[kind].name} built!`,
     );
     if (built) {
+      // The details replace the panel, taking the focused spot with them.
+      // When focus was there (or nowhere), move it to the details' title.
+      const focused = document.activeElement;
+      const fromPanel =
+        !focused ||
+        focused === document.body ||
+        !!document.getElementById("side-panel")?.contains(focused);
       setPlacing(null);
       // During the tutorial's build and City tab steps, stay on the tabs so
       // the next step ("build Houses the same way", "open the City tab") is
       // right there; otherwise show the new building's details.
       if (tutorial.step && TUTORIAL_LIST_TARGETS.includes(tutorial.step.target))
         setTab("build");
-      else setSelected(tile);
+      else {
+        setListSpot(null);
+        setBuiltAt(fromPanel ? { x: tile.x, y: tile.y } : null);
+        setSelected(tile);
+      }
     }
   }
 
@@ -701,9 +716,16 @@ function PlayView({
                   <MyBuildings
                     map={map}
                     city={city}
-                    returnTo={listSpot}
-                    onReturned={() => setListSpot(null)}
+                    returnTo={
+                      listSpot ??
+                      (builtAt ? spotAt(city.buildings, builtAt) : null)
+                    }
+                    onReturned={() => {
+                      setListSpot(null);
+                      setBuiltAt(null);
+                    }}
                     onOpen={(building, index) => {
+                      setBuiltAt(null);
                       setListSpot({ id: building.id, index });
                       setSelected(map.tileAt(building.x, building.y) ?? null);
                     }}

@@ -77,6 +77,18 @@ export function returnIndex(
   return Math.min(spot.index, buildings.length - 1);
 }
 
+// After a building is placed from the keyboard, its details open; when they
+// close, focus goes to that building's row. With no building there any more
+// (removed from the details), the index is -1 and focus goes to the list's
+// heading instead (REQ-106).
+export function spotAt(
+  buildings: readonly Pick<Building, "id" | "x" | "y">[],
+  at: { x: number; y: number },
+): ListSpot {
+  const index = buildings.findIndex((b) => b.x === at.x && b.y === at.y);
+  return { id: buildings[index]?.id ?? "", index };
+}
+
 // For each row's onKeyDown: the arrow keys move to the next or previous
 // row, stopping at the ends, and Home and End jump to them. The list is one
 // Tab stop; the focused row's onFocus makes it the one Tab returns to.
