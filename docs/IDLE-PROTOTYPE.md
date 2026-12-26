@@ -997,6 +997,17 @@ lean harder on the river: it collapsed in 5 of the 20 games after the pass
 (none before), each time in a class that voted River Protection down; once
 River Protection passes the river stays near full.
 
+**The playtest again.** The same 10-bot playtest on the tuned build
+finished both shared projects (the Water Treatment Plant on day 672 and the
+Transit Line on day 720, paid by Sylvan Park and The Gulch) and Sylvan
+Park's Library and Monument; 13 buildings were upgraded (2 before); The
+Gulch grew to 16 people (5 and 11 in the two runs before) and 12 South to
+15 (11 and 13). Germantown still stopped at 6: its home land filled with
+workplaces before it had the 8 people that open its next field, and the
+playtest bots never bought land. East Nashville still led with 32 people.
+Fewer offers were sent (10, against 52 and 44) because offers now stay open
+longer and the bots that sent them hit the limit of 5 open offers.
+
 **What changed.**
 
 | Number                                 | Before                               | After                                             |
