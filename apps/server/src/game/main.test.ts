@@ -1180,6 +1180,7 @@ describe("event log parity (EVT-001, EVT-003)", () => {
       await teacher.ok("reset", { what });
     }
     await teacher.ok("endGame");
+    await teacher.ok("showDebrief", { shown: true });
 
     const rows = await logOf(game.gameId);
     for (const row of rows) expect(parseEvent(row).type).toBe(row.type);

@@ -102,6 +102,39 @@ export type Gift = {
   amount: number;
 };
 
+// What the running buildings of one type in one city did to one feature in a
+// round: how many ran beside it and how its stocks changed (negative: taken).
+export type NatureUse = {
+  city: string;
+  buildingType: string;
+  feature: string;
+  count: number;
+  change: Amounts;
+};
+
+// One resolved round as it ended, after regrowth (RULE-079).
+export type RoundRecord = {
+  round: number;
+  // Every feature's stocks.
+  features: Record<string, Amounts>;
+  cities: Record<
+    string,
+    {
+      resources: Amounts;
+      stats: Record<StatId, number>;
+      wealth: number;
+      // Buildings on the city's plot.
+      placed: number;
+      // Running buildings that ran, and that were skipped (RULE-070).
+      ran: number;
+      skipped: number;
+      // Building types the city won in the round's auction.
+      won: string[];
+    }
+  >;
+  uses: NatureUse[];
+};
+
 export type Phase = "lobby" | "auction" | "build" | "resolve" | "ended";
 
 // Why a game ended: the teacher ended it, or nothing is left to harvest.
@@ -136,6 +169,11 @@ export type GameState = {
   // The last resolution, until the next build phase opens.
   report: ResolveReport | null;
   gifts: Gift[];
+  // Every resolved round, oldest first (RULE-079).
+  history: RoundRecord[];
+  // Whether the projector shows the class debrief in place of the closing
+  // card (RULE-137).
+  debrief: boolean;
 };
 
 export type CityStart = Pick<CityState, "resources" | "stats">;
@@ -260,6 +298,7 @@ type EventPayloads = {
   "teacher.cities_reset": { start: CityStart };
   "teacher.features_reset": { features: Record<string, Amounts> };
   "teacher.buildings_cleared": { count: number };
+  "teacher.debrief_shown": { before: boolean; after: boolean };
 };
 
 export type GameEvent = {

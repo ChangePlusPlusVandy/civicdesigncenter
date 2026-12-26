@@ -340,6 +340,11 @@ export const eventPayloads = {
     features: z.record(z.string(), Stocks),
   }),
   "teacher.buildings_cleared": z.object({ count: z.number().int() }),
+  // The class debrief (RULE-137)
+  "teacher.debrief_shown": z.object({
+    before: z.boolean(), // shown on the projector
+    after: z.boolean(),
+  }),
 };
 
 // Derived from the catalog, so callers can't log a type that doesn't exist
@@ -389,4 +394,5 @@ export const eventActors: Record<EventType, readonly ActorType[]> = {
   "teacher.cities_reset": ["teacher"],
   "teacher.features_reset": ["teacher"],
   "teacher.buildings_cleared": ["teacher"],
+  "teacher.debrief_shown": ["teacher"],
 };

@@ -9,6 +9,10 @@ import { own } from "./result.ts";
 import { buildingDef, mapOf, usableFeatures } from "./build.ts";
 import { neighbours } from "./map.ts";
 import { isStat } from "./teacher.ts";
+import { wealthOf } from "./wealth.ts";
+
+// RULE-042, kept here for the modules that read it with the other rules.
+export { wealthOf };
 import type {
   Amounts,
   BuildingState,
@@ -230,14 +234,6 @@ export function overstaffed(
 
 export function foodNeed(scenario: Scenario, population: number): number {
   return Math.floor(population / scenario.stats.peoplePerFood);
-}
-
-// RULE-042: everything a city holds except food.
-export function wealthOf(resources: Amounts): number {
-  return Object.entries(resources).reduce(
-    (sum, [id, n]) => (id === "food" ? sum : sum + n),
-    0,
-  );
 }
 
 // RULE-087 – RULE-089. `before` fixes the factors; `state` holds the stocks.

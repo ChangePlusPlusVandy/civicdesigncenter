@@ -107,6 +107,11 @@ function decide(
         Object.keys(state.cities),
         reset(scenario, state, action.payload.what),
       );
+    case "showDebrief":
+      return ok({
+        type: "teacher.debrief_shown",
+        payload: { before: state.debrief, after: action.payload.shown },
+      });
     case "removeBuilding":
       return removeBuilding(state, action.actor, action.payload.building);
     case "toggleBuilding":

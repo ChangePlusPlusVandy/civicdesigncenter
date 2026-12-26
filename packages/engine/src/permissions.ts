@@ -40,6 +40,7 @@ export const RULES: Record<ActionType, Partial<Record<Actor["kind"], Rule>>> = {
   adjustCity: adjust,
   adjustFeature: adjust,
   reset: adjust,
+  showDebrief: teacher(["ended"], "either"),
 };
 
 // null when the action is allowed now, otherwise why not. The checks run from
@@ -53,7 +54,10 @@ export function authorize(state: GameState, action: Action): RuleError | null {
   }
   const rules = RULES[action.type];
   const rule = rules[action.actor.kind];
-  if (state.phase === "ended") {
+  // RULE-110: an action whose rule names `ended` (RULE-137) is the one
+  // exception.
+  const afterEnd = Object.values(rules).some((r) => r.phases.includes("ended"));
+  if (state.phase === "ended" && !afterEnd) {
     return { code: "GAME_ENDED", message: "the game has ended" };
   }
   if (!rule) {

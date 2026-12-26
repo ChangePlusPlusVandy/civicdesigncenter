@@ -88,6 +88,11 @@ export function rejectedAttempt(
         case "buildings":
           return { type: "teacher.buildings_cleared", payload: { count: 0 } };
       }
+    case "showDebrief":
+      return {
+        type: "teacher.debrief_shown",
+        payload: { before: state.debrief, after: state.debrief },
+      };
     // The teacher may also send these two; `team` is then the owner's.
     case "removeBuilding":
     case "toggleBuilding": {

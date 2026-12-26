@@ -18,6 +18,8 @@ import type { Live } from "../useRoom";
 import { newGiftRows, recentGifts } from "./recentGifts";
 import { PhaseCard } from "../PhaseCard";
 import { NATURE_GONE, PHASE_CARD_MS } from "../phaseCue";
+import { DebriefPanel } from "../debrief/DebriefPanel";
+import { debriefOf } from "../debrief/debrief";
 import { FinaleCard } from "./FinaleCard";
 import {
   CITY_NUMBERS,
@@ -58,6 +60,11 @@ export function ProjectorScreen({
   // closing card rise in (REQ-038).
   const [sawPlay, setSawPlay] = useState(state.phase !== "ended");
   if (state.phase !== "ended" && !sawPlay) setSawPlay(true);
+  // The teacher shows the debrief in place of the closing card (REQ-071).
+  // It rises in only when this page saw the switch.
+  const debrief = state.debrief?.shown ? state.debrief : null;
+  const [sawCard, setSawCard] = useState(!debrief);
+  if (!debrief && !sawCard) setSawCard(true);
   return (
     <main className="relative flex h-dvh flex-col gap-[0.8em] overflow-hidden bg-background p-[1em] text-[clamp(15px,min(2.1vh,1.25vw),40px)] leading-[1.4] portrait:text-[clamp(15px,min(1.5vh,2vw),40px)]">
       <header className="flex items-center gap-[1.6em] rounded-2xl border bg-card px-[1.2em] py-[0.5em]">
@@ -110,38 +117,63 @@ export function ProjectorScreen({
           </p>
         ) : null}
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,auto)_minmax(38em,1fr)] gap-[0.8em] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_auto]">
-        <MapView
-          scenario={scenario}
-          buildings={state.buildings}
-          showCityNames
-          className="h-full w-full max-w-[52vw] portrait:max-w-full"
-        />
-        <div className="flex min-h-0 flex-col gap-[0.8em]">
-          <Cities live={live} changes={next.changes} />
-          {state.phase === "ended" ? (
-            // The closing card takes the place of the auction results and
-            // the nature box, whose totals it shows; who gave to whom stays
-            // below it (REQ-032, REQ-038).
-            <div className="flex min-h-0 flex-1 flex-col gap-[0.8em]">
-              <FinaleCard scenario={scenario} state={state} rise={sawPlay} />
-              <Gifts live={live} />
-            </div>
-          ) : (
-            <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
-              {showLots ? (
-                <Lots live={live} />
-              ) : (
-                <Results live={live} afterCard={sawLots} />
-              )}
-              <div className="flex min-h-0 flex-col gap-[0.8em]">
-                <Nature live={live} />
+      {debrief ? (
+        // The debrief needs the width, so the map and the cities move below
+        // it, smaller; the gift list gives way to the gifts per round
+        // (REQ-071).
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-[0.8em]">
+          <DebriefPanel
+            debrief={debriefOf({
+              scenario,
+              rounds: debrief.rounds,
+              gifts: state.gifts,
+              endReason: state.endReason,
+            })}
+            reveal={sawCard}
+          />
+          <div className="grid grid-cols-[13em_minmax(0,1fr)] gap-[0.8em]">
+            <MapView
+              scenario={scenario}
+              buildings={state.buildings}
+              className="h-full w-full"
+            />
+            <Cities live={live} changes={null} />
+          </div>
+        </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,auto)_minmax(38em,1fr)] gap-[0.8em] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_auto]">
+          <MapView
+            scenario={scenario}
+            buildings={state.buildings}
+            showCityNames
+            className="h-full w-full max-w-[52vw] portrait:max-w-full"
+          />
+          <div className="flex min-h-0 flex-col gap-[0.8em]">
+            <Cities live={live} changes={next.changes} />
+            {state.phase === "ended" ? (
+              // The closing card takes the place of the auction results and
+              // the nature box, whose totals it shows; who gave to whom stays
+              // below it (REQ-032, REQ-038).
+              <div className="flex min-h-0 flex-1 flex-col gap-[0.8em]">
+                <FinaleCard scenario={scenario} state={state} rise={sawPlay} />
                 <Gifts live={live} />
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-[0.8em]">
+                {showLots ? (
+                  <Lots live={live} />
+                ) : (
+                  <Results live={live} afterCard={sawLots} />
+                )}
+                <div className="flex min-h-0 flex-col gap-[0.8em]">
+                  <Nature live={live} />
+                  <Gifts live={live} />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <PhaseCard state={state} sound />
     </main>
   );

@@ -55,30 +55,30 @@ An action is a validated client intent plus the server-supplied `actor` and
 
 `RuleError` codes:
 
-| Code                   | Meaning                                             |
-| ---------------------- | --------------------------------------------------- |
-| `UNKNOWN_ACTION`       | Action type has no rule                             |
-| `WRONG_SCENARIO`       | State or log belongs to another scenario or seed    |
-| `FORBIDDEN`            | Actor kind may not take this action                 |
-| `INVALID_TARGET`       | Target is not valid, such as a gift to yourself     |
-| `WRONG_PHASE`          | Action not allowed in the current phase             |
-| `GAME_PAUSED`          | Action not allowed while paused                     |
-| `NOT_PAUSED`           | Action requires a paused game                       |
-| `GAME_ENDED`           | The game has ended; every action is rejected        |
-| `UNKNOWN_CITY`         | City id not in the scenario                         |
-| `UNKNOWN_RESOURCE`     | Resource id not in the scenario                     |
-| `INVALID_AMOUNT`       | Amount out of range                                 |
-| `NOT_ENOUGH_RESOURCES` | The city lacks the stock                            |
-| `UNKNOWN_LOT`          | The lot is not open                                 |
-| `UNKNOWN_BUILDING`     | No such building or building type                   |
-| `UNKNOWN_FEATURE`      | Feature id not in the scenario                      |
-| `NOT_YOUR_BUILDING`    | The building belongs to another city                |
-| `ALREADY_PLACED`       | The building already stands on a tile               |
-| `NOT_PLACED`           | The building is in storage                          |
-| `INVALID_CELL`         | The tile is not on the city's plot                  |
-| `CELL_OCCUPIED`        | The tile holds a building                           |
-| `NEEDS_FEATURE`        | The building must touch a feature it does not touch |
-| `NOT_ENOUGH_WORKERS`   | Running the building needs more people (RULE-063)   |
+| Code                   | Meaning                                                        |
+| ---------------------- | -------------------------------------------------------------- |
+| `UNKNOWN_ACTION`       | Action type has no rule                                        |
+| `WRONG_SCENARIO`       | State or log belongs to another scenario or seed               |
+| `FORBIDDEN`            | Actor kind may not take this action                            |
+| `INVALID_TARGET`       | Target is not valid, such as a gift to yourself                |
+| `WRONG_PHASE`          | Action not allowed in the current phase                        |
+| `GAME_PAUSED`          | Action not allowed while paused                                |
+| `NOT_PAUSED`           | Action requires a paused game                                  |
+| `GAME_ENDED`           | The game has ended; every action but `showDebrief` is rejected |
+| `UNKNOWN_CITY`         | City id not in the scenario                                    |
+| `UNKNOWN_RESOURCE`     | Resource id not in the scenario                                |
+| `INVALID_AMOUNT`       | Amount out of range                                            |
+| `NOT_ENOUGH_RESOURCES` | The city lacks the stock                                       |
+| `UNKNOWN_LOT`          | The lot is not open                                            |
+| `UNKNOWN_BUILDING`     | No such building or building type                              |
+| `UNKNOWN_FEATURE`      | Feature id not in the scenario                                 |
+| `NOT_YOUR_BUILDING`    | The building belongs to another city                           |
+| `ALREADY_PLACED`       | The building already stands on a tile                          |
+| `NOT_PLACED`           | The building is in storage                                     |
+| `INVALID_CELL`         | The tile is not on the city's plot                             |
+| `CELL_OCCUPIED`        | The tile holds a building                                      |
+| `NEEDS_FEATURE`        | The building must touch a feature it does not touch            |
+| `NOT_ENOUGH_WORKERS`   | Running the building needs more people (RULE-063)              |
 
 ## 3. Lifecycle and phases
 
@@ -208,6 +208,14 @@ Resolution runs once per round, in this order:
 3. Feature regrowth (§9.3).
 4. Per-round snapshot (`round.snapshot`).
 
+- RULE-079: Applying `round.snapshot` appends the round's record to
+  `history`: every feature's stocks; each city's resources, stats, wealth,
+  buildings on its plot, running buildings that ran and that were skipped,
+  and the building types it won in the round's auction; and, per city,
+  building type and feature, how many buildings ran beside the feature and
+  how its stocks changed. It is derived from the state, so replay rebuilds
+  it (RULE-004). It changes nothing else.
+
 ### 9.1 Production
 
 - RULE-070: Each running building pays its `upkeep` and adds its `output`. If
@@ -321,18 +329,21 @@ deplete shared nature (LC2 `replenish.resources`).
 | `removeBuilding`, `toggleBuilding`                                             | player  | `build`            | rejected     |
 | `removeBuilding`, `toggleBuilding`                                             | teacher | running            | allowed      |
 | `addLot`, `removeLot`, `grantBuilding`, `adjustCity`, `adjustFeature`, `reset` | teacher | running            | allowed      |
+| `showDebrief`                                                                  | teacher | `ended`            | —            |
 
 Moderation intents are not engine actions; ARCH-043 covers them.
 
 - RULE-110: Permissions are checked in this order: unknown action, game
   ended, actor kind, paused, phase. The first failing check sets the error
-  code.
+  code. The game-ended check passes an action allowed in `ended`
+  (`showDebrief`, RULE-137).
 - RULE-111: The permissions table is typed over every intent type, so an
   intent without a rule does not compile.
 
 ### 12.1 Teacher adjustments
 
-These replicate LC2's admin panel.
+These replicate LC2's admin panel, except `showDebrief` (RULE-137), which
+is new.
 
 - RULE-130: The teacher may adjust a running game at any phase, paused or
   not. Every adjustment is logged with its before and after values.
@@ -352,6 +363,9 @@ These replicate LC2's admin panel.
   stocks.
 - RULE-136: `reset { what: "buildings" }` destroys every owned building and
   keeps the open lots.
+- RULE-137: `showDebrief { shown }` sets `debrief`, whether the projector
+  shows the class debrief (REQ-071), and logs `teacher.debrief_shown`. It is
+  the only action an ended game accepts, and it changes nothing else.
 
 ## 13. Scenario rule parameters
 

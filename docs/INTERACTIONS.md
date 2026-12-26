@@ -136,6 +136,7 @@ stateDiagram-v2
   auction --> ended: endGame
   build --> ended: endGame
   resolve --> ended: endGame
+  ended --> ended: showDebrief
   ended --> [*]
 ```
 
@@ -144,14 +145,14 @@ or `resolve` without changing the phase.
 
 ## 6. Responsibilities by phase
 
-| Actor     | Lobby                                   | Auction                           | Build                                      | Resolve                              | Ended            |
-| --------- | --------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------ | ---------------- |
-| Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                             | Review stats; advance, pause         | Export the log   |
-| Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings; set ready | View production and stats            | View final stats |
-| Gifts     | —                                       | Any player, no approval           | Any player, no approval                    | Any player, no approval              | —                |
-| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side              | Class totals     |
-| Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap       | Production, stats, nature, snapshot  | —                |
-| Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`, `auction.ready_set`          | `production.building_ran`, `round.*` | `game.ended`     |
+| Actor     | Lobby                                   | Auction                           | Build                                      | Resolve                                           | Ended                                                              |
+| --------- | --------------------------------------- | --------------------------------- | ------------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------ |
+| Teacher   | Assign teams; rename, kick, lock; start | Watch ready-up; advance, pause    | Advance, pause                             | Review stats; advance, pause                      | Debrief: show it on the projector; export the log                  |
+| Player    | Join and wait                           | Change sealed bids; set ready     | Place, remove, toggle buildings; set ready | View production and stats                         | View final stats and the city round by round                       |
+| Gifts     | —                                       | Any player, no approval           | Any player, no approval                    | Any player, no approval                           | —                                                                  |
+| Projector | Room code, joined teams                 | Lots, ready count; no bid amounts | World map                                  | City stats side by side                           | Class totals, or the debrief: nature over the rounds and questions |
+| Engine    | Load scenario, seed RNG                 | Draw lots; resolve bids and ties  | Placement, adjacency, employment cap       | Production, stats, nature, snapshot, round record | `showDebrief` only                                                 |
+| Events    | `teacher.*`, `game.started`             | `auction.*`                       | `building.*`, `auction.ready_set`          | `production.building_ran`, `round.*`              | `game.ended`, `teacher.debrief_shown`                              |
 
 `teacher.*` adjustments, `trade.gift_sent`, `phase.advanced`, `game.paused` and `game.resumed` can
 occur in `auction`, `build` and `resolve`.

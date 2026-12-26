@@ -283,10 +283,32 @@ async function problems(page: Page, kind: Kind): Promise<string[]> {
         }
       }
       // The projector: an upright screen puts the map above the panels, a
-      // wide one beside them.
+      // wide one beside them. With the debrief shown, the map sits beside
+      // the cities, below the debrief, on any screen (REQ-071).
       if (kind === "projector") {
         const cities = document.querySelector("section[aria-label='Cities']");
-        if (cities) {
+        const debrief = document
+          .querySelector("#debrief-title")
+          ?.closest("section");
+        if (cities && debrief) {
+          const c = cities.getBoundingClientRect();
+          const d = debrief.getBoundingClientRect();
+          if (r.top < d.bottom - 1 || c.top < d.bottom - 1) {
+            found.push(
+              `debrief: map ${box(r)} or cities ${box(c)} not below the debrief ${box(d)}`,
+            );
+          }
+          if (r.right > c.left + 1) {
+            found.push(
+              `debrief: map ${box(r)} not beside the cities ${box(c)}`,
+            );
+          }
+          if (r.bottom > vh + 1 || c.bottom > vh + 1) {
+            found.push(
+              `projector scrolls: map ${box(r)}, cities ${box(c)} in ${vw}×${vh}`,
+            );
+          }
+        } else if (cities) {
           const c = cities.getBoundingClientRect();
           if (vh > vw && r.bottom > c.top + 1) {
             found.push(
@@ -627,4 +649,12 @@ test("every main-game screen reflows live as the window is resized and turned (R
     timeout: 5000,
   });
   await sweep("7-ended", watched);
+
+  // REQ-071, REQ-072: the debrief takes the closing card's place.
+  await teacher.getByRole("tab", { name: "Debrief" }).click();
+  await teacher.getByRole("button", { name: "Show on projector" }).click();
+  await expect(
+    projector.getByRole("heading", { name: "How nature changed" }),
+  ).toBeVisible();
+  await sweep("8-debrief", watched);
 });

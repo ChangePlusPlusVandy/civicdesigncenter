@@ -11,6 +11,7 @@ import { useRoom } from "../useRoom";
 import { ActivityTab } from "./console/ActivityTab";
 import { AuctionTab } from "./console/AuctionTab";
 import { CitiesTab } from "./console/CitiesTab";
+import { DebriefTab } from "./console/DebriefTab";
 import { DebugTab } from "./console/DebugTab";
 import { Header } from "./console/Header";
 import { Lobby } from "./console/Lobby";
@@ -21,6 +22,8 @@ import { Tabs } from "./console/Tabs";
 import { ToolsTab } from "./console/ToolsTab";
 
 const TABS = [
+  // Only once the game has ended (REQ-072).
+  { id: "debrief", name: "Debrief" },
   { id: "players", name: "Players" },
   { id: "cities", name: "Cities" },
   { id: "auction", name: "Auction" },
@@ -105,7 +108,8 @@ export function Console({ game }: { game: GameDetails }) {
   const auth = useMemo(() => ({ teacherGameId: game.gameId }), [game.gameId]);
   const { live, connected, error, send } = useRoom<TeacherProjection>(auth);
   const { notices, notify, dismiss, act } = useNotices(send);
-  const [tab, setTab] = useState<TabId>("cities");
+  // Null until the teacher picks one; the ended game opens on its debrief.
+  const [tab, setTab] = useState<TabId | null>(null);
   // On by default: teachers often mirror this screen (RULE-053).
   const [hideBids, setHideBids] = useState(true);
   const isWide = useSyncExternalStore(watchWide, isWideNow, isWideNow);
@@ -130,8 +134,12 @@ export function Console({ game }: { game: GameDetails }) {
     );
   }
 
-  const tabs = isWide ? TABS.filter((t) => t.id !== "players") : [...TABS];
-  const active = tabs.some((t) => t.id === tab) ? tab : "cities";
+  const ended = live.state.phase === "ended";
+  const tabs = TABS.filter(
+    (t) => !(isWide && t.id === "players") && (ended || t.id !== "debrief"),
+  );
+  const active =
+    tab && tabs.some((t) => t.id === tab) ? tab : ended ? "debrief" : "cities";
   const parts = { live, act };
 
   return (
@@ -155,6 +163,9 @@ export function Console({ game }: { game: GameDetails }) {
               aria-labelledby={`tab-${active}`}
               className="flex-1 p-3 sm:p-4 lg:overflow-y-auto"
             >
+              {active === "debrief" ? (
+                <DebriefTab {...parts} connected={connected} />
+              ) : null}
               {active === "players" ? <Players {...parts} wide /> : null}
               {active === "cities" ? <CitiesTab {...parts} /> : null}
               {active === "auction" ? (

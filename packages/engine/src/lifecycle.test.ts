@@ -136,7 +136,8 @@ describe("endGame", () => {
 
   it("rejects every action once the game has ended", () => {
     const ended = run(playing(), lifecycle("endGame")).state;
-    for (const type of Object.keys(RULES)) {
+    // RULE-137: showDebrief is the one action an ended game accepts.
+    for (const type of Object.keys(RULES).filter((t) => t !== "showDebrief")) {
       const action =
         type === "giftResource"
           ? gift("green", "clay", 1)

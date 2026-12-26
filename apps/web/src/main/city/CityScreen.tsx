@@ -7,6 +7,7 @@ import type { Live } from "../useRoom";
 import { AuctionPanel } from "./AuctionPanel";
 import { BuildPanel } from "./BuildPanel";
 import { CityMap } from "./CityMap";
+import { CityRecap } from "./CityRecap";
 import { Offline, Tabs } from "./controls";
 import { GiftNotice, GiftPanel } from "./GiftPanel";
 import { LotResults } from "./LotResults";
@@ -145,7 +146,12 @@ export function CityScreen({
         ) : null}
         {tab === "report" ? (
           <div className="flex flex-col gap-3">
-            {state.phase === "ended" ? <FinalSummary live={live} /> : null}
+            {state.phase === "ended" ? (
+              <>
+                <FinalSummary live={live} />
+                <CityRecap live={live} />
+              </>
+            ) : null}
             {state.phase !== "ended" || state.change ? (
               <RoundReport live={live} />
             ) : null}
