@@ -86,7 +86,7 @@ cell:
 | Markers        | The hover highlight and the selection frame sit above the highest ground on their cell, so no hill hides part of them.                       |
 | Decoration     | Grass tufts, shrubs and stones (`terrainScatter.ts`) grow only on grass and woods; woods get no extra trees and plots only tufts.            |
 | Built cells    | Tufts grow on a plot cell only while the scene knows it holds no building. Any cell clears when a building or a project's site stands on it. |
-| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 on a device with 4 or fewer CPU cores or a short screen side under 720 px.                   |
+| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 in the low render tier.                                                                      |
 | Water          | Ripples move on the GPU at a frame-rate-independent pace and hold still with reduced motion.                                                 |
 | Picking        | A tap selects the cell drawn under it, picked on the flat tile-top plane (the water's surface for water cells).                              |
 
@@ -520,7 +520,7 @@ and its thresholds, and `storyCues.test.ts` checks them.
   walls and roofs, and its lit windows), so a map full of homes stays fast.
 - **Reduced motion and weak devices.** With reduced motion the smoke and smog
   hold still. Each city draws its smoke in one instanced mesh of at most 56
-  puffs (24 on devices with 4 or fewer CPU cores) plus at most 8 smog clouds
+  puffs (24 in the low render tier) plus at most 8 smog clouds
   (4 on those devices).
 
 ## Growing a city

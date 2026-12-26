@@ -21,6 +21,7 @@ import {
 } from "three";
 import type { Plot, PublicCity } from "@cs/idle";
 import { chimneysOf } from "./storyChimneys";
+import { useQuality } from "./quality";
 import { MapContext, MotionContext, toWorld } from "./scene";
 import {
   HAZE_ORDER,
@@ -32,11 +33,6 @@ import {
   smokeColor,
   type SmokeKind,
 } from "./storyCues";
-
-// Weak devices (four cores or fewer, most school Chromebooks) draw half the
-// puffs. Read once: it doesn't change while the page is open.
-const LOW_END =
-  typeof navigator !== "undefined" && (navigator.hardwareConcurrency ?? 8) <= 4;
 
 const puffGeometry = new SphereGeometry(1, 7, 5);
 const puffMaterial = new MeshStandardMaterial({
@@ -158,7 +154,9 @@ function drawPuffs(
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-const BUDGET = puffBudget(LOW_END);
+// Room for the most puffs any tier draws, so a drop to the low tier keeps the
+// same buffers.
+const MOST_PUFFS = puffBudget(false);
 
 export function CitySmoke({
   city,
@@ -170,6 +168,8 @@ export function CitySmoke({
   fill: Map<string, number>;
 }) {
   const animate = useContext(MotionContext);
+  // The low render tier draws half the puffs.
+  const low = useQuality() === "low";
   const invalidate = useThree((state) => state.invalidate);
   const { plot } = useContext(MapContext).cityInfo(city.id);
   const mesh = useRef<InstancedMesh>(null);
@@ -194,7 +194,7 @@ export function CitySmoke({
           kind: chimney.kind,
           life: chimney.kind === "industry" ? 2.6 : 3.4,
           start: 0,
-          count: puffsFor(chimney.kind, smog, LOW_END),
+          count: puffsFor(chimney.kind, smog, low),
         });
       }
     }
@@ -202,11 +202,12 @@ export function CitySmoke({
     all.sort(
       (a, b) => Number(b.kind === "industry") - Number(a.kind === "industry"),
     );
-    const clouds = Math.min(smogClouds(smog, LOW_END), MAX_CLOUDS);
+    const clouds = Math.min(smogClouds(smog, low), MAX_CLOUDS);
+    const budget = puffBudget(low);
     const streams: Stream[] = [];
     let used = 0;
     for (const stream of all) {
-      if (used + stream.count > BUDGET) continue;
+      if (used + stream.count > budget) continue;
       streams.push({ ...stream, start: used });
       used += stream.count;
     }
@@ -220,7 +221,16 @@ export function CitySmoke({
       width: plot.width,
       depth: plot.height,
     };
-  }, [city.buildings, fill, smog, centerX, centerZ, plot.width, plot.height]);
+  }, [
+    city.buildings,
+    fill,
+    smog,
+    low,
+    centerX,
+    centerZ,
+    plot.width,
+    plot.height,
+  ]);
 
   // Colours and resting places change only when the city does.
   useLayoutEffect(() => {
@@ -254,11 +264,11 @@ export function CitySmoke({
           if (!m || m.instanceColor) return;
           m.instanceMatrix.setUsage(DynamicDrawUsage);
           m.instanceColor = new InstancedBufferAttribute(
-            new Float32Array(BUDGET * 3),
+            new Float32Array(MOST_PUFFS * 3),
             3,
           );
         }}
-        args={[puffGeometry, puffMaterial, BUDGET]}
+        args={[puffGeometry, puffMaterial, MOST_PUFFS]}
         frustumCulled={false}
       />
       {layout.clouds > 0 ? (

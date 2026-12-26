@@ -30,12 +30,12 @@ import {
 } from "@cs/idle";
 import { siteShows } from "./construction";
 import { Ball } from "./parts";
+import { useQuality } from "./quality";
 import { MapContext, MotionContext, hash, toWorld } from "./scene";
 import { terrainOf } from "./terrainField";
 import { tileAtPoint, tilePicker } from "./tilePicker";
 import {
   SCATTER_LIMITS,
-  isLowEndDevice,
   occupiedTiles,
   scatterOf,
   visibleSpots,
@@ -449,7 +449,7 @@ function Scattered({
 
 function Scatter({ occupied }: { occupied: ReadonlySet<number> | null }) {
   const map = useContext(MapContext);
-  const [low] = useState(isLowEndDevice);
+  const low = useQuality() === "low";
   const limits = SCATTER_LIMITS[low ? "low" : "full"];
   const spots = scatterOf(map);
   const [tuft] = useState(tuftGeometry);

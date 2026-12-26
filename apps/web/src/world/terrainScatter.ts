@@ -27,7 +27,7 @@ export type ScatterKind = "tufts" | "shrubs" | "stones";
 
 export type Scatter = Record<ScatterKind, ScatterSpot[]>;
 
-// The most of each kind drawn, on most devices and on weak ones.
+// The most of each kind drawn, and on the low render tier (quality.ts).
 export const SCATTER_LIMITS: Record<
   "full" | "low",
   Record<ScatterKind, number>
@@ -35,14 +35,6 @@ export const SCATTER_LIMITS: Record<
   full: { tufts: 520, shrubs: 90, stones: 60 },
   low: { tufts: 220, shrubs: 36, stones: 28 },
 };
-
-// Few CPU cores or a small screen: likely a school Chromebook or a tablet.
-export function isLowEndDevice(): boolean {
-  if (typeof window === "undefined" || typeof navigator === "undefined")
-    return false;
-  const cores = navigator.hardwareConcurrency || 8;
-  return cores <= 4 || Math.min(window.innerWidth, window.innerHeight) < 720;
-}
 
 function scatterFor(map: GameMap, terrain: TerrainData): Scatter {
   const random = seededRandom(terrain.seed ^ 0x9e3779b9);
