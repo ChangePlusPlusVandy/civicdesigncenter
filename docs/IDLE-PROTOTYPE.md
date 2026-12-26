@@ -150,6 +150,45 @@ spec in `packages/idle/src/map.ts`.
   with names, beside the log. CSVs defuse text a spreadsheet would run as a
   formula.
 
+## How the map shows the city
+
+The map draws each city's numbers, so students can see what their choices did
+and find the number behind it in the panels. Every cue reads only numbers the
+rules already compute; `apps/web/src/world/storyCues.ts` holds each mapping
+and its thresholds, and `storyCues.test.ts` checks them.
+
+| What the map shows                                                                   | Number behind it                       | When                                                                      |
+| ------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------- |
+| Smoke from a kiln, mine or lumber camp                                               | The building runs with its workers     | Status `ok`; none when stopped or short of workers                        |
+| Bigger, darker, taller industry smoke; smog clouds and a grey-brown haze on the city | Pollution                              | Above 8 (the advisor's warning), thickest at 40 (the −40 happiness cap)   |
+| Soot darkening walls and roofs                                                       | Pollution                              | Half above 8, full from 24                                                |
+| Chimney smoke from homes                                                             | People                                 | One chimney per occupied cottage; homes fill in the order they were built |
+| Washing hung out beside houses                                                       | People against homes ("Crowded homes") | People ≥ homes                                                            |
+| Lit windows                                                                          | Happiness                              | A share of occupied homes' windows equal to happiness ÷ 100               |
+| Greyer colours                                                                       | Happiness                              | Half below 40 (people stop moving in), full below 25 (🙁)                 |
+| Boarded-up windows on about half the dark ones                                       | Happiness                              | Below 25                                                                  |
+| Flower boxes, door awnings and café tables on the square                             | Happiness and pollution                | Happiness ≥ 75 (😄) and pollution 8 or less                               |
+| Timber-framed cottages, then brick, then stone with wide glass and metal roofs       | A home's level (its ★)                 | Levels 1, 2 and 3                                                         |
+| A `💨 pollutes` mark on a building's badge                                           | The building makes pollution and runs  | Clay pits and copper mines with status `ok`                               |
+
+- **Hints by the city's name.** Each visible cue that comes from pollution,
+  happiness or full homes adds one line above the city's name tag, such as
+  "💨 Smog and soot: high pollution" or "🧺 Washing out: homes are full".
+  `MapTag` takes them as `hints`; `WorldCanvas` passes `cityStory(city).hints`
+  once wired (follow-up: `WorldCanvas.tsx` is outside this change).
+- **Windows in the season's light.** Lit windows glow brighter in the golden
+  and cool seasons and fade with the light over about 2.4 s (at once with
+  reduced motion). `Settlements` takes the season as `season`; until
+  `WorldCanvas` passes it, windows keep the first season's glow.
+- **Looks, not rules.** Each building gets one of 4 small colour variants from
+  its ID, so every device draws the same city. Materials have a roughness and
+  metalness per surface (plaster, brick, tile, wood, glass, metal), and the
+  style stays low-poly.
+- **Reduced motion and weak devices.** With reduced motion the smoke and smog
+  hold still. Each city draws its smoke in one instanced mesh of at most 56
+  puffs (24 on devices with 4 or fewer CPU cores) plus at most 8 smog clouds
+  (4 on those devices).
+
 ## The commons, and proof the lesson works
 
 The river (fish) and the two woods (wood, animals) regrow logistically:
