@@ -562,7 +562,11 @@ function Console({
         <div className="min-w-0 space-y-5">
           <section className={cn(surface, "space-y-3 p-4")}>
             <h2 className="font-semibold">Town Meeting</h2>
-            {state.meeting ? (
+            {state.phase === "ended" ? (
+              <p className="text-sm text-muted-foreground">
+                The game is over, so there are no more meetings.
+              </p>
+            ) : state.meeting ? (
               <>
                 <ul className="space-y-2 text-sm">
                   {state.meeting.policyIds.map((id) => {

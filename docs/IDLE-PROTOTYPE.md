@@ -612,7 +612,8 @@ shared projects, which every audience already sees.
 button to play the story on the projector again, and **Back to the map**,
 which hides it there and brings back the finale card. Both are a
 `showDebrief` intent, logged as `teacher.debrief_shown` (EVENTS §7.3); a
-student or a game still running is refused.
+student or a game still running is refused. The Town Meeting panel then says
+there are no more meetings instead of offering rules to pick.
 
 **On students' devices** the game-over card becomes a recap of their own
 city: region health at the start and end, how many people their city grew
