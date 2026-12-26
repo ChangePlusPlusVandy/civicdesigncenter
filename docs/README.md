@@ -7,7 +7,6 @@
 | Understand how the system works  | [Architecture](ARCHITECTURE.md)                     |
 | See it as diagrams               | [How the pieces connect](INTERACTIONS.md)           |
 | Read the exported research data  | [Event log](EVENTS.md)                              |
-| Try the idle-builder sandbox     | [Idle-builder prototype](IDLE-PROTOTYPE.md)         |
 | Know what a scenario is          | [Scenarios](../scenarios/README.md)                 |
 | Run the project on your computer | [README](../README.md)                              |
 | Contribute a change              | [Contributing](../CONTRIBUTING.md)                  |

@@ -35,7 +35,6 @@ secret bid goes only to its own team and the teacher until the auction ends.
 | `apps/server`     | The server (Express, Socket.IO)                     |
 | `packages/engine` | The game rules, with no network or database code    |
 | `packages/shared` | Types and checks that the pages and server both use |
-| `packages/idle`   | The rules of the separate idle-builder sandbox      |
 | `scenarios`       | Game data                                           |
 
 The database is Postgres. On your computer it is PGlite, which needs no setup.

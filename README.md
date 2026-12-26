@@ -104,7 +104,6 @@ Database scripts live in the server workspace:
 - [Architecture](docs/ARCHITECTURE.md): how the system works
 - [How the pieces connect](docs/INTERACTIONS.md): diagrams
 - [Event log](docs/EVENTS.md): the exported research data
-- [Idle-builder prototype](docs/IDLE-PROTOTYPE.md): the sandbox version
 - [Contributing](CONTRIBUTING.md): workflow and reviews
 
 ## References

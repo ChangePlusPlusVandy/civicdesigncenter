@@ -27,6 +27,3 @@ A teacher can download two files for each game from the console:
 
 The [full list of events](agents/EVENTS.md) explains every type and field, and
 how they match the data from LC2.
-
-The [idle-builder prototype](IDLE-PROTOTYPE.md) keeps a separate log. Its
-downloads of student activity and reflections do contain names.
