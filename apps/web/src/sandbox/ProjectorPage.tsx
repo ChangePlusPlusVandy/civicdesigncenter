@@ -108,7 +108,8 @@ export function ProjectorPage() {
             season={state.season}
             boards={state.leaderboards}
             cities={state.cities}
-            fanfare={sawPlay}
+            // The debrief plays the finale's sting when it starts.
+            fanfare={sawPlay && state.debrief.plays === 0}
           />
         ) : null}
         {visiting && !story ? (
