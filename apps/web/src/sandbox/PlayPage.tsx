@@ -62,6 +62,7 @@ import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import type { PlacementCell } from "@/world/Markers";
+import { latestFlood } from "@/world/flood";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
 const WorldCanvas = lazy(() =>
@@ -382,6 +383,11 @@ function PlayView({
               // completes (both only go up).
               beat={state.season * 100 + city.goals.length}
               season={state.season}
+              // A small camera shake for each upgrade the city finishes (the
+              // sum of levels only goes up when one lands).
+              shake={city.buildings.reduce((sum, b) => sum + b.level - 1, 0)}
+              events={state.events.map((event) => event.kind)}
+              flood={latestFlood(game.events)}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}

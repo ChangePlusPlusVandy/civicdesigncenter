@@ -87,6 +87,20 @@ spec in `packages/idle/src/map.ts`.
   light; the next are bright, golden and cool, and round again, fading over
   about 2.5 s when a season starts (at once with reduced motion). It's a
   mood only: the game has no weather.
+- **Day and night.** The light follows a slow day and night from the game's
+  day counter: one cycle every 75 days (2.5 minutes at ×1), so about two a
+  season, and every device on the same day shows the same light. By day the
+  sun swings about 25° east to west; at night the light turns to a soft
+  moonlight that keeps every tile and label readable. Lit windows can glow
+  at night from one shared value (`nightGlow` in `world/daylight.ts`). With
+  reduced motion the map stays in daylight.
+- **Weather for surprise events.** A drought warms the light and the haze
+  while it lasts. A flood brings rain and a greyer, dimmer light for about
+  14 s. These are looks only and change no rule. With reduced motion no
+  rain falls.
+- **A small shake for upgrades.** When the student's city finishes an
+  upgrade, the view gives a short shake that fades in about 0.6 s (not with
+  reduced motion).
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
   when the city really does them, the control to use pulses, and it can be
@@ -120,6 +134,32 @@ spec in `packages/idle/src/map.ts`.
   can't take the building is disabled with the reason in its label. Keyboard
   users MUST also be able to open an existing building's details (upgrade,
   start or stop, demolish) from the panels. Planned (#159).
+
+## How the map draws
+
+The map picks a render tier once, when it opens, from what the browser
+reports (`world/quality.ts`):
+
+| Tier   | Who gets it                                                                                   | Looks                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Low    | 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on  | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
+| Medium | Everything else                                                                               | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
+| High   | 8 cores or more and 8 GB (if reported), under 3× density; a medium device with reduced motion | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
+
+- Every tier uses ACES filmic tone mapping, a sky-and-ground light with a
+  weak bounce light for soft fill, and a distance haze that fades the far
+  edge into the sky colour. The haze and the colour behind the map follow
+  the season, the time of day and the weather.
+- Medium and high download the post-processing code (about 93 KB gzipped)
+  only when the map opens; low never does. The map never uses chromatic
+  aberration, motion blur or depth of field, which blur small text and
+  tiles on a projector.
+- If the frame rate stays low after the first 5 s, the map drops one tier
+  at a time.
+- `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
+  a tier, to test a device's look or to lighten a slow projector.
+- Camera moves, the light's fades and the shake use the frame time, so they
+  take the same time at any frame rate.
 
 ## For the teacher
 
