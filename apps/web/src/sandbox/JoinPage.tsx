@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { normalizeRoomCode } from "@cs/shared";
@@ -8,13 +8,7 @@ import { joinGame } from "@/sandbox/game/api";
 import { panel } from "@/sandbox/game/format";
 import { saveSession } from "@/sandbox/game/session";
 import { cn } from "@/lib/utils";
-
-// three.js is large; load it after the form so joining is never blocked on it.
-const WorldBackdrop = lazy(() =>
-  import("@/world/WorldBackdrop").then((module) => ({
-    default: module.WorldBackdrop,
-  })),
-);
+import { Backdrop } from "@/world/Backdrop";
 
 export function JoinPage() {
   const navigate = useNavigate();
@@ -24,6 +18,13 @@ export function JoinPage() {
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [isJoining, setIsJoining] = useState(false);
+  // While a student types or a join is on its way, the backdrop map stops
+  // drawing, so it never delays a key press or the next page.
+  const [typing, setTyping] = useState(false);
+  const typingHandlers = {
+    onFocus: () => setTyping(true),
+    onBlur: () => setTyping(false),
+  };
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,9 +59,10 @@ export function JoinPage() {
 
   return (
     <div className="relative isolate flex w-full flex-1 overflow-hidden">
-      <Suspense fallback={null}>
-        <WorldBackdrop className="absolute inset-0 -z-20" />
-      </Suspense>
+      <Backdrop
+        className="absolute inset-0 -z-20"
+        paused={typing || isJoining}
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 bg-background/70"
@@ -92,6 +94,7 @@ export function JoinPage() {
                 className="h-14 text-center text-2xl font-semibold tracking-[0.2em] uppercase placeholder:font-normal placeholder:tracking-[0.2em]"
                 value={roomCode}
                 onChange={(event) => setRoomCode(event.target.value)}
+                {...typingHandlers}
                 aria-describedby="room-code-help"
               />
               <p id="room-code-help" className="text-sm text-muted-foreground">
@@ -111,6 +114,7 @@ export function JoinPage() {
                 placeholder="RiverPlanner"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
+                {...typingHandlers}
                 aria-describedby="username-help"
                 className="h-12 text-base"
               />

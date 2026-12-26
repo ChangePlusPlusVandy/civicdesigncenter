@@ -286,8 +286,28 @@ The map picks a render tier when it opens, from what the browser reports
 - **iPads.** Safari names an iPad's graphics only "Apple GPU" and reports no
   memory, so a full-size iPad (810 CSS px or more) gets medium at pixel
   ratio 1.25; an iPad mini (744 px), or one that reports 4 cores, gets low.
-- The join page's background map always draws in the low tier. Its clouds
-  cast no shadow, so its shadows are drawn once.
+- **The join page's background** is decorative, so it never delays the
+  form (`world/Backdrop.tsx`, `world/backdropMode.ts`). Every device first
+  shows a still picture of the map (`world/backdrop.webp`, about 42 KB,
+  loaded as an image, not JavaScript). The picture stays on a device that
+  draws WebGL in software or slowly: WebGL's renderer name says
+  SwiftShader, llvmpipe, softpipe, Software or Microsoft Basic Render; the
+  browser refuses a context with `failIfMajorPerformanceCaveat`; there is
+  no WebGL; or the device's tier is low (which includes every screen
+  768 px tall, such as a 1366×768 Chromebook). It also stays with reduced
+  motion.
+  Elsewhere the live map loads once the browser is idle and nobody is
+  typing, and fades in over the picture. It draws in the low tier at pixel
+  ratio 0.75 and 15 frames a second; its clouds cast no shadow, so its
+  shadows are drawn once. It stops drawing while a form field is focused or
+  a join is on its way, and stops entirely while the tab is hidden.
+  `?backdrop=live` or `?backdrop=still` in the address forces either.
+  `apps/web/scripts/render-backdrop.mjs` draws the picture from the real
+  backdrop at its opening angle. Measured in headless Chromium (software
+  WebGL) at 1366×768 on a busy machine, 6 runs each: from pressing "Join
+  game" to the play page took a median of 768 ms (up to 1,068 ms) with the
+  live map, and 17 ms (up to 32 ms) with the picture; a key press showed in
+  the name field after 762 ms, and after 6 ms.
 - If the map can't draw 22 frames a second after the first 5 s, it drops
   one tier at a time (high to medium to low). Time with the page hidden or
   the map off screen doesn't count. With reduced motion, where the map draws
@@ -883,7 +903,13 @@ game.
 `/sandbox/*` routes, outside the main game's initial JavaScript (REQ-102).
 On a device that can't draw it (`apps/web/src/world/WebGLBoundary.tsx`), the
 play screen says "This device can't show the 3D city" and the panels still
-work; the teacher console, the projector and the join page leave the map out.
+work; the teacher console and the projector leave the map out, and the join
+page shows its still picture.
+
+- **Chromebooks that draw in software.** Chrome blocks the graphics on many
+  school Chromebooks and draws WebGL on the CPU instead. The play page's map
+  then starts in the low tier; the join page shows a still picture of the
+  map instead of drawing it (see "How the map draws").
 
 - **Upright screens.** On a screen taller than it is wide (an iPad held
   upright), the play page and the projector put their panels under the map

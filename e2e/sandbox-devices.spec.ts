@@ -363,6 +363,30 @@ test.describe("sandbox on classroom devices", () => {
     }
   });
 
+  // Headless Chromium draws WebGL in software (SwiftShader), like a
+  // Chromebook whose graphics Chrome blocks. The join page's background then
+  // shows a still picture of the map, so it can't hold up the form
+  // (IDLE-PROTOTYPE "How the map draws").
+  test("join page shows a still map where WebGL runs in software", async ({
+    browser,
+  }) => {
+    const size = { width: 1366, height: 768 };
+    const page = await (
+      await browser.newContext({ viewport: size, screen: size })
+    ).newPage();
+    await page.goto("/sandbox/join");
+    const backdrop = page.locator("[data-backdrop]");
+    await expect(backdrop).toHaveAttribute("data-backdrop", "still");
+    await expect
+      .poll(() =>
+        backdrop
+          .locator("img")
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator("canvas")).toHaveCount(0);
+  });
+
   for (const device of DEVICES) {
     test(`plays on ${device.name} (${device.width}×${device.height})`, async ({
       browser,

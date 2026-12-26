@@ -73,10 +73,13 @@ import { TileMarkers, type PlacementCell } from "./Markers";
 import {
   AMBIENT_FPS,
   ambientDue,
+  BACKDROP_DPR,
+  BACKDROP_FPS,
   frameloopFor,
   requestShadowRedraw,
   TierJudge,
   useOnScreen,
+  usePageVisible,
 } from "./renderLoop";
 import {
   QualityContext,
@@ -155,7 +158,9 @@ function BackdropCamera() {
   }, [get, size]);
 
   useFrame(({ camera }, delta) => {
-    if (animate) yaw.current += delta * 0.04;
+    // At most a tenth of a second a frame, so the view doesn't jump after
+    // the backdrop was paused.
+    if (animate) yaw.current += Math.min(delta, 0.1) * 0.04;
     camera.position.set(...orbit(yaw.current));
     camera.lookAt(0, 0, 0);
   });
@@ -889,6 +894,9 @@ export interface WorldCanvasProps extends TileHandlers {
   moment?: Moment | null;
   onMomentTap?: () => void;
   onReady?: () => void;
+  // Backdrop only: stop the ambient redraws (a form field is focused or a
+  // request is on its way). It still redraws when its size changes.
+  paused?: boolean;
 }
 
 const NO_EVENTS: readonly EventKind[] = [];
@@ -928,15 +936,15 @@ function TierMeter({ onDecline }: { onDecline: () => void }) {
   return null;
 }
 
-// With motion allowed, asks for a frame AMBIENT_FPS times a second, so the
+// With motion allowed, asks for a frame `fps` times a second, so the
 // ambient life keeps moving without drawing every display frame.
-function AmbientClock() {
+function AmbientClock({ fps }: { fps: number }) {
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
     let last = -Infinity;
     let id = 0;
     const loop = (now: number) => {
-      if (ambientDue(now, last, AMBIENT_FPS)) {
+      if (ambientDue(now, last, fps)) {
         last = now;
         invalidate();
       }
@@ -944,7 +952,7 @@ function AmbientClock() {
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-  }, [invalidate]);
+  }, [invalidate, fps]);
   return null;
 }
 
@@ -974,6 +982,7 @@ export function WorldCanvas({
   onReady,
   onTileHover,
   onTileClick,
+  paused = false,
 }: WorldCanvasProps) {
   const animate = !usePrefersReducedMotion();
   const interactive = mode === "interactive";
@@ -984,6 +993,10 @@ export function WorldCanvas({
   const [effectsOn, setEffectsOn] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(container);
+  // A backdrop draws nothing at all while the tab is hidden. (The browser
+  // already stops the play page's frames there.)
+  const pageVisible = usePageVisible();
+  const drawing = onScreen && (interactive || pageVisible);
   const labelElements = useRef(new Map<string, HTMLElement>());
   const map = getMap(mapId);
   const labels = useMemo(
@@ -1005,8 +1018,8 @@ export function WorldCanvas({
         orthographic
         // PCF shadows; three softens them with the light's shadow radius.
         shadows="percentage"
-        dpr={settings.dpr}
-        frameloop={frameloopFor(animate, onScreen)}
+        dpr={interactive ? settings.dpr : BACKDROP_DPR}
+        frameloop={frameloopFor(animate, drawing)}
         gl={{ antialias: true }}
         camera={{ position: orbit(BASE_YAW), zoom: 40, near: 0.1, far: 200 }}
         style={
@@ -1020,7 +1033,9 @@ export function WorldCanvas({
         <MapContext.Provider value={map}>
           <MotionContext.Provider value={animate}>
             <QualityContext.Provider value={quality}>
-              {animate && onScreen ? <AmbientClock /> : null}
+              {animate && drawing && !paused ? (
+                <AmbientClock fps={interactive ? AMBIENT_FPS : BACKDROP_FPS} />
+              ) : null}
               <Lights
                 season={season}
                 tick={tick}
