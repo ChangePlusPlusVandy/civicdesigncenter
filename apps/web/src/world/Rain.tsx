@@ -3,7 +3,7 @@
 // the drop count follows the device's tier (quality.ts). Not drawn with
 // reduced motion.
 
-import { type RefObject, useMemo, useRef } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   BufferAttribute,
@@ -77,6 +77,11 @@ export function Rain({
       }),
     [],
   );
+
+  // Made here rather than by JSX, so free them here too: when the drop
+  // count changes (a new tier) and when the rain goes away.
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
 
   useFrame((_, delta) => {
     const mesh = lines.current;
