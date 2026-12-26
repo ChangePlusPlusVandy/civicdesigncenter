@@ -16,7 +16,42 @@ exactly as specified in §5; the server wraps them in the envelope (§3) and
 validates them against the catalog before writing. The log is research data
 and the input to replay (RULE-004) and export (§5.3).
 
-## 2. Logging rules
+## For people
+
+The event log records what happened in a game, for research. This part is for
+people who read the exported data. The exact contract is in the next part.
+
+- **What is logged:** every action that changes the game, such as a bid, a
+  placed building or a gift, and every result the game works out. Attempts
+  that the game refused are logged too, marked `rejected` (EVT-003).
+- **What is not logged:** opening panels, scrolling and other actions that
+  change nothing (EVT-002), and usernames (EVT-008).
+- **How players appear:** only as a random `participant_id`.
+
+A teacher downloads two files per game from the console (§5.3):
+
+| File            | One row is            | Use it for                                  |
+| --------------- | --------------------- | ------------------------------------------- |
+| `events.csv`    | One event             | What each player and city did, in order     |
+| `snapshots.csv` | One city in one round | How each city's stats and resources changed |
+
+When you read `events.csv`:
+
+- Filter on `outcome` first. A `rejected` row changed nothing.
+- One action can make several rows. They share a `client_action_id`.
+- `round` and `phase` are those in effect before the action.
+- The meaning of each `type` and its `payload` is in §5.
+- To compare with LC2 data, use the field mapping in §6.1.
+
+The idle-builder sandbox has its own log and its own downloads (§7). Its
+student activity and reflections downloads contain names
+([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)).
+
+## For agents
+
+The exact contract. Cite a requirement by its ID.
+
+### 2. Logging rules
 
 - EVT-001: Every state-changing game action MUST produce at least one event:
   bids, ready-up, placement, removal, toggles, gifts, phase changes, pause and
@@ -46,7 +81,7 @@ and the input to replay (RULE-004) and export (§5.3).
 - EVT-012: Lifecycle payloads carry `at`, the action time the engine received
   (epoch milliseconds), so replay never infers time.
 
-## 3. Envelope
+### 3. Envelope
 
 | Column             | Type              | Rule                                                                    |
 | ------------------ | ----------------- | ----------------------------------------------------------------------- |
@@ -68,7 +103,7 @@ and the input to replay (RULE-004) and export (§5.3).
 | `payload`          | jsonb             | Schema per `type` (§5)                                                  |
 | `schema_version`   | integer ≥ 1       | Payload schema version                                                  |
 
-## 4. Enumerations
+### 4. Enumerations
 
 | Field                         | Values                                          | Notes                                                                                                                                  |
 | ----------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,7 +113,7 @@ and the input to replay (RULE-004) and export (§5.3).
 | `game.ended` `reason`         | `teacher`, `resources_exhausted`                | GAME-RULES §11                                                                                                                         |
 | `auction.lot_unsold` `reason` | `tie`, `no_bids`                                | GAME-RULES RULE-055                                                                                                                    |
 
-## 5. Event types
+### 5. Event types
 
 City ids, building ids, resource ids and lot ids are strings from the
 scenario or the game state.
@@ -151,7 +186,7 @@ scenario or the game state.
   `teacher.seat_reset`, `teacher.room_locked`) change server rows only and are
   not replayed.
 
-### 5.1 Shared payload shapes
+#### 5.1 Shared payload shapes
 
 | Shape           | Definition                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------ |
@@ -163,7 +198,7 @@ scenario or the game state.
 | `round`         | Integer ≥ 1                                                                                |
 | Building fields | `lot` and `building` hold the same building id; events never copy a full building document |
 
-### 5.2 Provisional shapes
+#### 5.2 Provisional shapes
 
 These payloads are Implemented. Their shape is the least certain part of the
 catalog.
@@ -175,7 +210,7 @@ catalog.
 | `round.snapshot` records     | Loose records       | The game state shape is fixed                                                                       |
 | `auction.ready_set.ready`    | Boolean             | LC2 `commitState` turns out to be a string; the server maps it to a boolean when building the event |
 
-### 5.3 CSV export
+#### 5.3 CSV export
 
 - EVT-036: `events.csv` has one row per event in `seq` order: the envelope (§3)
   without `event_id`, with the scenario city id in `city` in place of
@@ -185,7 +220,7 @@ catalog.
   `population`, `happiness`, `pollution`, one column per resource,
   `buildings` and `buildings_running`.
 
-## 6. LC2 parity
+### 6. LC2 parity
 
 Field names come from a read-only export of the deployed LC2 app's `acts`
 collection (names only; no values are copied into this repository).
@@ -205,7 +240,7 @@ collection (names only; no values are copied into this repository).
   not logged (EVT-002).
 - LC2's `buildingResource` is not a live key, so it has no event type.
 
-### 6.1 Field mapping
+#### 6.1 Field mapping
 
 `localName` is dropped everywhere (EVT-008). Fields not listed have no LC2
 source and are computed by the server or engine: `requested`, `ready_set.before`,
@@ -236,14 +271,14 @@ city stats factors.
 | `buildingRun`     | `game.res.*`                                | `inputs`, `outputs` and `round.snapshot`                 |
 | `cityStatUpdate`  | `newRes.*`, `newPop`, `happiness`           | `after.resources`, `after.population`, `after.happiness` |
 
-## 7. Idle-builder sandbox
+### 7. Idle-builder sandbox
 
 Status: Implemented. The sandbox prototype
 ([`ARCHITECTURE.md`](ARCHITECTURE.md) §11) logs its own events to
 `sandbox_events`. EVT-001 to EVT-003, EVT-008 and EVT-010 apply to it. Its
 catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 
-### 7.1 Log row
+#### 7.1 Log row
 
 | Field           | Type                          | Rule                                                                  |
 | --------------- | ----------------------------- | --------------------------------------------------------------------- |
@@ -259,7 +294,7 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
 | `payload`       | object                        | Schema per `type` (§7.3)                                              |
 | `schemaVersion` | integer ≥ 1                   | Catalog version; absent on rows written before the catalog            |
 
-### 7.2 Rules
+#### 7.2 Rules
 
 - EVT-030: The server MUST check every event against the catalog before it
   changes the state or writes the row. An engine event that fails the check
@@ -280,7 +315,7 @@ catalog is `packages/idle/src/catalog.ts`; `SCHEMA_VERSION` is 1.
   sending it to any receiver other than the teacher, in live updates and in
   the recent events sent on connecting (REQ-108).
 
-### 7.3 Event types
+#### 7.3 Event types
 
 Payload ids (`playerId`, `buildingId`, `offerId`) are strings from the game
 state. Bundles are `{ coins?, food?, wood?, clay?, copper? }` of integers ≥ 0.

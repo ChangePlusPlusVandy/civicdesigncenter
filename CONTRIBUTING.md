@@ -14,7 +14,8 @@
 
 ## Specifications
 
-- Read the relevant documents in [`docs/`](docs/README.md) before you start.
+- Read the relevant documents in [`docs/`](docs/README.md) before you start. Start with "For people"; use "For agents" for the exact
+  rules and their IDs.
 - A PR that changes behavior updates the affected spec in the same PR.
   Follow [`docs/SPEC-GUIDELINES.md`](docs/SPEC-GUIDELINES.md).
 - Decisions made in syncs or issue threads are written into the affected spec.

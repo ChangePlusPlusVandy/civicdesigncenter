@@ -19,7 +19,27 @@ A specification describes the expected final system as it stands. It does
 not record how a decision was reached, list unresolved questions, or narrate
 changes; those belong in issues, pull requests and the git history.
 
-## 2. Document set
+## For people
+
+To change a specification:
+
+1. Find the document in [`docs/README.md`](README.md).
+2. Change the exact rule in its "For agents" part. If the summary in "For
+   people" is now wrong, change that too.
+3. Put the change in the same pull request as the code. If there is no code
+   yet, mark the rule `Planned (#N)` (§5).
+4. Go through the checklist (§10).
+
+| You have                                     | Put it in                                            |
+| -------------------------------------------- | ---------------------------------------------------- |
+| A decision from a sync or a meeting          | The specification, as a rule (§8)                    |
+| The reason for a decision, or its history    | The issue or pull request                            |
+| An open question                             | An issue labelled `docs`                             |
+| A place where the code and the text disagree | An issue labelled `docs`; do not change either alone |
+
+## For agents
+
+### 2. Document set
 
 | Document                                 | Defines                                                          | ID prefix |
 | ---------------------------------------- | ---------------------------------------------------------------- | --------- |
@@ -34,7 +54,7 @@ changes; those belong in issues, pull requests and the git history.
 A new specification MUST be added to this table and to
 [`docs/README.md`](README.md) in the same pull request that creates it.
 
-## 3. Document structure
+### 3. Document structure
 
 Every specification MUST contain, in order:
 
@@ -42,7 +62,22 @@ Every specification MUST contain, in order:
 2. A header table with `Status`, `Applies to`, `Last reviewed` (ISO date) and
    `Related` (issues and documents).
 3. A `Scope` section stating what the document covers and what it does not.
-4. Numbered normative sections (`## 2. …`, `## 3. …`).
+4. A `## For people` part: a plain-language summary, background, and where to
+   find more.
+5. A `## For agents` part: the exact, complete rules, in numbered sections
+   (`### 2. …`, `### 3. …`).
+
+Developers use both parts. The split follows these rules:
+
+- A requirement ID MUST be defined only in the "For agents" part. The "For
+  people" part MAY cite IDs and MUST NOT add a rule of its own.
+- When the two parts disagree, the "For agents" part wins and the summary is
+  a bug.
+- Section numbers run through both parts. Code and tests cite them, so a
+  section keeps its number when it moves.
+- [`INTERACTIONS.md`](INTERACTIONS.md) and
+  [`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) define no requirement IDs. Their
+  "For agents" part states how to use the "For people" part.
 
 A specification MUST NOT contain an open-questions section, decision
 rationale or change notes (§1). Where a value is not yet fixed, the
@@ -57,7 +92,7 @@ Allowed `Status` values:
 | `Frozen`     | Locked for a milestone; changes require EM approval on the pull request. |
 | `Superseded` | Replaced; the header MUST link the replacement.                          |
 
-## 4. Normative language
+### 4. Normative language
 
 - The keywords **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY**
   are used as defined in RFC 2119 and RFC 8174. They are normative only when
@@ -70,7 +105,7 @@ Allowed `Status` values:
 - Code, tests, issues and pull requests SHOULD cite requirement IDs when they
   implement or change one.
 
-## 5. Implementation status
+### 5. Implementation status
 
 Every component, requirement group or feature that is not fully implemented on
 `main` MUST carry one status tag:
@@ -82,7 +117,7 @@ Every component, requirement group or feature that is not fully implemented on
 | `Planned (#N)`   | Specified; tracked by issue `#N`; not started.  |
 | `Deferred`       | Out of the current milestone; kept for context. |
 
-## 6. Writing style
+### 6. Writing style
 
 - Write in the present tense and the active voice: "The server rejects the
   action", not "The action will be rejected".
@@ -98,7 +133,7 @@ Every component, requirement group or feature that is not fully implemented on
 - Do not use marketing language, speculation or first person.
 - Reference issues as `#N` and pull requests as `PR #N`.
 
-## 7. Content restrictions
+### 7. Content restrictions
 
 The repository is public. Specifications MUST NOT contain:
 
@@ -109,7 +144,7 @@ The repository is public. Specifications MUST NOT contain:
 - Copied third-party source code or assets whose license has not been
   confirmed.
 
-## 8. Change control
+### 8. Change control
 
 1. A pull request that changes behavior MUST update the affected
    specification in the same pull request.
@@ -127,7 +162,7 @@ The repository is public. Specifications MUST NOT contain:
 6. `Last reviewed` is updated whenever a document is checked end to end, not
    on every edit.
 
-## 9. Audit procedure
+### 9. Audit procedure
 
 An audit compares the specifications with the code on `main`, open pull
 requests, open issues and recorded stakeholder decisions. It runs at every
@@ -142,8 +177,9 @@ milestone boundary and before every spec freeze.
    question.
 5. Update `Last reviewed`.
 
-## 10. Review checklist for specification changes
+### 10. Review checklist for specification changes
 
+- [ ] "For people" adds no rules and still matches "For agents".
 - [ ] Header table complete; `Status` is one of the allowed values.
 - [ ] New requirements have unique IDs; no IDs renumbered.
 - [ ] Status tags match `main` and open pull requests.

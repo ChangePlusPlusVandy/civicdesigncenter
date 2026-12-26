@@ -18,7 +18,32 @@ Deployment model: one or more classroom devices per team, a projector showing
 the whole world, and a teacher running the game from a facilitator console.
 One server instance hosts all games.
 
-## 2. Technology stack
+## For people
+
+How the system works, in short. The exact requirements are in the next part.
+
+- A student's device, the projector and the teacher's console are web pages
+  connected to one server.
+- A device never changes the game itself. It asks the server, and the server
+  checks the request, applies it, saves it and sends each screen its new
+  view (§4).
+- Each screen receives only what its viewer may see. For example, a sealed
+  bid goes only to its own team and the teacher (§5).
+- Students have no accounts: they join with a room code, a username and a
+  PIN. Teachers have accounts and need an invite code (§6).
+- The server saves each accepted action, so a restart does not lose the
+  game (§7).
+- A push to `main` updates the live site after CI passes (§9).
+
+| To find                            | Go to                                                     |
+| ---------------------------------- | --------------------------------------------------------- |
+| Diagrams of all this               | [`INTERACTIONS.md`](INTERACTIONS.md)                      |
+| Which folder holds what            | §3                                                        |
+| Where each environment runs        | §9                                                        |
+| How to set up or deploy the server | [`deploy/droplet/README.md`](../deploy/droplet/README.md) |
+| How to run it on your computer     | [`README.md`](../README.md)                               |
+
+### 2. Technology stack
 
 | Layer   | Choice                                                                              | Status                       |
 | ------- | ----------------------------------------------------------------------------------- | ---------------------------- |
@@ -30,7 +55,11 @@ One server instance hosts all games.
 | Tests   | Vitest (unit; server integration on in-memory PGlite), Playwright with axe          | Implemented; both run in CI  |
 | Hosting | DigitalOcean droplet (Docker + Cloudflare tunnel), Neon Postgres, Vercel previews   | Implemented                  |
 
-## 3. Repository layout
+## For agents
+
+The exact requirements. Cite a requirement by its ID.
+
+### 3. Repository layout
 
 | Path               | Contents                                                                                                  | Status                 |
 | ------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------- |
@@ -49,7 +78,7 @@ One server instance hosts all games.
 - ARCH-002: `packages/engine` MUST NOT import from `apps/*` or perform I/O.
   `packages/shared` MUST NOT import Node-only modules.
 
-## 4. Action pipeline
+### 4. Action pipeline
 
 The server is authoritative. Clients send intents; only the server
 changes state. Status: Implemented (`apps/server/src/game/pipeline.ts`,
@@ -109,7 +138,7 @@ server  auth middleware        -> session { gameId, teamId?, role } + actor { ki
   transaction commits; an unexpected server error acks `INTERNAL` and logs
   only the error's code or name.
 
-## 5. Real-time synchronization
+### 5. Real-time synchronization
 
 Status: Implemented. The gateway is `apps/server/src/realtime/`; the
 socket contract (`Audience`, event names, connect error codes) is
@@ -160,9 +189,9 @@ socket contract (`Audience`, event names, connect error codes) is
 | `game:<gameId>:projector`    | Projector sockets               |
 | `game:<gameId>:teacher`      | Teacher sockets                 |
 
-## 6. Identity and access
+### 6. Identity and access
 
-### 6.1 Players
+#### 6.1 Players
 
 - ARCH-030: `POST /api/games/:code/join` with `{ username }` creates a
   player (username unique per game, profanity-filtered) and returns a
@@ -207,7 +236,7 @@ socket contract (`Audience`, event names, connect error codes) is
   matching message; a close without a reason reads as `REPLACED`. Status:
   Implemented.
 
-### 6.2 Teachers
+#### 6.2 Teachers
 
 - ARCH-040: Teachers sign up with an invite code and sign in with email +
   password or Google, via Better Auth. Google sign-in is enabled only on the
@@ -229,7 +258,7 @@ socket contract (`Audience`, event names, connect error codes) is
   the CORS allow-list (ARCH-062) and MUST be JSON. Teacher sockets check the
   origin too.
 
-## 7. Persistence
+### 7. Persistence
 
 - ARCH-050: Tables: `games`, `teams`, `players` (with `role`, text, default
   `seat`), `game_roles`, `snapshots` (state JSON + `version`), `events`
@@ -264,7 +293,7 @@ socket contract (`Audience`, event names, connect error codes) is
   `drizzle.config.ts` excludes `sandbox_*`, so `drizzle-kit` never alters or
   drops the sandbox tables (ARCH-091).
 
-## 8. HTTP surface
+### 8. HTTP surface
 
 | Method    | Path                              | Purpose                                            | Status      |
 | --------- | --------------------------------- | -------------------------------------------------- | ----------- |
@@ -313,7 +342,7 @@ socket contract (`Audience`, event names, connect error codes) is
   network (ARCH-073), can set the header and choose its address. Status:
   Implemented.
 
-## 9. Environments
+### 9. Environments
 
 | Env        | Web                                         | API        | DB                                         |
 | ---------- | ------------------------------------------- | ---------- | ------------------------------------------ |
@@ -341,7 +370,7 @@ socket contract (`Audience`, event names, connect error codes) is
   live in GitHub Actions, Vercel and the server environment, never in the
   repository.
 
-## 10. Security requirements
+### 10. Security requirements
 
 Derived from LC2's known defects (no server-side checks, all data published to
 all clients, hard-coded credentials).
@@ -356,7 +385,7 @@ all clients, hard-coded credentials).
 - ARCH-084: Phases and turn order MUST be enforced by the engine on the
   server, never only in the UI.
 
-## 11. Idle-builder sandbox
+### 11. Idle-builder sandbox
 
 Status: Implemented. The sandbox is a separate prototype game
 (`packages/idle`, `apps/server/src/sandbox`) that runs beside the main game

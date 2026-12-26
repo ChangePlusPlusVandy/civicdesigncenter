@@ -17,7 +17,43 @@ otherwise, and `scenarios/nashville-v1.json` holds the MVP values.
 examples from `lc2-default`, not engine constants. §14 lists where the rules
 differ from LC2. Every rule in this document is Implemented.
 
-## 2. Engine contract
+## For people
+
+A plain summary of a game. The exact rules are in the next part; the IDs below
+point to them.
+
+Each team runs one city on a shared map. A game repeats three phases, and one
+pass through them is a round:
+
+| Phase   | What students do                                             | What the game does                                                 |
+| ------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Auction | Place one secret bid on each building they want              | Sells each building to the highest bid the city can pay (RULE-054) |
+| Build   | Place, remove, start and stop buildings on their city's plot | Checks the place and that the city has enough workers (RULE-063)   |
+| Resolve | Look at the results                                          | Runs the buildings, updates each city, then regrows nature (§9)    |
+
+- The teacher starts every phase. No timer does it (RULE-010).
+- Every player can act for their team without approval (RULE-022).
+- Teams can give resources to each other in all three phases. A gift is
+  one-way: there are no offers to accept (RULE-100, RULE-102).
+- Woods and water are shared. They regrow each round, and pollution from the
+  cities beside them slows that down (§9.3).
+- The game ends when the teacher ends it, or when everything on the map that
+  can be harvested is used up (§11).
+
+| To find                                     | Go to                                           |
+| ------------------------------------------- | ----------------------------------------------- |
+| What each building costs and makes          | §9.1                                            |
+| How happiness and population change         | §9.2                                            |
+| What a teacher can change in a running game | §12.1                                           |
+| What a scenario can change                  | §13                                             |
+| How this game differs from LC2              | §14                                             |
+| The numbers in each scenario                | [`scenarios/README.md`](../scenarios/README.md) |
+
+## For agents
+
+The exact rules. Cite a rule by its ID.
+
+### 2. Engine contract
 
 - RULE-001: The engine exposes
   `reduce(scenario, state, action) → { ok: true, state, events } | { ok: false, error: RuleError }`.
@@ -80,7 +116,7 @@ An action is a validated client intent plus the server-supplied `actor` and
 | `NEEDS_FEATURE`        | The building must touch a feature it does not touch |
 | `NOT_ENOUGH_WORKERS`   | Running the building needs more people (RULE-063)   |
 
-## 3. Lifecycle and phases
+### 3. Lifecycle and phases
 
 | Field    | Values                                          |
 | -------- | ----------------------------------------------- |
@@ -108,7 +144,7 @@ The running phases are `auction`, `build` and `resolve`.
 - RULE-012: The engine records when the current phase began
   (`phaseStartedAt`, from `at`).
 
-## 4. Cities and players
+### 4. Cities and players
 
 - RULE-020: A team plays one scenario city. A game has at most as many teams
   as the scenario has cities (LC2: `red`, `green`, `pink`, `blue`, `yellow`).
@@ -118,7 +154,7 @@ The running phases are `auction`, `build` and `resolve`.
 - RULE-022: Every player may take every player action for their team. No
   player action requires approval from teammates.
 
-## 5. Map
+### 5. Map
 
 - RULE-030: The map is a grid of tiles (LC2: 16×16) with 4-neighbour
   adjacency. Tile `(x, y)` is `map.tiles[y][x]`; characters map to features
@@ -144,7 +180,7 @@ The running phases are `auction`, `build` and `resolve`.
 | `lake`                           | `water` | fish 50, pollution 0   | fish ×1.2, pollution ×0.7 |
 | `clay-deposit`, `copper-deposit` | deposit | clay 30 / copper 30    | none                      |
 
-## 6. Resources and stats
+### 6. Resources and stats
 
 - RULE-040: City resources (LC2): `lumber`, `clay`, `copper`, `food`. Nature
   resources: `fish`, `animals`. All amounts are integers ≥ 0.
@@ -155,7 +191,7 @@ The running phases are `auction`, `build` and `resolve`.
 - RULE-043: Starting values come from `scenario.start` (LC2: 4 of each
   resource, population 3, happiness 5, pollution 0).
 
-## 7. Auction phase
+### 7. Auction phase
 
 - RULE-050: When the auction phase opens, the engine draws lots at random
   from the scenario's buildings with the seeded RNG. Each lot is
@@ -184,7 +220,7 @@ The running phases are `auction`, `build` and `resolve`.
   (`auction.lot_unsold`, `reason: tie`). A lot with no affordable bid is
   unsold with `reason: no_bids`.
 
-## 8. Build phase
+### 8. Build phase
 
 - RULE-060: A city places a building from storage on an empty tile of its plot
   (`building.placed`). A building whose `adjacency.required` is true MUST be
@@ -199,7 +235,7 @@ The running phases are `auction`, `build` and `resolve`.
   population falls, the most recently acquired running buildings that no
   longer fit are stopped.
 
-## 9. Resolve phase
+### 9. Resolve phase
 
 Resolution runs once per round, in this order:
 
@@ -208,7 +244,7 @@ Resolution runs once per round, in this order:
 3. Feature regrowth (§9.3).
 4. Per-round snapshot (`round.snapshot`).
 
-### 9.1 Production
+#### 9.1 Production
 
 - RULE-070: Each running building pays its `upkeep` and adds its `output`. If
   it is adjacent to a feature of its `adjacency.featureKind`, it also takes
@@ -233,7 +269,7 @@ Resolution runs once per round, in this order:
 
 Every LC2 building needs 1 worker.
 
-### 9.2 City stats
+#### 9.2 City stats
 
 Applied per city after production (LC2 formulas):
 
@@ -258,7 +294,7 @@ Applied per city after production (LC2 formulas):
 - RULE-086: Each city emits `round.city_stats` with `before`, `after` and the
   factors applied.
 
-### 9.3 Feature regrowth
+#### 9.3 Feature regrowth
 
 Regrowth factors respond to pollution, so polluting cities and over-harvesting
 deplete shared nature (LC2 `replenish.resources`).
@@ -282,7 +318,7 @@ deplete shared nature (LC2 `replenish.resources`).
 | woods lumber    | 1.1  | `floor(P / 4) / 10` when `P > 4`                                     | 0.6     |
 | woods animals   | 1.2  | `floor(P / 3) / 10` when `P > 4`; set to minimum when lumber is < 30 | 0.5     |
 
-## 10. Gifts
+### 10. Gifts
 
 - RULE-100: A player may gift resources from their city to another city at
   any time while the game is running, in every running phase. Gifts are
@@ -296,7 +332,7 @@ deplete shared nature (LC2 `replenish.resources`).
 - RULE-103: The recipient city is notified in the UI. Whether the notification
   has been read is client-only state.
 
-## 11. End conditions
+### 11. End conditions
 
 - RULE-090: When a round ends, the game ends with reason
   `resources_exhausted` if every harvestable stock on the map is 0
@@ -305,7 +341,7 @@ deplete shared nature (LC2 `replenish.resources`).
 - RULE-091: The teacher may end the game at any time before it has ended
   (reason `teacher`).
 
-## 12. Action permissions
+### 12. Action permissions
 
 | Intent                                                                         | Actor   | Phases             | While paused |
 | ------------------------------------------------------------------------------ | ------- | ------------------ | ------------ |
@@ -330,7 +366,7 @@ Moderation intents are not engine actions; ARCH-043 covers them.
 - RULE-111: The permissions table is typed over every intent type, so an
   intent without a rule does not compile.
 
-### 12.1 Teacher adjustments
+#### 12.1 Teacher adjustments
 
 These replicate LC2's admin panel.
 
@@ -353,7 +389,7 @@ These replicate LC2's admin panel.
 - RULE-136: `reset { what: "buildings" }` destroys every owned building and
   keeps the open lots.
 
-## 13. Scenario rule parameters
+### 13. Scenario rule parameters
 
 - RULE-120: Rule parameters live in the scenario, next to its content, so a
   settings interface can edit them as data. The engine MUST read them from
@@ -379,7 +415,7 @@ These replicate LC2's admin panel.
 | `features[].regrowth` (`base`, `min`, `penalties`) | RULE-087 – RULE-089 | §9.3                |
 | `start`                                            | RULE-043            | §6                  |
 
-## 14. Differences from LC2
+### 14. Differences from LC2
 
 The rules follow LC2's code, except for these known, deliberate differences:
 

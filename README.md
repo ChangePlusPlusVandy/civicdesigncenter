@@ -97,19 +97,18 @@ Database scripts live in the server workspace:
 
 ## Docs
 
-The specifications in [`docs/`](docs/README.md) define intended behavior:
+For people:
 
-- [Requirements](docs/REQUIREMENTS.md): scope, users, screens, non-functional requirements
-- [Game rules](docs/GAME-RULES.md): phases, auction, production, stats, gifts
-- [Architecture](docs/ARCHITECTURE.md): components, action pipeline, sync, identity, environments
-- [Event log](docs/EVENTS.md): research event envelope and catalog
-- [Interactions](docs/INTERACTIONS.md): component, sequence, screen-flow and phase diagrams
-- [Idle-builder prototype](docs/IDLE-PROTOTYPE.md): design, screens and testing of the idle-builder prototype
-- [Spec guidelines](docs/SPEC-GUIDELINES.md): how the specs are written and maintained
+- [Documentation index](docs/README.md): what to read for each question
 - [Contributing](CONTRIBUTING.md): workflow and reviews
+- [Droplet runbook](deploy/droplet/README.md): server setup and deployment
 
-Coding agents (Claude Code, Codex, Copilot, Cursor, Gemini) start from
-[`AGENTS.md`](AGENTS.md).
+For agents (Claude Code, Codex, Copilot, Cursor, Gemini):
+
+- [`AGENTS.md`](AGENTS.md): instructions, commands and hard rules
+
+The specifications in [`docs/`](docs/README.md) define intended behavior. Each
+one has a part for people and a part for agents.
 
 ## References
 

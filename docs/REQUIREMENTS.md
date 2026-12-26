@@ -27,7 +27,22 @@ Out of scope:
 - Hex grids.
 - Research operations: IRB, consent and study design.
 
-## 2. Users
+## For people
+
+Who the product is for and what each screen does for them. The exact
+requirements are in the next part.
+
+- **Join:** a student enters a room code and a username, and gets a PIN to
+  come back with.
+- **City view:** a team sees its city, bids, builds and gives resources.
+- **Trade view:** the same team's status and gifts only, for a student's own
+  device.
+- **Projector:** the class sees the whole map and every city's public stats,
+  and no secret bids.
+- **Facilitator console:** the teacher creates a game, moves it from phase to
+  phase, manages players, and downloads the data.
+
+### 2. Users
 
 | User       | Context                                                               | Account                           |
 | ---------- | --------------------------------------------------------------------- | --------------------------------- |
@@ -36,7 +51,12 @@ Out of scope:
 | Audience   | The whole classroom, watching the projector                           | None; read-only display           |
 | Researcher | Analyzes exported event logs after a session                          | None in the app; receives exports |
 
-## 3. Interfaces
+## For agents
+
+The exact requirements. Cite a requirement by its ID. The users are defined
+in §2 above.
+
+### 3. Interfaces
 
 | ID      | Interface           | Route                      | Audience projection | Status                                                            |
 | ------- | ------------------- | -------------------------- | ------------------- | ----------------------------------------------------------------- |
@@ -49,7 +69,7 @@ Out of scope:
 | REQ-007 | Walking skeleton    | —                          | —                   | Withdrawn (#91)                                                   |
 | REQ-008 | Idle sandbox        | `/sandbox/*`               | —                   | Implemented; prototype ([`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)) |
 
-### 3.1 Join (REQ-002)
+#### 3.1 Join (REQ-002)
 
 - REQ-010: The form MUST accept a room code of 4–8 characters `[A-Z0-9]`,
   normalized to upper case by `normalizeRoomCode` in `@cs/shared`.
@@ -62,7 +82,7 @@ Out of scope:
   (ARCH-030). A player MUST be able to re-join the same game with the same
   username and PIN.
 
-### 3.2 City view (REQ-003)
+#### 3.2 City view (REQ-003)
 
 The shared team view. Join lands every player here. It MUST provide:
 
@@ -80,7 +100,7 @@ The shared team view. Join lands every player here. It MUST provide:
 - REQ-028: After the auction, the result of every lot; after resolution, what
   each of the team's buildings made or why it was skipped.
 
-### 3.2.1 Trade view (REQ-004)
+#### 3.2.1 Trade view (REQ-004)
 
 LC2's player screen: only the trading, for a student's own device.
 
@@ -89,7 +109,7 @@ LC2's player screen: only the trading, for a student's own device.
   approval (RULE-102). The player's name button switches between this view and
   the city view.
 
-### 3.3 Projector view (REQ-005)
+#### 3.3 Projector view (REQ-005)
 
 - REQ-030: MUST show the whole world map with every city.
 - REQ-031: MUST show the room code, round, phase and each city's public stats.
@@ -107,7 +127,7 @@ LC2's player screen: only the trading, for a student's own device.
 - REQ-035: A projector link MUST carry its credential in the URL fragment. The
   page MUST store it in `localStorage` and remove it from the address bar.
 
-### 3.4 Facilitator console (REQ-006)
+#### 3.4 Facilitator console (REQ-006)
 
 - REQ-040: Create a game from a scenario and obtain a room code.
 - REQ-041: In the lobby: assign players to teams, rename or kick players,
@@ -123,7 +143,7 @@ LC2's player screen: only the trading, for a student's own device.
 - REQ-048: Show the raw projection and the raw event log, live, for debugging.
   They hold sealed bids, so they stay hidden while bids are hidden (REQ-046).
 
-### 3.5 Scenarios
+#### 3.5 Scenarios
 
 - REQ-050: Rules data (resources, buildings, map, cities, starting stats) MUST
   come from a scenario JSON file validated by a zod schema.
@@ -137,7 +157,7 @@ LC2's player screen: only the trading, for a student's own device.
 - REQ-053: The form MUST validate the draft with `ScenarioSchema` and MUST NOT
   create a game from an invalid one.
 
-### 3.6 Data export
+#### 3.6 Data export
 
 Status: Implemented in the facilitator console.
 
@@ -147,7 +167,7 @@ Status: Implemented in the facilitator console.
 - REQ-061: Exports MUST identify players only by pseudonymous
   `participant_id`.
 
-## 4. Non-functional requirements
+### 4. Non-functional requirements
 
 | ID      | Category      | Requirement                                                                                                                                                                                        |
 | ------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

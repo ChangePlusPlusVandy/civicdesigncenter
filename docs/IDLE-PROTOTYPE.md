@@ -14,7 +14,9 @@ city builder with a shared commons, built to try the idea in a real class. It
 runs at `/sandbox`, beside the main game, and shares no engine, tables or
 routes with it (ARCHITECTURE §11).
 
-## Why
+## For people
+
+### Why
 
 LC2's loop teaches a good lesson (cities share a river and woods, and
 overusing them hurts everyone), but playtests and its own notes showed:
@@ -51,7 +53,7 @@ This prototype keeps the commons lesson and changes the rest:
 - **Several ways to win.** Biggest, Happiest, Greenest and Best Trader, plus a
   shared Region Health bar.
 
-## Maps
+### Maps
 
 Every map is a 16×16 grid with five city slots, one river and two woods, so
 the rules and balance carry over. Teachers pick one when creating a game.
@@ -66,12 +68,7 @@ the rules and balance carry over. Teachers pick one when creating a game.
   pedestrian bridge.
 - **The Valley:** LC2's original map.
 
-`map.test.ts` checks every map's design rules (land plots that don't overlap,
-a river shared by 3+ cities, someone without woods, reachable deposits), and
-the balance simulation runs on each map. Adding a city means adding a map
-spec in `packages/idle/src/map.ts`.
-
-## Each student's experience
+### Each student's experience
 
 - **An arrival shot.** The map opens on the whole region, turned a little,
   and the camera glides down into the student's city over about 2.5 s. Any
@@ -115,7 +112,7 @@ spec in `packages/idle/src/map.ts`.
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
 
-## For the teacher
+### For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
 - **A projector tour.** While the game runs, the projector's camera glides
@@ -142,15 +139,14 @@ spec in `packages/idle/src/map.ts`.
   (pseudonymous, for research), or everything as JSON. CSVs defuse text a
   spreadsheet would run as a formula.
 
-## The commons, and proof the lesson works
+### The commons, and proof the lesson works
 
 The river (fish) and the two woods (wood, animals) regrow logistically:
 fastest at half full, and slowed by pollution from the cities on their banks.
 Each has a sustainable yield. Above it, the stock collapses, the buildings
 that use it stop, and bordering cities lose happiness.
 
-`packages/idle/src/simulate.test.ts` plays whole games with bot cities and
-checks this in CI:
+Bot cities play whole games in CI to check this:
 
 - A greedy class (docks and camps everywhere, never resting them) empties the
   river within about 75 days and starves.
@@ -159,9 +155,47 @@ checks this in CI:
 - Blue City has no woods, so it must buy or trade for wood. That's the
   interdependence LC2's workshop asked for.
 
-All numbers live in `packages/idle/src/content.ts`.
+### Screens
 
-## Layout
+| Route                      | Who                             | What                                                                                     |
+| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                               |
+| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / City tabs, spot picker, meeting, reports |
+| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                               |
+| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, reflections, downloads     |
+| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                     |
+| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                        |
+| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                |
+
+**Devices.** Every route is blocked on phones: a screen whose short side is
+under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
+pass. The check uses screen size, not the user agent, because iPad Safari
+reports itself as a Mac.
+
+### Running it
+
+```sh
+npm run dev                  # web on :5173, server on :3000
+```
+
+Then open `/sandbox/lab` and click **Create test class**, or go to `/sandbox/teach` and
+create a game for real.
+
+### Known limits
+
+- **Teacher identity is a token** saved in the browser that created the game.
+  It does not use the main game's teacher accounts.
+- **Real devices.** Performance is checked in desktop Chrome and headless
+  Chromium only, not on a real Chromebook or iPad.
+- **Balance is checked by bots, not children.** It needs a playtest.
+
+## For agents
+
+This document has no requirement IDs. The "For people" part describes the
+intended behavior, and tests check it, so read both parts before you change
+the sandbox.
+
+### Layout
 
 ```
 packages/idle/            Rules: content, economy, reduce(), tick, projections,
@@ -201,24 +235,17 @@ The server is authoritative, as in `ARCHITECTURE.md`:
    against the zod catalog in `packages/idle/src/catalog.ts` before it is
    kept.
 
-## Screens
+### Content and balance
 
-| Route                      | Who                             | What                                                                                     |
-| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                               |
-| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / City tabs, spot picker, meeting, reports |
-| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                               |
-| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, reflections, downloads     |
-| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                     |
-| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                        |
-| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                |
+- All numbers live in `packages/idle/src/content.ts`.
+- `packages/idle/src/simulate.test.ts` holds the balance games described in
+  "The commons".
+- Adding a city means adding a map spec in `packages/idle/src/map.ts`.
+- `map.test.ts` checks every map's design rules (land plots that don't overlap,
+  a river shared by 3+ cities, someone without woods, reachable deposits), and
+  the balance simulation runs on each map.
 
-**Devices.** Every route is blocked on phones: a screen whose short side is
-under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
-pass. The check uses screen size, not the user agent, because iPad Safari
-reports itself as a Mac.
-
-## Saving games
+### Saving games
 
 Games are saved to `sandbox_games` (one snapshot per game) and
 `sandbox_events` (the append-only research log): Postgres (Neon) when
@@ -254,7 +281,7 @@ after NFKC, so "𝐀𝐧𝐚" and "Ａｎａ" count as "Ana".
 The tables are prefixed `sandbox_` and created idempotently, outside the main
 game's schema and migrations (ARCH-056, ARCH-091).
 
-## Limits
+### Limits
 
 The sandbox shares the server process with the classroom game, so one
 client can't use it all up (`SANDBOX_LIMITS` in `sandbox/index.ts`,
@@ -274,14 +301,7 @@ before the game limits are checked; a game anyone is connected to isn't
 idle. Who created a game is kept in memory only, never saved,
 so games restored after a restart count against no address.
 
-## Running and testing
-
-```sh
-npm run dev                  # web on :5173, server on :3000
-```
-
-Then open `/sandbox/lab` and click **Create test class**, or go to `/sandbox/teach` and
-create a game for real.
+### Testing
 
 | Check                                               | What it proves                                                                                                                                                                                                                                                        |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -291,11 +311,3 @@ create a game for real.
 
 One measured run on a laptop: 30 bots at ×2 speed had acks at p50 1 ms and
 p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
-
-## Limits
-
-- **Teacher identity is a token** saved in the browser that created the game.
-  It does not use the main game's teacher accounts.
-- **Real devices.** Performance is checked in desktop Chrome and headless
-  Chromium only, not on a real Chromebook or iPad.
-- **Balance is checked by bots, not children.** It needs a playtest.
