@@ -7,6 +7,7 @@ import {
   ambienceMix,
   buildingSites,
   storedMute,
+  untilAudioRuns,
   type Listener,
   type Point,
   type Soundscape,
@@ -132,28 +133,22 @@ function SoundOfThePlace({
     };
   }, [cities, myCityId]);
 
-  // Starts once the page has had a click or key press (browsers allow sound
-  // only then), and follows the page's and the device's mute.
+  // Starts on a click, tap or key press (browsers allow sound only inside
+  // one), and follows the page's and the device's mute. Every gesture tries
+  // again until audio is running: iPad Safari ignores pointerdown and audio
+  // started outside a gesture, and unmuting may need a fresh gesture too.
   useEffect(() => {
     const play = on && !storedMute();
+    // Browsers that remember an earlier click on the page (Chrome) allow it
+    // straight away; the listeners stay until audio is really running.
+    if (play && navigator.userActivation?.hasBeenActive) engine.start();
     engine.setOn(play);
-    if (!play || engine.started) return;
-    if (navigator.userActivation?.hasBeenActive) {
+    if (!play || engine.running) return;
+    return untilAudioRuns(window, () => {
       engine.start();
-      return;
-    }
-    const begin = () => {
-      engine.start();
-      engine.setOn(true);
-      stop();
-    };
-    const stop = () => {
-      window.removeEventListener("pointerdown", begin);
-      window.removeEventListener("keydown", begin);
-    };
-    window.addEventListener("pointerdown", begin);
-    window.addEventListener("keydown", begin);
-    return stop;
+      engine.setOn(on && !storedMute());
+      return engine.running;
+    });
   }, [engine, on]);
 
   useEffect(() => {
