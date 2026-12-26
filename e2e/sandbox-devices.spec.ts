@@ -18,6 +18,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { joinAndWait } from "./join.ts";
 
 // iPadOS Safari reports itself as a Mac; only its touch points give it away.
 const IPAD_UA =
@@ -284,10 +285,7 @@ async function joinAs(
 ): Promise<Page> {
   const page = await (await browser.newContext(options)).newPage();
   await page.goto(`/sandbox/join?code=${code}`);
-  await page.getByLabel("Your name").fill(name);
-  await page.getByRole("button", { name: "Join game" }).click();
-  await expect(page).toHaveURL(new RegExp(`/sandbox/play/${code}$`));
-  await expect(page.getByText(/You're on/)).toBeVisible();
+  await joinAndWait(page, code, name);
   return page;
 }
 

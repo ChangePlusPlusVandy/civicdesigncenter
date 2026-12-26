@@ -18,6 +18,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { joinAndWait } from "./join.ts";
 
 const SIZES = [
   { width: 1366, height: 768 },
@@ -266,9 +267,7 @@ test("the play page adapts live to resizing and turning", async ({
   await bigNumbers(context);
   const page = await context.newPage();
   await page.goto(`/sandbox/join?code=${code}`);
-  await page.getByLabel("Your name").fill("Ana");
-  await page.getByRole("button", { name: "Join game" }).click();
-  await expect(page).toHaveURL(new RegExp(`/sandbox/play/${code}$`));
+  await joinAndWait(page, code, "Ana");
   await teacher.getByRole("button", { name: "Start game" }).click();
   await page.getByRole("button", { name: "Skip tutorial" }).click();
 

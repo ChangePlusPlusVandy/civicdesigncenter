@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { joinAndWait } from "./join.ts";
 
 // Pages left open keep rendering in 3D and starve the next test.
 test.afterEach(async ({ browser }) => {
@@ -27,16 +28,16 @@ async function joinAs(
 ): Promise<Page> {
   const page = await openPage(browser, motion);
   await page.goto(`/sandbox/join?code=${code}`);
-  await page.getByLabel("Your name").fill(name);
-  await page.getByRole("button", { name: "Join game" }).click();
-  await expect(page).toHaveURL(new RegExp(`/sandbox/play/${code}$`));
-  await expect(page.getByText(/You're on/)).toBeVisible();
+  await joinAndWait(page, code, name);
   return page;
 }
 
 test("a teacher and two students play one game together", async ({
   browser,
 }) => {
+  // Up to four 3D maps drawn on the CPU (teacher, two students, projector),
+  // plus the join page's backdrop for each student.
+  test.slow();
   const teacher = await openPage(browser);
   await teacher.goto("/sandbox/teach");
   await teacher.getByRole("radio", { name: "2", exact: true }).click();
