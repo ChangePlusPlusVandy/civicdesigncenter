@@ -59,6 +59,7 @@ import {
 } from "./scene";
 import { Settlements } from "./Settlements";
 import { Clouds, Terrain, type TileHandlers } from "./Terrain";
+import { WorldLife } from "./WorldLife";
 
 // Locked, angled orthographic camera: 45° around the map, 55° down. Steep
 // enough that every tile stays easy to read and tap, shallow enough to show
@@ -564,6 +565,8 @@ export interface WorldCanvasProps extends TileHandlers {
   // A city for the camera to glide to (the projector's tour); null for the
   // whole map.
   visit?: CityId | null;
+  // The soundscape (WorldLife): true to play, false while muted.
+  ambience?: boolean;
   onReady?: () => void;
 }
 
@@ -582,6 +585,7 @@ export function WorldCanvas({
   visit,
   season,
   finale,
+  ambience,
   onReady,
   onTileHover,
   onTileClick,
@@ -639,6 +643,12 @@ export function WorldCanvas({
             />
             <Landmarks />
             <Settlements cities={cities} />
+            <WorldLife
+              cities={cities}
+              commons={commons}
+              myCityId={myCityId}
+              ambience={ambience}
+            />
             {shadowsFollowMotion(mode) ? null : (
               <StaticShadows cities={cities} commons={commons} />
             )}

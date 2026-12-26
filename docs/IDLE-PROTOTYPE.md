@@ -121,6 +121,63 @@ spec in `packages/idle/src/map.ts`.
   users MUST also be able to open an existing building's details (upgrade,
   start or stop, demolish) from the panels. Planned (#159).
 
+### Life on the map
+
+The map's life is drawn from the projection only; it adds no rules and
+changes no numbers (`apps/web/src/world/WorldLife.tsx`).
+
+| What                    | Follows                                 | Mapping                                                                                                                                                             |
+| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Citizens in the streets | A city's population                     | One walker per 3 people, rounded up, at most 12 per city (5 on low-end devices).                                                                                    |
+| Where citizens go       | A city's buildings and their status     | Each walker has a home (Houses or the Town Hall) and a job (a workplace that ran on the last tick), and walks home → work → home, sometimes via a Park or the hall. |
+| Goods carts             | Each building's output on the last tick | A cart in the colour of its main good goes to the Town Hall every 7 s ÷ goods made, between 3 s and 20 s; at most 6 carts per city (3 on low-end devices).          |
+| Worn footpaths          | A city's buildings                      | Street segments on the shortest walks between every pair of visited buildings darken; segments used by under a quarter of the busiest one's walks show none.        |
+| Birds over each woods   | The woods' health                       | 18 birds at 100 % health (4 on low-end devices), in proportion below that, none once it has collapsed.                                                              |
+
+- **Streets.** Citizens and carts walk on a half-tile lattice over their
+  plot: tile edges and corners are streets, an empty tile's centre is open
+  ground, and a tile with a building, river or woods is not walkable. The
+  plot's outer edge, where the fence is, is left out (`paths.ts`).
+- **Low-end devices** are those with 4 or fewer CPU cores or a screen whose
+  short side is under 700 px.
+- **Reduced motion.** No birds or carts; citizens stand still at their
+  homes. Worn footpaths still show.
+- **Delta time.** Every movement is scaled by the frame's duration, so it
+  runs at the same speed at any frame rate; a frame longer than 0.1 s counts
+  as 0.1 s.
+
+### The sound of the place
+
+The student map and the projector play a quiet synthesized soundscape (no
+audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
+
+- It starts only after a click or key press on the page, follows the
+  page's mute button and the device's stored mute, and pauses while the tab
+  is hidden. The projector has its own mute button, which also mutes its
+  stings.
+- Each sound is placed on the map and pans and fades with the camera: full
+  volume at the centre of the view, a third at its edge.
+- Zoomed in (a view under 8 tiles wide), the near sounds play: water by the
+  river, birds over each woods (in proportion to its health) and over
+  parks, machinery at Clay Pits, Copper Mines and Lumber Camps that ran on
+  the last tick, and hammering for 10 s where a building was just put up.
+  Zoomed out (a view over 24 tiles wide), they fade to a fifth and wind and
+  a low hum of the towns take over; the hum grows with everyone on the map,
+  full at 100 people. Between the two, they cross-fade.
+- **Music bed.** A soft pad follows the viewer's city on the student map and
+  the average of all cities on the projector:
+
+  | Population | Voices              |
+  | ---------- | ------------------- |
+  | 0–7        | Drone and fifth     |
+  | 8–14       | Adds a third        |
+  | 15–24      | Adds an octave      |
+  | 25 or more | Adds a high shimmer |
+
+  Below the happiness people need to move in (`GROWTH_MIN_HAPPINESS`), the
+  third turns minor. The pad's filter opens as the population grows, fully
+  open at 30.
+
 ## For the teacher
 
 - **A "How to run a game" checklist** that ticks itself off as the class plays.
@@ -137,7 +194,8 @@ spec in `packages/idle/src/map.ts`.
   the finale (the finale's only if the game ended while it was open). Student
   devices stay quiet for these, so 30 tablets don't all play at once.
   Browsers allow sound only after a click on the page, so click the projector
-  once at the start.
+  once at the start. The projector's mute button silences the stings and its
+  soundscape.
 - **A finale.** When the game ends, the projector's camera pulls back over the
   whole region and orbits slowly, and a closing card shows how many seasons
   the class played and who led each leaderboard (every city tied for first is
