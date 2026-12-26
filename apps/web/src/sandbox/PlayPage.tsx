@@ -549,12 +549,15 @@ function PlayView({
 
         <header
           ref={headerRef}
-          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-start gap-2 p-3"
+          // No taller than the map: on a short map (an iPad held upright)
+          // the cards under the city strip shrink and scroll inside
+          // themselves instead of running under the panels.
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex max-h-full flex-col items-start gap-2 p-3"
         >
           <div
             className={cn(
               panel,
-              "pointer-events-auto inline-flex max-w-full flex-col gap-2.5 px-4 py-3",
+              "pointer-events-auto inline-flex max-w-full shrink-0 flex-col gap-2.5 px-4 py-3",
               target === "hud" && "ring-4 ring-primary/60",
             )}
           >

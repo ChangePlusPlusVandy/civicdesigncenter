@@ -22,7 +22,7 @@ export function UnlockCard({
     <section
       className={cn(
         panel,
-        "animate-gift-in pointer-events-auto w-[22rem] max-w-full px-4 py-3",
+        "animate-gift-in pointer-events-auto min-h-0 w-[22rem] max-w-full overflow-y-auto overscroll-contain px-4 py-3",
       )}
       aria-label={`New: ${card.name}`}
       aria-live="polite"

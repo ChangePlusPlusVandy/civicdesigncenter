@@ -633,9 +633,12 @@ export function PhaseCard({
     <div
       className={cn(
         panel,
-        "pointer-events-auto w-full max-w-md self-center px-5 py-4 text-center",
-        // The recap scrolls inside the card on a short map.
-        game.phase === "ended" && "max-h-[min(70dvh,40rem)] overflow-y-auto",
+        "pointer-events-auto min-h-0 w-full max-w-md self-center px-5 py-4 text-center",
+        // The recap shrinks to what's left of the map under the cards
+        // above it and scrolls inside the card.
+        game.phase === "ended"
+          ? "max-h-[40rem] overflow-y-auto overscroll-contain"
+          : "shrink-0",
       )}
       role="status"
     >

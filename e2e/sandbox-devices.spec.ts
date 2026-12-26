@@ -673,6 +673,34 @@ test.describe("sandbox on classroom devices", () => {
       });
       await expectNoSideways(projector, `${name} projector`);
       await shot(projector, info, `${name}-projector`);
+      await projector.context().close();
+
+      // The game ends: the game-over card stays on the map, under the city
+      // strip, so none of it runs under the panels (an upright iPad's map
+      // is short), and its leaderboards can be opened.
+      if (device.touch)
+        await ana.setViewportSize({
+          width: device.width,
+          height: device.height,
+        });
+      await teacher.getByRole("button", { name: "End game" }).click();
+      await teacher.getByRole("button", { name: "Click again to end" }).click();
+      const over = ana.getByRole("status").filter({ hasText: "Game over!" });
+      await expect(over).toBeVisible();
+      const [card, map] = await Promise.all([
+        over.boundingBox(),
+        ana.locator("main > div").first().boundingBox(),
+      ]);
+      expect
+        .soft(
+          card && map && card.y + card.height <= map.y + map.height + 1,
+          `${name} game over: the card ends inside the map (${JSON.stringify({ card, map })})`,
+        )
+        .toBe(true);
+      const leaderboards = over.locator("summary", { hasText: "Leaderboards" });
+      await leaderboards.scrollIntoViewIfNeeded();
+      await expectNotCovered(leaderboards, `${name} game over leaderboards`);
+      await shot(ana, info, `${name}-play-ended`);
     });
   }
 });

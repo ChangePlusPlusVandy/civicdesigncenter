@@ -29,7 +29,10 @@ export function TutorialCard({
   const waiting = action && state.phase !== "running";
   return (
     <section
-      className={cn(panel, "pointer-events-auto w-[22rem] max-w-full p-4")}
+      className={cn(
+        panel,
+        "pointer-events-auto min-h-0 w-[22rem] max-w-full overflow-y-auto overscroll-contain p-4",
+      )}
       aria-label="Tutorial"
       aria-live="polite"
     >

@@ -1008,7 +1008,10 @@ work; the teacher console, the projector and the join page leave the map out.
 - **Cards over the map.** The city strip, the tutorial (or an unlock card
   and the advisor), and the lobby, pause or game-over card stack in one
   column at the top of the map, so none covers another's buttons. The
-  tutorial is hidden once the game has ended.
+  column is never taller than the map: on a short map (an iPad held
+  upright) the cards under the city strip shrink and scroll inside
+  themselves instead of running under the panels. The tutorial is hidden
+  once the game has ended.
 - **Touch.** On a touch screen (CSS `any-pointer: coarse`) every sandbox
   control is at least 44×44 CSS px, and taps on controls don't wait for a
   double-tap zoom. Text fields students type in on an iPad are 16 px, so
