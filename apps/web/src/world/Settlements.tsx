@@ -10,10 +10,11 @@ import { Billboard } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Group, Mesh, MeshStandardMaterial } from "three";
 import { BUILDINGS, type PublicCity } from "@cs/idle";
-import { BuildingModel, type Look } from "./Buildings";
+import { BuildingModel } from "./Buildings";
 import { LIGHT_FADE_SECONDS, easeInOutCubic } from "./cinematic";
 import { nightGlow } from "./daylight";
 import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
+import type { Look } from "./houseModel";
 import { Box } from "./parts";
 import { MapContext, MotionContext, toWorld } from "./scene";
 import {

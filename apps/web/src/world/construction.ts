@@ -2,7 +2,21 @@
 // an empty plot with a sign, then a foundation, then scaffolding and a crane
 // with the building rising inside, then the finished landmark.
 
+import type { ProjectView } from "@cs/idle";
+
 export type ConstructionStage = "planned" | "foundation" | "scaffold" | "done";
+
+// Whether anything stands on a project's site. Town plots stay empty until
+// their city starts paying; shared ones show a sign from the start so the
+// class knows something is planned.
+export function siteShows(
+  project: Pick<ProjectView, "progress" | "done" | "owner">,
+): boolean {
+  return (
+    !project.owner ||
+    constructionStage(project.progress, project.done) !== "planned"
+  );
+}
 
 // Below this share of the price, the site is still a foundation.
 export const FOUNDATION_UNTIL = 1 / 3;

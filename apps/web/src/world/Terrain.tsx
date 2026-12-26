@@ -15,13 +15,8 @@ import {
   DoubleSide,
   MeshStandardMaterial,
   Object3D,
-  Plane,
-  Vector3,
   type Group,
   type InstancedMesh,
-  type Intersection,
-  type Mesh,
-  type Raycaster,
 } from "three";
 import {
   COMMONS,
@@ -29,12 +24,15 @@ import {
   MAP_WIDTH,
   type CommonsView,
   type GameMap,
+  type ProjectView,
   type PublicCity,
   type Tile,
 } from "@cs/idle";
+import { siteShows } from "./construction";
 import { Ball } from "./parts";
 import { MapContext, MotionContext, hash, toWorld } from "./scene";
-import { WATER_LEVEL, terrainOf } from "./terrainField";
+import { terrainOf } from "./terrainField";
+import { tileAtPoint, tilePicker } from "./tilePicker";
 import {
   SCATTER_LIMITS,
   isLowEndDevice,
@@ -138,41 +136,6 @@ function finish(mesh: InstancedMesh) {
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();
-}
-
-function tileAtPoint(map: GameMap, x: number, z: number): Tile | undefined {
-  return map.tileAt(
-    Math.round(x + (MAP_WIDTH - 1) / 2),
-    Math.round(z + (MAP_HEIGHT - 1) / 2),
-  );
-}
-
-const pickPlane = new Plane(new Vector3(0, 1, 0), 0);
-const pickPoint = new Vector3();
-
-// Tiles are picked on the flat planes of tile tops and the water's surface,
-// not the ground's thousands of triangles: cheap on every pointer move, and a
-// tap lands on the tile drawn under the finger.
-function tilePicker(map: GameMap) {
-  return function pick(
-    this: Mesh,
-    raycaster: Raycaster,
-    intersects: Intersection[],
-  ) {
-    const { ray } = raycaster;
-    pickPlane.constant = 0;
-    if (!ray.intersectPlane(pickPlane, pickPoint)) return;
-    if (tileAtPoint(map, pickPoint.x, pickPoint.z)?.kind === "water") {
-      pickPlane.constant = -WATER_LEVEL;
-      if (!ray.intersectPlane(pickPlane, pickPoint)) return;
-    }
-    if (!tileAtPoint(map, pickPoint.x, pickPoint.z)) return;
-    intersects.push({
-      distance: ray.origin.distanceTo(pickPoint),
-      point: pickPoint.clone(),
-      object: this,
-    });
-  };
 }
 
 function tileEvents(map: GameMap, { onTileHover, onTileClick }: TileHandlers) {
@@ -587,15 +550,20 @@ export function Clouds() {
   );
 }
 
+const NO_PROJECTS: readonly ProjectView[] = [];
+
 export function Terrain({
   commons,
   cities,
+  projects = NO_PROJECTS,
   ...handlers
 }: {
   commons: CommonsView[];
   // Where buildings stand, so decoration clears their tiles. Without it, no
   // decoration grows inside city plots.
   cities?: PublicCity[];
+  // Civic projects' sites, cleared the same way.
+  projects?: readonly ProjectView[];
 } & TileHandlers) {
   const river = commons.find((c) => c.id === "river");
   const fullness = useMemo(() => {
@@ -606,7 +574,12 @@ export function Terrain({
   }, [commons]);
   // Changes only when a building goes up or comes down.
   const builtKey = cities
-    ? [...occupiedTiles(cities.flatMap((city) => city.buildings))]
+    ? [
+        ...occupiedTiles([
+          ...cities.flatMap((city) => city.buildings),
+          ...projects.filter(siteShows).map(({ site }) => site),
+        ]),
+      ]
         .sort((a, b) => a - b)
         .join(",")
     : null;

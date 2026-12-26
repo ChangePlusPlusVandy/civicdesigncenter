@@ -46,6 +46,29 @@ describe.each(Object.values(MAPS))("terrain on $name", (map) => {
     }
   });
 
+  it("paints each plot tile one even shade, unlike its neighbours'", () => {
+    // Brightness of every triangle on tile (x, y), by its middle.
+    const shades = new Map<string, number[]>();
+    const { positions: p, colors } = terrain;
+    for (let i = 0; i < p.length; i += 9) {
+      const x = (p[i]! + p[i + 3]! + p[i + 6]!) / 3 + (MAP_WIDTH - 1) / 2;
+      const y = (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3 + (MAP_HEIGHT - 1) / 2;
+      const key = `${Math.round(x)},${Math.round(y)}`;
+      shades.set(key, [...(shades.get(key) ?? []), colors[i + 1]!]);
+    }
+    for (const { plot } of map.cities) {
+      for (let x = plot.x + 1; x < plot.x + plot.width - 1; x++) {
+        for (let y = plot.y + 1; y < plot.y + plot.height - 1; y++) {
+          const mine = shades.get(`${x},${y}`)!;
+          const next = shades.get(`${x + 1},${y}`)!;
+          expect(Math.max(...mine) / Math.min(...mine)).toBeCloseTo(1, 3);
+          const ratio = mine[0]! / next[0]!;
+          expect(Math.max(ratio, 1 / ratio)).toBeGreaterThan(1.08);
+        }
+      }
+    }
+  });
+
   it("covers the whole map with land triangles and closes the sides", () => {
     // Two triangles per quad, 4×4 quads per tile, plus the island's sides.
     const quads = MAP_WIDTH * MAP_HEIGHT * 16;
@@ -76,21 +99,31 @@ describe.each(Object.values(MAPS))("terrain on $name", (map) => {
     }
   });
 
+  it("clears decoration from a project's site outside the plots", () => {
+    const { shrubs } = scatterOf(map);
+    const site = {
+      x: shrubs[0]!.tile % MAP_WIDTH,
+      y: Math.floor(shrubs[0]!.tile / MAP_WIDTH),
+    };
+    const shown = visibleSpots(shrubs, shrubs.length, occupiedTiles([site]));
+    expect(shown).toEqual(shrubs.filter((s) => s.tile !== shrubs[0]!.tile));
+  });
+
   it("clears decoration from tiles with a building", () => {
     const { tufts } = scatterOf(map);
-    const inPlot = tufts.filter((spot) => spot.plotTile >= 0);
+    const inPlot = tufts.filter((spot) => spot.inPlot);
     expect(inPlot.length).toBeGreaterThan(0);
     const built = inPlot.slice(0, 5).map((spot) => ({
-      x: spot.plotTile % MAP_WIDTH,
-      y: Math.floor(spot.plotTile / MAP_WIDTH),
+      x: spot.tile % MAP_WIDTH,
+      y: Math.floor(spot.tile / MAP_WIDTH),
     }));
     const occupied = occupiedTiles(built);
     const shown = visibleSpots(tufts, tufts.length, occupied);
-    expect(shown.some((spot) => occupied.has(spot.plotTile))).toBe(false);
+    expect(shown.some((spot) => occupied.has(spot.tile))).toBe(false);
     expect(shown.length).toBeLessThan(tufts.length);
     // Buildings unknown: nothing grows in plots.
     expect(
-      visibleSpots(tufts, tufts.length, null).every((s) => s.plotTile < 0),
+      visibleSpots(tufts, tufts.length, null).every((s) => !s.inPlot),
     ).toBe(true);
     // A weaker device draws a subset of the same spots.
     const low = visibleSpots(tufts, SCATTER_LIMITS.low.tufts, occupied);

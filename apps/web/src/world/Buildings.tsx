@@ -6,28 +6,21 @@ import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh } from "three";
 import type { Building } from "@cs/idle";
 import { MapContext, MotionContext } from "./scene";
-import { Ball, Box, Cone, Cylinder, Rock, Roof, Window } from "./parts";
-import { chimneyOn, cottageTurn, cottages, type Vec3 } from "./storyChimneys";
-import { seeded, styleFor, tone } from "./storyCues";
+import { Baked } from "./baked";
+import {
+  cafeTableParts,
+  houseParts,
+  painter,
+  windowParts,
+  type Look,
+} from "./houseModel";
+import { Ball, Box, Cone, Cylinder, Rock, Roof } from "./parts";
+import type { Vec3 } from "./storyChimneys";
 
 const WALL = "#f2e8d2";
 const TIMBER = "#8b5a33";
 const DARK_TIMBER = "#5c3b22";
 const STONE = "#c9bfa8";
-
-// How one building should look in its city right now: its own colour
-// variant and how its city is doing (cityStory in storyCues.ts).
-export interface Look {
-  variant: number;
-  gloom: number;
-  soot: number;
-  // Share of this home's places taken, 0 to 1 (homeFill).
-  fill: number;
-  litShare: number;
-  crowded: boolean;
-  boarded: boolean;
-  thriving: boolean;
-}
 
 const PLAIN_LOOK: Look = {
   variant: 0,
@@ -66,101 +59,26 @@ function Spin({
   );
 }
 
-type Paint = (hex: string, vary?: boolean) => string;
-
-// Colours for one building: walls and roofs get its variant, everything
-// greys with its city's gloom and darkens with its soot.
-function painter(look: Look): Paint {
-  return (hex, vary = false) =>
-    tone(hex, vary ? look.variant : 0, look.gloom, look.soot);
-}
-
-// Window `i` of a home is lit when someone lives behind it and they're happy
-// enough to be up: fewer lit windows in an unhappy city.
-function litWindow(id: string, i: number, count: number, look: Look) {
-  return look.fill > i / count && seeded(id, i + 1) < look.litShare;
-}
-
-// A home's window: lit, dark glass, or, in a very unhappy city, about half
-// the dark ones boarded over with two planks.
-function HomeWindow({
-  id,
-  i,
-  count,
-  look,
-  size,
-  position,
-  rotation,
-}: {
-  id: string;
-  i: number;
-  count: number;
-  look: Look;
-  size: [number, number];
-  position: Vec3;
-  rotation?: Vec3;
-}) {
-  const lit = litWindow(id, i, count, look);
-  if (look.boarded && !lit && seeded(id, i + 40) < 0.55) {
-    const [w, h] = size;
-    return (
-      <group position={position} rotation={rotation}>
-        {[0.35, -0.35].map((tilt) => (
-          <Box
-            key={tilt}
-            size={[w * 1.25, h * 0.32, 0.012]}
-            position={[0, h * 0.34, 0.004]}
-            rotation={[0, 0, tilt]}
-            color="#8a7358"
-            finish="wood"
-            shadow={false}
-          />
-        ))}
-      </group>
-    );
-  }
-  return (
-    <Window size={size} position={position} rotation={rotation} lit={lit} />
-  );
-}
-
-// A café table under a parasol, set out on the square of a happy, clean city.
-function CafeTable({ position, color }: { position: Vec3; color: string }) {
-  return (
-    <group position={position}>
-      <Cylinder
-        radius={0.04}
-        height={0.06}
-        color="#f4efe6"
-        sides={8}
-        shadow={false}
-        finish="metal"
-      />
-      <Cylinder
-        radius={0.006}
-        height={0.16}
-        color="#5b5048"
-        sides={4}
-        shadow={false}
-        finish="metal"
-      />
-      <Cone
-        radius={0.09}
-        height={0.05}
-        sides={8}
-        position={[0, 0.15, 0]}
-        color={color}
-        finish="cloth"
-        shadow={false}
-      />
-    </group>
-  );
-}
-
 function Hall({ id, color, look }: { id: string; color: string; look: Look }) {
   const animate = useContext(MotionContext);
   const flag = useRef<Mesh>(null);
   const paint = painter(look);
+  // The side windows, and café tables in front in good times.
+  const extras = [-1, 1].flatMap((side, i) =>
+    windowParts(id, look, {
+      seed: i,
+      home: i,
+      count: 2,
+      size: [0.1, 0.14],
+      position: [side * 0.251, 0.26, 0],
+      turn: (side * Math.PI) / 2,
+    }),
+  );
+  if (look.thriving)
+    extras.push(
+      ...cafeTableParts([-0.38, 0.03, 0.38], color),
+      ...cafeTableParts([0.38, 0.03, 0.38], "#f2c14e"),
+    );
   useFrame(({ clock }) => {
     if (animate && flag.current)
       flag.current.rotation.y = Math.sin(clock.elapsedTime * 3) * 0.3;
@@ -186,24 +104,7 @@ function Hall({ id, color, look }: { id: string; color: string; look: Look }) {
         color={paint(WALL, true)}
         finish="plaster"
       />
-      {[-1, 1].map((side, i) => (
-        <HomeWindow
-          key={side}
-          id={id}
-          i={i}
-          count={2}
-          look={look}
-          size={[0.1, 0.14]}
-          position={[side * 0.251, 0.26, 0]}
-          rotation={[0, (side * Math.PI) / 2, 0]}
-        />
-      ))}
-      {look.thriving ? (
-        <>
-          <CafeTable position={[-0.38, 0.03, 0.38]} color={color} />
-          <CafeTable position={[0.38, 0.03, 0.38]} color="#f2c14e" />
-        </>
-      ) : null}
+      <Baked parts={extras} />
       {[-0.17, 0, 0.17].map((x) => (
         <Cylinder
           key={x}
@@ -240,194 +141,9 @@ function Hall({ id, color, look }: { id: string; color: string; look: Look }) {
   );
 }
 
-// Washing hung out between two posts: shown when every home is full.
-function Laundry({ paint }: { paint: Paint }) {
-  return (
-    <group position={[-0.06, 0, 0.43]}>
-      {[-0.2, 0.2].map((x) => (
-        <Box
-          key={x}
-          size={[0.015, 0.17, 0.015]}
-          position={[x, 0, 0]}
-          color={paint(DARK_TIMBER)}
-          finish="wood"
-          shadow={false}
-        />
-      ))}
-      <Box
-        size={[0.4, 0.004, 0.004]}
-        position={[0, 0.16, 0]}
-        color="#ddd8cc"
-        shadow={false}
-      />
-      {(["#f4f1ea", "#d9685b", "#6b9bd1", "#f2c14e"] as const).map((c, i) => (
-        <Box
-          key={c}
-          size={[0.06, 0.055 + (i % 2) * 0.015, 0.004]}
-          position={[-0.13 + i * 0.085, 0.1 - (i % 2) * 0.015, 0]}
-          color={paint(c)}
-          finish="cloth"
-          shadow={false}
-        />
-      ))}
-    </group>
-  );
-}
-
-// Wall colour and finish for each way a home is built (styleFor).
-const HOME_WALLS = {
-  timber: { color: WALL, finish: "plaster" },
-  brick: { color: "#b8705a", finish: "brick" },
-  glass: { color: "#e6e0d4", finish: "stone" },
-} as const;
-
-function Houses({
-  id,
-  color,
-  level,
-  seed,
-  look,
-}: {
-  id: string;
-  color: string;
-  level: number;
-  seed: number;
-  look: Look;
-}) {
-  const paint = painter(look);
-  const spots = cottages(level);
-  const style = styleFor(level);
-  const walls = HOME_WALLS[style];
-  const n = spots.length;
-  return (
-    <>
-      {spots.map((spot, i) => {
-        const { pos, w, d, h } = spot;
-        const [cx, cy, cz] = chimneyOn(spot);
-        const front = d / 2 + 0.001;
-        return (
-          <group key={i} position={pos} rotation={[0, cottageTurn(seed, i), 0]}>
-            <Box
-              size={[w, h, d]}
-              color={paint(walls.color, true)}
-              finish={walls.finish}
-            />
-            {style === "timber" ? (
-              // Timber framing: a sill beam and a beam under the eaves.
-              <>
-                <Box
-                  size={[w + 0.01, 0.03, d + 0.01]}
-                  color={paint(DARK_TIMBER)}
-                  finish="wood"
-                  shadow={false}
-                />
-                <Box
-                  size={[w + 0.01, 0.025, d + 0.01]}
-                  position={[0, h - 0.025, 0]}
-                  color={paint(DARK_TIMBER)}
-                  finish="wood"
-                  shadow={false}
-                />
-              </>
-            ) : null}
-            {style === "glass" ? (
-              // A steel cornice under the roof.
-              <Box
-                size={[w + 0.02, 0.025, d + 0.02]}
-                position={[0, h - 0.025, 0]}
-                color={paint("#8c949c")}
-                finish="metal"
-                shadow={false}
-              />
-            ) : null}
-            <Box
-              size={[0.07, 0.12, 0.01]}
-              position={[0, 0, d / 2]}
-              color={paint("#6b4a2e")}
-              finish="wood"
-              shadow={false}
-            />
-            {style === "glass" ? (
-              // A wide glazed front on the upper floors.
-              <HomeWindow
-                id={id}
-                i={i}
-                count={n}
-                look={look}
-                size={[w * 0.72, h * 0.32]}
-                position={[0, h * 0.45, front]}
-              />
-            ) : (
-              <>
-                <HomeWindow
-                  id={id}
-                  i={i}
-                  count={n}
-                  look={look}
-                  size={[0.07, 0.06]}
-                  position={[w * 0.28, h * 0.45, front]}
-                />
-                {h > 0.3 ? (
-                  <HomeWindow
-                    id={id}
-                    i={i + 7}
-                    count={n}
-                    look={look}
-                    size={[0.08, 0.07]}
-                    position={[0, h * 0.62, front]}
-                  />
-                ) : null}
-              </>
-            )}
-            {look.thriving ? (
-              // Cared for: a flower box under the window and, on bigger
-              // homes, an awning over the door.
-              <>
-                <Box
-                  size={[0.09, 0.025, 0.03]}
-                  position={[w * 0.28, h * 0.45 - 0.03, front + 0.015]}
-                  color="#7a5232"
-                  finish="wood"
-                  shadow={false}
-                />
-                <Box
-                  size={[0.08, 0.02, 0.02]}
-                  position={[w * 0.28, h * 0.45 - 0.005, front + 0.015]}
-                  color={i % 2 ? "#e86a8a" : "#f2c14e"}
-                  finish="foliage"
-                  shadow={false}
-                />
-                {level >= 2 ? (
-                  <Box
-                    size={[0.12, 0.012, 0.05]}
-                    position={[0, 0.13, front + 0.025]}
-                    rotation={[0.25, 0, 0]}
-                    color={color}
-                    finish="cloth"
-                    shadow={false}
-                  />
-                ) : null}
-              </>
-            ) : null}
-            <Box
-              size={[0.045, 0.14, 0.045]}
-              position={[cx, cy + 0.03, cz]}
-              color={paint("#9a6b52")}
-              finish="brick"
-            />
-            <Roof
-              width={Math.max(w, d) + 0.04}
-              height={0.18}
-              position={[0, h, 0]}
-              color={paint(color, true)}
-              finish={style === "glass" ? "metal" : "tile"}
-            />
-          </group>
-        );
-      })}
-      {look.crowded ? <Laundry paint={paint} /> : null}
-    </>
-  );
+// All of a home in two draw calls: its solid parts and its lit windows.
+function Houses(home: Parameters<typeof houseParts>[0]) {
+  return <Baked parts={houseParts(home)} />;
 }
 
 function Park({ level, look }: { level: number; look: Look }) {
