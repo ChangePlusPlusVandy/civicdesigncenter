@@ -556,6 +556,16 @@ test.describe("sandbox on classroom devices", () => {
       await expectTouchTargets(ana, device, `${name} building details`);
       await shot(ana, info, `${name}-play-details`);
       await press(ana.getByRole("button", { name: "Close" }), device);
+      // A farm and houses with no park bring the "Where you build" unlock
+      // card; it fits, its controls are big enough, and "Got it" hands the
+      // spot back to the advisor.
+      const unlock = ana.getByRole("region", { name: /^New: / });
+      while (await unlock.count()) {
+        await expectNoSideways(ana, `${name} unlock card`);
+        await expectTouchTargets(ana, device, `${name} unlock card`);
+        await shot(ana, info, `${name}-play-unlock`);
+        await press(unlock.getByRole("button", { name: "Got it" }), device);
+      }
       const advisor = ana.getByRole("region", { name: "Advisor" });
       await expect(advisor).toBeVisible();
       await expectNoSideways(ana, `${name} advisor`);

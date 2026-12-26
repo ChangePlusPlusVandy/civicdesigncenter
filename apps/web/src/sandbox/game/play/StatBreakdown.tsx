@@ -20,16 +20,25 @@ export function StatBar({
   city,
   phase,
   onShowCity,
+  openRequest,
   children,
 }: {
   city: PrivateCity;
   phase: Phase;
+  // Opens one stat's panel from elsewhere (an unlock card); a new object
+  // each time, so asking twice opens it twice.
+  openRequest?: { stat: StatId } | null;
   // Opens the City tab, which lists happiness in full.
   onShowCity?: () => void;
   // Shown after the stats, in the same row (the homes/jobs hint).
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState<StatId | null>(null);
+  const [request, setRequest] = useState(openRequest);
+  if (openRequest !== request) {
+    setRequest(openRequest);
+    if (openRequest) setOpen(openRequest.stat);
+  }
   const rootRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<StatId, HTMLButtonElement>());
   const popoverId = useId();

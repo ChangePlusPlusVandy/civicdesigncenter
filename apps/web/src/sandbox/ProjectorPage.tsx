@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Volume2, VolumeX } from "lucide-react";
-import { POLICIES } from "@cs/idle";
+import { POLICIES, type PublicCity, type ResearchView } from "@cs/idle";
 import { normalizeRoomCode } from "@cs/shared";
 import { Leaderboards, NatureHealth } from "@/sandbox/game/play/CityPanels";
 import { happinessFace, panel } from "@/sandbox/game/format";
@@ -12,6 +12,7 @@ import { isMuted, setMuted, unlockOnGesture } from "@/lib/sound";
 import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
 import { PolicyBadges } from "@/sandbox/game/play/PolicyPanel";
 import { ProjectCard } from "@/sandbox/game/ProjectCard";
+import { researchFor, researchPath } from "@/sandbox/game/research";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { tourCaption } from "@/sandbox/game/tour";
 import { useTour } from "@/sandbox/game/useTour";
@@ -243,7 +244,10 @@ export function ProjectorPage() {
                     {happinessFace(city.happiness)} {city.happiness}
                   </span>
                 </span>
-                <PolicyBadges city={city} className="w-full pl-6" />
+                <CityChoices
+                  city={city}
+                  research={researchFor(state.research, city.id)}
+                />
               </li>
             ))}
           </ul>
@@ -267,5 +271,50 @@ export function ProjectorPage() {
         </section>
       </aside>
     </main>
+  );
+}
+
+// Under each city in the projector's list: its research path and its own
+// policies, both public (IDLE-PROTOTYPE §Research, §City policies), at a
+// size the back of the room can read.
+function CityChoices({
+  city,
+  research,
+}: {
+  city: PublicCity;
+  research: ResearchView;
+}) {
+  const path = researchPath(research);
+  const studied = path.learned.length > 0 || path.studying !== null;
+  if (!studied && !city.policies.length) return null;
+  return (
+    <div className="w-full space-y-1 pl-6" data-testid="city-choices">
+      {studied ? (
+        <p className="flex flex-wrap items-baseline gap-x-1.5 text-base leading-6">
+          <span className="font-semibold">
+            <span aria-hidden="true">🔬 </span>
+            {path.branch ?? "Research"}:
+          </span>
+          {path.learned.map((idea, index) => (
+            <span key={idea.name} className="whitespace-nowrap">
+              {index ? (
+                <span className="text-muted-foreground" aria-hidden="true">
+                  ›{" "}
+                </span>
+              ) : null}
+              <span aria-hidden="true">{idea.icon}</span> {idea.name}
+            </span>
+          ))}
+          {path.studying ? (
+            <span className="whitespace-nowrap text-muted-foreground">
+              {path.learned.length ? <span aria-hidden="true">› </span> : null}
+              studying <span aria-hidden="true">{path.studying.icon}</span>{" "}
+              {path.studying.name}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      <PolicyBadges city={city} large />
+    </div>
   );
 }
