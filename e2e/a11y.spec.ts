@@ -228,7 +228,17 @@ test("the sandbox screens", async ({ browser }) => {
   // An existing building's details open from the keyboard (REQ-106, #159):
   // place a farm with the spot picker, then reach it from "Your buildings".
   await student.getByRole("tab", { name: "Build", exact: true }).click();
-  await student.getByRole("button", { name: /^Farm\b/ }).click();
+  // Following the advisor from a building's details goes to the spot picker,
+  // not back to the row that opened them.
+  await student.getByRole("button", { name: /^Town Hall, / }).click();
+  await student
+    .getByRole("region", { name: "Advisor" })
+    .getByRole("button", { name: "Build a Farm" })
+    .click();
+  await expect(student.getByText("Where should the Farm go?")).toBeInViewport();
+  await expect(
+    student.getByRole("button", { name: /^Town Hall, / }),
+  ).not.toBeFocused();
   await student
     .getByRole("button", { name: /^Build here/ })
     .first()
@@ -255,6 +265,13 @@ test("the sandbox screens", async ({ browser }) => {
   await student.keyboard.press("Escape");
   await expect(farmRow).toBeFocused();
   await student.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  // Once the building is removed, the row now in its place takes focus.
+  await student.keyboard.press("End");
+  await student.keyboard.press("Enter");
+  await student.getByRole("button", { name: "Remove" }).click();
+  await student.getByRole("button", { name: "Tap again to remove" }).click();
+  await expect(rows).toHaveCount(1);
   await expect(rows.first()).toBeFocused();
   // The Build tab is checked above; Market is laid out like Trade. The sandbox
   // projector passes too but takes long to load, so CI leaves it out.

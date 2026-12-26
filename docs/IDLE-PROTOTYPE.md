@@ -186,7 +186,7 @@ once per map.
 - **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
   cancels. The Build tab's spot picker is the keyboard path for placing a
   building (REQ-106): one button per spot on the city's plot, and a spot that
-  can't take the building is disabled with the reason in its label. Below the
+  can't take the building gives the reason in its label. Below the
   building list, **Your buildings** is the keyboard path to an existing
   building: one row per building with its name, level, state (working,
   stopped, needs workers) and spot. The list is one Tab stop; the arrow keys
@@ -194,7 +194,8 @@ once per map.
   its building on the map. A row opens the same details as tapping the
   building (upgrade, start or stop, remove) and moves focus to their title;
   closing them returns focus to the row, or to the row now in its place if the
-  building was removed. Rows are at least 44 px tall.
+  building was removed. Following an advisor tip or opening another tab from
+  the details doesn't return focus to the row. Rows are at least 44 px tall.
 
 ### Life on the map
 
@@ -318,8 +319,9 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
   audience's projection shows them.
 - **True, with the cause.** Every number in a story is read from the game
   at that moment: how many docks are fishing, how many fish a day they take,
-  how many the river can regrow at best, which buildings make a city's
-  smoke, the biggest reason a city is unhappy. A story whose real cause
+  how many the river can regrow at best under the rules in force, which
+  buildings make a city's smoke (a building without workers counts for
+  nothing), the biggest reason a city is unhappy. A story whose real cause
   can't be told publicly isn't written: a city unhappy mostly from hunger
   gets no story, since that would tell other cities what it holds.
 - **Public facts only, no names.** Stories use only what the projector may
@@ -334,16 +336,20 @@ sentences on why it happened, and sometimes a resident's reaction, such as:
 - **Limited.** At most 3 stories per action or tick (the most important
   first: meetings, then the game starting, events, collapses, region health,
   projects, goals, the commons, the river, pollution, happiness, research,
-  city policies, resting, building, trades). The same story waits 90 days before it can run again. The game
+  city policies, resting, building, trades). The same story waits
+  90 days before it can run again. A city policy switched again in that time
+  changes its story in place, so the feed says what is true now. The game
   keeps the newest 30.
 - **On screen.** Students see a one-line strip at the bottom of the map
   with the newest headline; tapping it opens the 6 newest stories. The
   projector shows a large ticker that steps through the 5 newest stories
-  every 8 s, with a pause button. With reduced motion nothing moves: the
+  every 8 s, with a pause button, until the game ends. Each screen is sent
+  the 6 newest. With reduced motion nothing moves: the
   strip only changes text, and the projector shows a still list of the 3
-  newest. Screen readers hear new stories through a polite live region, at
+  newest, or only the newest on an upright screen or a narrow map. Screen readers hear new stories through a polite live region, at
   most one every 15 s (the newest, if several arrived), and not the backlog
-  when the page opens.
+  when the page opens. On a student's screen a story that comes with a toast
+  isn't read out again.
 - Stories aren't logged: they are written from events that are logged and
   from the state, and kept in the game state.
 
@@ -875,7 +881,11 @@ work; the teacher console, the projector and the join page leave the map out.
   up-and-down swipe scrolls the page and sideways drags and pinches move the
   map.
 - **Spot picker.** A grey spot can be pressed too: it says why nothing can
-  be built there, as tapping that tile on the map does.
+  be built there, as tapping that tile on the map does. The Tab key goes
+  only to spots that can take the building.
+- **Messages and dialogs.** While the Town Meeting or season report is open,
+  a message that an action failed shows over it; other messages stay under
+  it.
 - **Reloads.** The tutorial remembers the step a student reached on that
   device, so a reload carries on from there. iPad Safari reloads a tab it
   put to sleep when the student comes back to it.
@@ -915,7 +925,9 @@ profanity filter (`apps/server/src/game/player-names.ts`; "Please pick
 another name."), and are compared in lower case after NFKC, so "𝐀𝐧𝐚" and
 "Ａｎａ" count as "Ana". A teacher's rename follows the same rules. Every
 refused join is logged as a rejected `player.joined` with its error code
-and nothing the student typed (EVENTS EVT-040).
+and nothing the student typed, up to 10 per game per minute (EVENTS
+EVT-040). A locked, full or ended game is reported before any problem with
+the name.
 
 The tables are prefixed `sandbox_` and created idempotently, outside the main
 game's schema and migrations (ARCH-056, ARCH-091).

@@ -146,12 +146,18 @@ export function ProjectorPage() {
                 : ""}
           </p>
         </div>
-        <NewsFeed
-          variant="projector"
-          news={state.news}
-          cities={state.cities}
-          className="absolute right-4 top-4 w-[min(40rem,55%)]"
-        />
+        {/* Beside the title, or under it on a narrow map. Gone at the end,
+            when the closing card takes the room. */}
+        {state.phase !== "ended" ? (
+          <div className="@container pointer-events-none absolute inset-0">
+            <NewsFeed
+              variant="projector"
+              news={state.news}
+              cities={state.cities}
+              className="pointer-events-auto absolute inset-x-4 top-30 @2xl:left-auto @2xl:top-4 @2xl:w-[min(40rem,55%)]"
+            />
+          </div>
+        ) : null}
         {state.events.length ? (
           <div className="absolute inset-x-0 bottom-6 flex justify-center">
             <p className={cn(panel, "px-6 py-3 text-2xl font-semibold")}>

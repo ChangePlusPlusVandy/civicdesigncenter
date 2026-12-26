@@ -64,7 +64,8 @@ const STATUS_TEXT: Record<Building["status"], string> = {
 // The player's plot as a grid of buttons: another way to place a building
 // that works with a keyboard or screen reader, next to tapping the 3D map.
 // A grey spot can still be pressed: it says why nothing can go there, since a
-// touch screen has no hover to show the reason.
+// touch screen has no hover to show the reason. Tab goes only to spots that
+// can take the building.
 export function SpotPicker({
   map,
   city,
@@ -116,6 +117,7 @@ export function SpotPicker({
               key={`${tile.x}-${tile.y}`}
               type="button"
               aria-disabled={problem !== null}
+              tabIndex={problem ? -1 : undefined}
               onClick={() => onPlace(tile)}
               title={problem?.message ?? preview.map(effectText).join("\n")}
               aria-label={

@@ -289,8 +289,10 @@ added `building.upgraded_all` and the `reward` on `goal.achieved`).
   code (`NOT_FOUND`, `BAD_REQUEST`, `BAD_NAME` or `NAME_TAKEN`).
 - EVT-040: A refused join is logged as `player.joined` with an empty
   payload, no `participantId` and no `city`, and its error code
-  (`BAD_NAME`, `NAME_TAKEN`, `GAME_ENDED`, `ROOM_LOCKED` or `GAME_FULL`). A
-  join to a code no game holds is not logged.
+  (`BAD_NAME`, `NAME_TAKEN`, `GAME_ENDED`, `ROOM_LOCKED` or `GAME_FULL`). At
+  most 10 are logged per game per minute; the rest are refused without a row,
+  because joining needs no token. The recent events sent on connecting leave
+  refused joins out. A join to a code no game holds is not logged.
 - EVT-041: Town Crier stories (IDLE-PROTOTYPE "The Town Crier") are not
   logged. They are written from logged events and the game state and kept
   in the state, so they add no event types.

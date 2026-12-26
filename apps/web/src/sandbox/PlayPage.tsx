@@ -49,7 +49,12 @@ import {
   loadSession,
   type Session,
 } from "@/sandbox/game/session";
-import { describeEvent, panel, refusalTone } from "@/sandbox/game/format";
+import {
+  describeEvent,
+  panel,
+  refusalTone,
+  type Toast,
+} from "@/sandbox/game/format";
 import { useCelebration, useToasts } from "@/sandbox/game/hooks";
 import { Toasts } from "@/sandbox/game/ui";
 import { advise, type Tip } from "@/sandbox/game/advisor";
@@ -391,8 +396,15 @@ function PlayView({
   const tutorial = useTutorial({ state, city, tab });
   const target = tutorial.step?.target;
 
-  function handleTip(tip: Tip) {
+  // Closes the details to go somewhere other than the row that opened them,
+  // so that row doesn't take focus when the list shows again.
+  function leaveDetails() {
+    setListSpot(null);
     setSelected(null);
+  }
+
+  function handleTip(tip: Tip) {
+    leaveDetails();
     if (tip.action?.build) {
       setTab("build");
       setPlacing(tip.action.build);
@@ -405,6 +417,11 @@ function PlayView({
     city.lastReport && city.lastReport.season > reportSeen
       ? city.lastReport
       : null;
+  // A failed vote or answer is reported over the dialog it was sent from;
+  // other messages wait under it (z-40), so they never cover what a student
+  // is reading there.
+  const dialogOpen = state.phase === "meeting" || report !== null;
+  const overDialog = (toast: Toast) => dialogOpen && toast.tone === "bad";
 
   return (
     // The map beside the panels; on a screen taller than wide (an iPad held
@@ -527,7 +544,7 @@ function PlayView({
               city={city}
               phase={state.phase}
               onShowCity={() => {
-                setSelected(null);
+                leaveDetails();
                 setTab("city");
               }}
             >
@@ -591,12 +608,14 @@ function PlayView({
           variant="compact"
           news={state.news}
           cities={state.cities}
-          className="absolute bottom-3 left-[6.5rem] right-3 w-auto"
+          myCityId={city.id}
+          className="absolute bottom-3 left-[6.5rem] right-3 w-auto any-pointer-coarse:left-[7.75rem]"
         />
 
-        {/* Under the Town Meeting and season report (z-40), so a message
-            never covers what a student is reading there. */}
-        <Toasts toasts={toasts} className="absolute inset-x-0 bottom-28 z-30" />
+        <Toasts
+          toasts={toasts.filter((toast) => !overDialog(toast))}
+          className="absolute inset-x-0 bottom-28 z-30"
+        />
       </div>
 
       <aside className="flex w-[19rem] shrink-0 flex-col border-l bg-card landscape:lg:w-[22rem] portrait:h-[42%] portrait:w-full portrait:border-t portrait:border-l-0">
@@ -744,6 +763,10 @@ function PlayView({
           onClose={() => setReportSeen(report.season)}
         />
       ) : null}
+      <Toasts
+        toasts={toasts.filter(overDialog)}
+        className="inset-x-0 bottom-4"
+      />
       {burst ? <Confetti key={burst} /> : null}
     </main>
   );

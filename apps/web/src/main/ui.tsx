@@ -1,11 +1,17 @@
 // Small pieces every main-game screen shares.
 
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
 import type { Scenario } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { openDialog, outsideBox } from "./dialog";
+import { backdropPress, openDialog } from "./dialog";
 import { icon, num, resourceName, signed } from "./look";
 import type { Notice } from "./useNotices";
 
@@ -127,6 +133,7 @@ export function Modal({
   closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [backdrop] = useState(backdropPress);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -143,17 +150,9 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={backdrop.down}
       onClick={(e) => {
-        if (
-          closeOnBackdrop &&
-          e.target === e.currentTarget &&
-          outsideBox(
-            e.currentTarget.getBoundingClientRect(),
-            e.clientX,
-            e.clientY,
-          )
-        )
-          onClose();
+        if (closeOnBackdrop && backdrop.click(e)) onClose();
       }}
       className={cn(
         "m-auto w-[calc(100%-1.5rem)] max-w-md rounded-2xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/40",

@@ -216,7 +216,32 @@ describe("GameRoom name filter (REQ-011, REQ-109)", () => {
   });
 });
 
+describe("GameRoom refused joins (EVT-040)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("logs at most 10 a minute, and keeps them off the teacher's list", () => {
+    vi.useFakeTimers();
+    const { room } = startedRoom();
+    const before = room.visibleLog(teacher);
+    const refused = () =>
+      room.log.filter((row) => row.outcome === "rejected").length;
+    for (let i = 0; i < 100; i++)
+      expect(room.join("!")).toMatchObject({ error: "BAD_NAME" });
+    expect(refused()).toBe(10);
+    vi.advanceTimersByTime(60_000);
+    for (let i = 0; i < 50; i++) room.join("!");
+    expect(refused()).toBe(20);
+    expect(room.visibleLog(teacher, before.length)).toEqual(before);
+  });
+});
+
 describe("GameRoom lock (REQ-109)", () => {
+  it("says a locked game is locked, even for a name that is taken", () => {
+    const { room } = startedRoom();
+    room.act(teacher, "l1", { type: "lockRoom", payload: { locked: true } });
+    expect(room.join("Ana")).toMatchObject({ error: "ROOM_LOCKED" });
+  });
+
   it("refuses new students while locked and lets current ones play", () => {
     const { room, ana } = startedRoom();
     const lock = (locked: boolean) =>

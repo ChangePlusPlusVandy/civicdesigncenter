@@ -82,7 +82,7 @@ const key = (playerId: string | undefined) =>
 
 // The step a student had reached, so a reload carries on from there. iPad
 // Safari reloads a tab it put to sleep when the student comes back to it.
-function savedStep(playerId: string | undefined): number {
+export function savedStep(playerId: string | undefined): number {
   try {
     const saved = localStorage.getItem(key(playerId));
     if (saved === "done") return STEPS.length;
@@ -95,7 +95,7 @@ function savedStep(playerId: string | undefined): number {
   }
 }
 
-function saveStep(playerId: string | undefined, step: number) {
+export function saveStep(playerId: string | undefined, step: number) {
   try {
     localStorage.setItem(
       key(playerId),

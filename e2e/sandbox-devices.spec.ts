@@ -297,8 +297,13 @@ async function buildByMapTap(page: Page, device: Device): Promise<boolean> {
       const y = cy + Math.sin(angle) * ring * 30;
       if (device.touch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y);
-      await page.waitForTimeout(300);
-      if ((await placing.count()) === 0) return true;
+      // Placing ends when the server answers. Tapping again before that would
+      // build a second one.
+      const built = await placing
+        .waitFor({ state: "hidden", timeout: 1000 })
+        .then(() => true)
+        .catch(() => false);
+      if (built) return true;
     }
   }
   return false;
@@ -551,6 +556,17 @@ test.describe("sandbox on classroom devices", () => {
       await press(ana.getByRole("button", { name: "Close" }), device);
       const advisor = ana.getByRole("region", { name: "Advisor" });
       await expect(advisor).toBeVisible();
+      // The news strip sits beside the map's turn buttons, not over them.
+      const turn = await ana
+        .getByRole("button", { name: "Turn map right (E)" })
+        .boundingBox();
+      const strip = await ana
+        .getByRole("button", { name: /Town Crier/i })
+        .boundingBox();
+      if (!turn || !strip) throw new Error("no turn button or news strip");
+      expect
+        .soft(strip.x, `${name}: news strip beside the turn buttons`)
+        .toBeGreaterThanOrEqual(turn.x + turn.width);
       await expectNoSideways(ana, `${name} advisor`);
       await expectTouchTargets(ana, device, `${name} advisor`);
       await shot(ana, info, `${name}-play-advisor`);
@@ -584,7 +600,9 @@ test.describe("sandbox on classroom devices", () => {
       await expect(ana.getByText("Offer sent!")).toBeVisible();
 
       // Town Meeting: the vote fits on screen; then the season report.
-      await teacher.getByRole("checkbox", { name: /River Protection/ }).check();
+      // Three rules, the most a ballot holds, make the tallest dialog.
+      for (const rule of [/River Protection/, /Clean Air/, /Forest Reserve/])
+        await teacher.getByRole("checkbox", { name: rule }).check();
       await press(
         teacher.getByRole("button", { name: "Call a Town Meeting" }),
         device,
@@ -596,8 +614,21 @@ test.describe("sandbox on classroom devices", () => {
       await expectDialogFits(meeting, ana, `${name} meeting`);
       await expectTouchTargets(ana, device, `${name} meeting`);
       await shot(ana, info, `${name}-play-meeting`);
-      await press(meeting.getByRole("button", { name: /Yes/ }), device);
-      await ben.getByRole("button", { name: /Yes/ }).click();
+      const yes = meeting.getByRole("button", { name: /Yes/ }).first();
+      // A vote that can't reach the server says so over the dialog.
+      await ana.context().setOffline(true);
+      await press(yes, device);
+      const failed = ana.getByText(/The server didn't answer|Not connected/);
+      await expect(failed).toBeVisible({ timeout: 10_000 });
+      // Messages let taps through, which would hide them from the check.
+      await failed.evaluate((e) => (e.style.pointerEvents = "auto"));
+      await expectNotCovered(failed, `${name} failed vote message`);
+      await shot(ana, info, `${name}-play-vote-failed`);
+      await ana.context().setOffline(false);
+      await expect(ana.getByText("Reconnecting…")).toHaveCount(0);
+      await press(yes, device);
+      await expect(yes).toHaveAttribute("aria-pressed", "true");
+      await ben.getByRole("button", { name: /Yes/ }).first().click();
       await expectNoSideways(teacher, `${name} teacher console, meeting`);
       await expectTouchTargets(teacher, device, `${name} teacher console`);
       await shot(teacher, info, `${name}-teacher-meeting`);
