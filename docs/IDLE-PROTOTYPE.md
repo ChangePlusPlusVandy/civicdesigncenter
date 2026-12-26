@@ -150,6 +150,50 @@ spec in `packages/idle/src/map.ts`.
   with names, beside the log. CSVs defuse text a spreadsheet would run as a
   formula.
 
+## Growing a city
+
+These rules make a city's growth slow down as it gets big, so students
+mix building kinds instead of filling their land with one. All numbers are
+in `packages/idle/src/content.ts`.
+
+- **Each copy costs more (rising cost).** A city's next building of a kind
+  costs the list price × 1.15 for every building of that kind it already
+  has, each amount rounded up. A first farm costs 20 coins and 5 wood, a
+  second 23 and 6, a third 27 and 7. Removing one brings the price back
+  down. The Build tab shows what the next one costs and says "You have 2.
+  Each new one costs 15% more." Upgrades keep their usual cost.
+- **Too many of one kind make less (diminishing returns).** A city's 4th,
+  5th and 6th working building of one kind make 85% of the usual goods; the
+  7th and later make 70%. Buildings are counted in build order, and only
+  those switched on count. Only goods are cut: what a building takes from
+  the river or woods and the pollution it makes stay the same, so a city
+  with too many docks or camps empties the commons just as fast. Homes,
+  parks and the Town Hall don't slow down. The building's info says why,
+  for example "Less output: you have many farms (this is your 4th): −15%",
+  and the Build tab warns before the next one would make less.
+- **Goals pay a reward (milestone rewards).** Reaching a goal pays its
+  reward once, added like income (goods only up to storage). The goal toast
+  and the City tab's goal list show it.
+
+  | Goal           | Reward           |
+  | -------------- | ---------------- |
+  | First Harvest  | 10 food          |
+  | Growing Town   | 15 wood, 10 clay |
+  | Bustling City  | 5 copper         |
+  | Green Space    | 15 coins         |
+  | Master Builder | 40 coins         |
+  | Deal Maker     | 20 coins         |
+  | Joyful City    | 30 coins         |
+  | Clean Machine  | 3 copper         |
+
+- **Upgrade all.** When two or more of a city's buildings of one kind are
+  below level 3, the building's info offers "Upgrade all farms" with the
+  total cost. It raises every one the city can pay for by one level, lowest
+  level first and then oldest first, as one action, logged once as
+  `building.upgraded_all` with the count (EVENTS §7.3). It is refused with
+  `NOT_FOUND` when the city has none of that kind, `MAX_LEVEL` when all are
+  at level 3, and `CANT_AFFORD` when it can't pay for even one.
+
 ## The commons, and proof the lesson works
 
 The river (fish) and the two woods (wood, animals) regrow logistically:
@@ -166,6 +210,11 @@ checks this in CI:
   every city past 15 people and outscores the greedy class.
 - Blue City has no woods, so it must buy or trade for wood. That's the
   interdependence LC2's workshop asked for.
+- Over a class period (900 ticks: 30 minutes at ×1), every sharing city has
+  at least 8 people after the first season, more than 15 by tick 450 and
+  keeps growing; the greedy class empties the river inside the first season
+  and ends with under half the sharing class's people and a sicker region.
+  The test notes each map's numbers at ticks 150, 300, 450 and 900.
 
 All numbers live in `packages/idle/src/content.ts`.
 

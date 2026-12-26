@@ -153,6 +153,7 @@ export interface IdleState {
 export type PlayerIntent =
   | { type: "build"; payload: { kind: BuildableKind; x: number; y: number } }
   | { type: "upgrade"; payload: { buildingId: string } }
+  | { type: "upgradeAll"; payload: { kind: BuildableKind } }
   | { type: "demolish"; payload: { buildingId: string } }
   | { type: "toggle"; payload: { buildingId: string } }
   | { type: "marketBuy"; payload: { good: Good; amount: number } }

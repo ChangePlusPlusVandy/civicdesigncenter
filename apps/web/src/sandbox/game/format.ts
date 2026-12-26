@@ -1,5 +1,6 @@
 import {
   BUILDINGS,
+  type Bundle,
   EVENTS,
   GOALS,
   GOOD_INFO,
@@ -31,6 +32,14 @@ export function bundleName(key: string): string {
   return key === "coins" ? "Coins" : GOOD_INFO[key as Good].name;
 }
 
+// A reward or bundle as short text: "+10 🌾, +15 🪙".
+export function bundleText(bundle: Bundle): string {
+  return Object.entries(bundle)
+    .filter(([, amount]) => amount)
+    .map(([key, amount]) => `+${amount} ${bundleIcon(key)}`)
+    .join(", ");
+}
+
 export function happinessFace(value: number): string {
   if (value >= 75) return "😄";
   if (value >= 55) return "🙂";
@@ -52,11 +61,13 @@ export function describeEvent(
 ): { text: string; tone: Toast["tone"] } | null {
   const payload = event.payload as Record<string, unknown>;
   switch (event.type) {
-    case "goal.achieved":
+    case "goal.achieved": {
+      const reward = payload.reward ? bundleText(payload.reward as Bundle) : "";
       return {
-        text: `🏆 Goal reached: ${GOALS[payload.goal as GoalId].name}!`,
+        text: `🏆 Goal reached: ${GOALS[payload.goal as GoalId].name}!${reward ? ` Reward: ${reward}` : ""}`,
         tone: "good",
       };
+    }
     case "commons.collapsed":
       return {
         text: `⚠️ ${map.commonsNames[payload.commons as CommonsId]} is used up! Nothing can be taken until it grows back.`,
@@ -106,6 +117,8 @@ export function describeAction(
       return `built ${withArticle(building((payload.building as { kind: BuildingKind }).kind))}`;
     case "building.upgraded":
       return `upgraded ${building(payload.kind as BuildingKind)} to level ${String(payload.after)}`;
+    case "building.upgraded_all":
+      return `upgraded ${String(payload.count)} ${BUILDINGS[payload.kind as BuildingKind].plural}`;
     case "building.demolished":
       return `removed ${withArticle(building((payload.building as { kind: BuildingKind }).kind))}`;
     case "building.toggled":

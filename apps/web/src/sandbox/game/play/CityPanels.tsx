@@ -16,7 +16,13 @@ import {
 import { Check, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { COIN, describeAction, happinessFace, panel } from "../format";
+import {
+  bundleText,
+  COIN,
+  describeAction,
+  happinessFace,
+  panel,
+} from "../format";
 import { Meter, Section, Sparkline } from "../ui";
 import type { Run } from "./BuildPanel";
 
@@ -305,7 +311,10 @@ export function CityPanel({
                 )}
                 <span>
                   <span className="font-semibold">{GOALS[goal].name}</span> ·{" "}
-                  {GOALS[goal].hint}
+                  {GOALS[goal].hint}{" "}
+                  <span className="whitespace-nowrap text-xs font-semibold">
+                    Reward: {bundleText(GOALS[goal].reward)}
+                  </span>
                 </span>
               </li>
             );

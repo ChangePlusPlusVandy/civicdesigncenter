@@ -47,6 +47,7 @@ export interface RoomOptions {
 const CONTRIBUTION_KEYS: Record<string, keyof Contribution> = {
   build: "builds",
   upgrade: "upgrades",
+  upgradeAll: "upgrades",
   proposeTrade: "trades",
   acceptTrade: "trades",
   marketBuy: "market",

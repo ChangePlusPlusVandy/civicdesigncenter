@@ -24,6 +24,7 @@ import {
 } from "./content.ts";
 import {
   applyBundle,
+  buildCost,
   bundleIsEmpty,
   canAfford,
   closeOffer,
@@ -34,6 +35,7 @@ import {
   missing,
   placementProblem,
   round3,
+  upgradeAllPlan,
   upgradeCost,
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
@@ -176,6 +178,7 @@ const RUNNING: Phase[] = ["running"];
 const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
   build: RUNNING,
   upgrade: RUNNING,
+  upgradeAll: RUNNING,
   demolish: RUNNING,
   toggle: RUNNING,
   marketBuy: RUNNING,
@@ -235,6 +238,8 @@ export function reduce(
       return build(state, city, intent.payload);
     case "upgrade":
       return upgrade(state, city, intent.payload.buildingId);
+    case "upgradeAll":
+      return upgradeAll(state, city, intent.payload.kind);
     case "demolish":
       return demolish(state, city, intent.payload.buildingId);
     case "toggle":
@@ -296,7 +301,9 @@ function build(
     status: "ok",
     lastOutput: {},
   };
-  const paid = applyBundle(city, BUILDINGS[kind].cost, -1);
+  // Rising cost: priced by how many of this kind the city already has.
+  const cost = buildCost(city, kind);
+  const paid = applyBundle(city, cost, -1);
   const next = checkGoals({
     ...paid,
     buildings: [...paid.buildings, building],
@@ -305,7 +312,7 @@ function build(
     {
       type: "building.built",
       city: city.id,
-      payload: { building, cost: BUILDINGS[kind].cost },
+      payload: { building, cost },
     },
     ...next.events,
   ]);
@@ -348,6 +355,55 @@ function upgrade(state: IdleState, city: CityState, id: string): ReduceResult {
         before: building.level,
         after: upgraded.level,
         cost,
+      },
+    },
+    ...next.events,
+  ]);
+}
+
+// Raises every building of one kind the city can pay for by one level, in one
+// action, lowest level first (upgradeAllPlan). Logged once, with the count.
+function upgradeAll(
+  state: IdleState,
+  city: CityState,
+  kind: BuildableKind,
+): ReduceResult {
+  if (!BUILDABLE.includes(kind)) return fail("BAD_REQUEST", "Pick a building.");
+  const def = BUILDINGS[kind];
+  const owned = city.buildings.filter((b) => b.kind === kind);
+  if (!owned.length) return fail("NOT_FOUND", `You have no ${def.plural}.`);
+  const below = owned.filter((b) => b.level < MAX_LEVEL);
+  if (!below.length)
+    return fail("MAX_LEVEL", `All your ${def.plural} are at the top level.`);
+  const plan = upgradeAllPlan(city, kind);
+  if (!plan.buildings.length) {
+    const cheapest = upgradeCost(
+      kind,
+      Math.min(...below.map((b) => b.level)) + 1,
+    );
+    return fail("CANT_AFFORD", `You need more ${missing(city, cheapest)}.`);
+  }
+  const ids = new Set(plan.buildings.map((b) => b.id));
+  const paid = applyBundle(city, plan.cost, -1);
+  const next = checkGoals({
+    ...paid,
+    buildings: paid.buildings.map((b) =>
+      ids.has(b.id) ? { ...b, level: b.level + 1 } : b,
+    ),
+  });
+  return ok(withCity(state, next.city), [
+    {
+      type: "building.upgraded_all",
+      city: city.id,
+      payload: {
+        kind,
+        count: plan.buildings.length,
+        upgrades: plan.buildings.map((b) => ({
+          buildingId: b.id,
+          before: b.level,
+          after: b.level + 1,
+        })),
+        cost: plan.cost,
       },
     },
     ...next.events,

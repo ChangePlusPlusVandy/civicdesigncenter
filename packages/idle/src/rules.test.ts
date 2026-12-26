@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
-import { BUILDINGS, MARKET, START, TRADE } from "./content.ts";
+import { BUILDINGS, GOALS, MARKET, START, TRADE } from "./content.ts";
 import { mapOf, marketPrice, marketQuote, upgradeCost } from "./economy.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
@@ -351,7 +351,10 @@ describe("trades", () => {
     ).toBe("NOT_FOUND");
     state = apply(state, blue, { type: "acceptTrade", payload: { offerId } });
     expect(city(state).goods.wood).toBe(START.goods.wood - 5);
-    expect(city(state, "blue").coins).toBe(START.coins - 10);
+    // Both cities finish their first trade, which pays the Deal Maker
+    // reward.
+    const reward = GOALS["first-trade"].reward.coins ?? 0;
+    expect(city(state, "blue").coins).toBe(START.coins - 10 + reward);
     expect(city(state).goals).toContain("first-trade");
     expect(state.offers[0]?.status).toBe("accepted");
   });
