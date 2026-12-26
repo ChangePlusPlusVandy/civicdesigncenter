@@ -289,7 +289,9 @@ function Crane() {
 }
 
 // Scaffolding poles and boards around the part of the building that stands.
-function Scaffold({ height }: { height: number }) {
+// The poles are one unit tall and scaled to the height: a size that followed
+// it would add a cached geometry for every payment into the project.
+export function Scaffold({ height }: { height: number }) {
   const levels = Math.max(Math.ceil(height / 0.25), 1);
   const corners = [
     [-0.4, -0.38],
@@ -300,13 +302,13 @@ function Scaffold({ height }: { height: number }) {
   return (
     <group>
       {corners.map(([x, z]) => (
-        <Box
+        <group
           key={`${x},${z}`}
-          size={[0.025, height + 0.1, 0.025]}
           position={[x, 0, z]}
-          color={STEEL}
-          shadow={false}
-        />
+          scale={[1, height + 0.1, 1]}
+        >
+          <Box size={[0.025, 1, 0.025]} color={STEEL} shadow={false} />
+        </group>
       ))}
       {Array.from({ length: levels }, (_, i) => (
         <group key={i} position={[0, ((i + 1) * (height + 0.1)) / levels, 0]}>
