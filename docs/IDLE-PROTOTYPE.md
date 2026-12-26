@@ -736,7 +736,10 @@ taking turns between the two, and each stays for 20 ticks (40 seconds at
 - The schedule comes from the tick, so it is the same on every device and
   replays exactly. The server checks a tap (`tapMoment`) against the moment
   showing now; a late, repeated or made-up tap is refused with `NOT_FOUND`.
-  One tap per moment for the whole team.
+  One tap per moment for the whole team. Food from a moment stops at the
+  storage cap; a tap that would add nothing is refused with `STORAGE_FULL`
+  and the moment stays to tap until it goes. `moment.claimed` logs what was
+  really added.
 - A moment shows on the city's open land, as a small model with a bobbing
   marker, and as a button beside the map with the time left, so it works
   with a keyboard or screen reader. It is only in that city's players'

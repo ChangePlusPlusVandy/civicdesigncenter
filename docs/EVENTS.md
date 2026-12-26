@@ -336,7 +336,7 @@ added nothing.
 | `project.contributed`    | player          | A city pays into a civic project                | `projectId`, `owner` (city id, or null if shared), `given` (bundle)                              |
 | `project.completed`      | player          | The last of a civic project's price is paid     | `projectId`, `owner` (city id, or null if shared)                                                |
 | `land.unlocked`          | player, system  | A city's next field of land opens               | `field` (1 or 2), `reason` (`people` or `bought`), `cost` (coins; 0 if grown)                    |
-| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (bundle)                            |
+| `moment.claimed`         | player          | A student taps a moment on their city's map     | `kind` (`trade-cart`, `harvest-help`), `startTick`, `reward` (paid bundle)                       |
 | `research.started`       | player          | A city starts studying an idea                  | `researchId`, `cost` (coins), `doneTick`                                                         |
 | `research.completed`     | system          | A study's time is up and the idea is learned    | `researchId`                                                                                     |
 | `teacher.player_moved`   | teacher         | Teacher moves a student to another city         | `playerId`, `before`, `after` (city ids)                                                         |
@@ -369,7 +369,7 @@ here once.
 | `contribute`    | player  | `project.contributed`, and `project.completed` when it pays the end |
 | `research`      | player  | `research.started`                                                  |
 | `buyLand`       | player  | `land.unlocked` (`reason` `bought`)                                 |
-| `tapMoment`     | player  | `moment.claimed`                                                    |
+| `tapMoment`     | player  | `moment.claimed`; refused with `STORAGE_FULL` when it adds nothing  |
 | `start`         | teacher | `game.started`                                                      |
 | `pause`         | teacher | `phase.advanced`                                                    |
 | `resume`        | teacher | `phase.advanced`                                                    |
