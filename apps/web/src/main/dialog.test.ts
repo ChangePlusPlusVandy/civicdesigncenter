@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { openDialog } from "./dialog";
+import { backdropPress, openDialog } from "./dialog";
 
 function fakeDialog() {
   const dialog = {
@@ -42,5 +42,34 @@ describe("openDialog (REQ-106)", () => {
     dialog.open = false; // already closed, e.g. by the browser
     undo();
     expect(dialog.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("backdropPress", () => {
+  const dialog = {
+    getBoundingClientRect: () => ({
+      left: 100,
+      right: 300,
+      top: 50,
+      bottom: 250,
+    }),
+  };
+  const at = (clientX: number, clientY: number, target: unknown = dialog) => ({
+    target,
+    currentTarget: dialog,
+    clientX,
+    clientY,
+  });
+
+  it("is a click only when it began and ended outside the box", () => {
+    const press = backdropPress();
+    press.down(at(99, 150));
+    expect(press.click(at(200, 251))).toBe(true);
+    // The dialog's own padding.
+    press.down(at(100, 50));
+    expect(press.click(at(100, 50))).toBe(false);
+    // Text selected in a field, let go outside.
+    press.down(at(150, 100, {}));
+    expect(press.click(at(99, 100))).toBe(false);
   });
 });

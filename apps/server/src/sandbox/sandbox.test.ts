@@ -632,6 +632,87 @@ describe("sandbox over sockets", () => {
     );
   });
 
+  it("lets the teacher rename students and lock the game (REQ-109)", async () => {
+    const h = await start();
+    const { code, teacher, students, joined } = await classroom(h, [
+      "Ana",
+      "Ben",
+    ]);
+    const ana = students[0] as Client;
+    const anaId = joined[0]?.playerId ?? "";
+
+    expect(
+      await teacher.admin({
+        type: "renamePlayer",
+        playerId: anaId,
+        name: "Bo",
+      }),
+    ).toMatchObject({ ok: true });
+    await ana.waitFor((p) => p.me?.name === "Bo");
+    await teacher.waitFor((p) => p.roster?.[0]?.name === "Bo");
+    expect(
+      await teacher.admin({
+        type: "renamePlayer",
+        playerId: anaId,
+        name: "Fuck",
+      }),
+    ).toMatchObject({ ok: false, code: "BAD_NAME" });
+    expect(
+      await ana.admin({ type: "renamePlayer", playerId: anaId, name: "Cy" }),
+    ).toMatchObject({ ok: false, code: "FORBIDDEN" });
+    // A name the server can't store is refused as malformed (ARCH-081).
+    expect(
+      await teacher.admin({
+        type: "renamePlayer",
+        playerId: anaId,
+        name: "x".repeat(100),
+      }),
+    ).toMatchObject({ ok: false, code: "BAD_REQUEST" });
+
+    expect(
+      await teacher.act({ type: "lockRoom", payload: { locked: true } }),
+    ).toMatchObject({ ok: true });
+    await ana.waitFor((p) => p.locked);
+    const refused = await post<{ error: string }>(h, `/games/${code}/join`, {
+      name: "Dee",
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toBe("ROOM_LOCKED");
+    // A student already in the game reconnects with their token.
+    ana.socket.disconnect();
+    const back = await connect(h, { code, token: joined[0]?.token ?? "" });
+    expect(back.state.me?.name).toBe("Bo");
+
+    await teacher.act({ type: "lockRoom", payload: { locked: false } });
+    const dee = await post<JoinResponse>(h, `/games/${code}/join`, {
+      name: "Dee",
+    });
+    expect(dee.status).toBe(201);
+  });
+
+  it("refuses a profane name over HTTP and logs it without the name", async () => {
+    const h = await start();
+    const created = await post<CreateGameResponse>(h, "/games", {});
+    const { code } = created.body;
+    const res = await post<{ error: string; message: string }>(
+      h,
+      `/games/${code}/join`,
+      { name: "Sh1t" },
+    );
+    expect(res).toEqual({
+      status: 400,
+      body: { error: "BAD_NAME", message: "Please pick another name." },
+    });
+    const room = h.sandbox.get(code);
+    expect(room?.log.at(-1)).toMatchObject({
+      type: "player.joined",
+      outcome: "rejected",
+      errorCode: "BAD_NAME",
+      payload: {},
+    });
+    expect(JSON.stringify(room?.log)).not.toMatch(/sh1t/i);
+  });
+
   it("shows teammates who did what, keeps names out of the log", async () => {
     const h = await start();
     // Two cities, four students: Ana and Cy share one city, Ben and Dee the other.
@@ -663,7 +744,10 @@ describe("sandbox over sockets", () => {
       cy.events.some((e) => e.type === "market.sold" && e.actorName === "Ana"),
     );
     const team = await cy.waitFor(
-      (p) => p.team?.find((m) => m.name === "Ana")?.contribution?.market === 1,
+      // The sale and the answer can arrive in two updates.
+      (p) =>
+        p.team?.find((m) => m.name === "Ana")?.contribution?.market === 1 &&
+        p.reflections.length > 0,
     );
     expect(team.team?.map((m) => m.name).sort()).toEqual(["Ana", "Cy"]);
     expect(team.reflections[0]).toMatchObject({

@@ -24,7 +24,7 @@
     "bots": "npm run bots -w apps/server --",
     "load-test": "npm run load-test -w apps/server --",
     "test:e2e": "playwright test",
-    "test:e2e:devices": "E2E_DEVICES=1 playwright test devices.spec.ts live-resize.spec.ts"
+    "test:e2e:devices": "E2E_DEVICES=1 playwright test devices.spec.ts live-resize.spec.ts sandbox-devices.spec.ts sandbox-resize.spec.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

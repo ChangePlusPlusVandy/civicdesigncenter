@@ -53,6 +53,8 @@ export async function* exportCsv(
           "market_deals",
           "votes",
           "reflections",
+          "policy_changes",
+          "civic_actions",
         ],
         roster.map((player) => [
           player.name,
@@ -63,6 +65,8 @@ export async function* exportCsv(
           player.contribution?.market,
           player.contribution?.votes,
           player.contribution?.reflections,
+          player.contribution?.policies,
+          player.contribution?.civic,
         ]),
       );
       return;

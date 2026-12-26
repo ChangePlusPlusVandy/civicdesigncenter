@@ -72,8 +72,11 @@ export function QuickStart({
                 aria-label={step.optional ? "Optional" : "To do"}
               />
             )}
+            {/* min-w-0 and anywhere-wrapping let the long join address
+                break, so the guide never widens the page (iPad mini). */}
             <span
               className={cn(
+                "min-w-0 [overflow-wrap:anywhere]",
                 step.done && "line-through decoration-muted-foreground/40",
               )}
             >

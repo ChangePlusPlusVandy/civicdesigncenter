@@ -38,7 +38,8 @@ This prototype keeps the commons lesson and changes the rest:
   "−6 Pollution", never a formula.
 - **Teacher-run seasons.** A season ends with a **Town Meeting**: each city
   votes on rules (River Protection, Clean Air Act, Forest Reserve, Shared Park
-  Fund, Free Trade), and passed rules change the game for everyone. Ending
+  Fund, Free Trade, Industry Limits), and passed rules change the game for
+  everyone. Ending
   the game during a meeting closes it without a result.
 - **Trades between cities.** A city offers a swap to another, which accepts
   or declines; an open offer expires after 90 ticks. The game keeps every
@@ -71,6 +72,28 @@ a river shared by 3+ cities, someone without woods, reachable deposits), and
 the balance simulation runs on each map. Adding a city means adding a map
 spec in `packages/idle/src/map.ts`.
 
+**Terrain.** The 3D ground is shaped by seeded simplex noise
+(`apps/web/src/world/noise.ts`, `terrainField.ts`), seeded from the map id,
+so every device draws the same landscape. The terrain never changes a
+cell:
+
+| Rule           | Value                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flat ground    | Every plot and the skyline sit at the tile tops (y = 0), so buildings and fences stand where they did.                                       |
+| Water and land | Every water cell's centre lies under the water's surface and every land cell's centre above it; shorelines wander under half a cell.         |
+| Relief         | Hills rise at most 0.11 world units, highest in the woods, and dip at most 0.09 (0.15 at the island's rim).                                  |
+| Plot tiles     | Each plot tile is one even shade, light and dark in turn like a chessboard, so students can count them.                                      |
+| Markers        | The hover highlight and the selection frame sit above the highest ground on their cell, so no hill hides part of them.                       |
+| Decoration     | Grass tufts, shrubs and stones (`terrainScatter.ts`) grow only on grass and woods; woods get no extra trees and plots only tufts.            |
+| Built cells    | Tufts grow on a plot cell only while the scene knows it holds no building. Any cell clears when a building or a project's site stands on it. |
+| Caps           | 520 tufts, 90 shrubs, 60 stones; 220, 36 and 28 in the low render tier.                                                                      |
+| Water          | Ripples move on the GPU at a frame-rate-independent pace and hold still with reduced motion.                                                 |
+| Picking        | A tap selects the cell drawn under it, picked on the flat tile-top plane (the water's surface for water cells).                              |
+
+`terrainField.test.ts` checks the flat ground, water and land, decoration and built-cell rules on every map. Each kind of
+decoration is one instanced draw call, and the ground is one mesh built
+once per map.
+
 ## Each student's experience
 
 - **An arrival shot.** The map opens on the whole region, turned a little,
@@ -87,13 +110,60 @@ spec in `packages/idle/src/map.ts`.
   light; the next are bright, golden and cool, and round again, fading over
   about 2.5 s when a season starts (at once with reduced motion). It's a
   mood only: the game has no weather.
+- **Day and night.** The light follows a slow day and night from the game's
+  day counter: one cycle every 75 days (2.5 minutes at ×1), so about two a
+  season, and every device on the same day shows the same light. By day the
+  sun swings about 25° east to west; at night the light turns to a soft
+  moonlight that keeps every tile and label readable. Lit windows glow
+  brighter as it gets dark. With
+  reduced motion the map stays in daylight.
+- **Weather for surprise events.** A drought warms the light and the haze
+  while it lasts. A flood brings rain and a greyer, dimmer light for about
+  14 s. A page opened more than 5 days after a flood shows none. These are looks only and change no rule. With reduced motion no
+  rain falls.
+- **A small shake for upgrades.** When the student's city finishes an
+  upgrade, the view gives a short shake that fades in about 0.6 s (not with
+  reduced motion).
 - **A first-day tutorial**: six hands-on steps (their land, supplies, build a
   farm, build houses, the City tab, sharing the river). Action steps finish
-  when the city really does them, the control to use pulses, and it can be
-  skipped.
+  when the city really does them, the control to use pulses (with reduced
+  motion it keeps a still ring), and it can be skipped. While a step points
+  at the Build list or the tabs, building something keeps the panel on the
+  Build list instead of opening the new building's details, so the next
+  step's control is in view.
 - **Buildings land with a puff of dust.** A new building pops up with a
   ring of dust that spreads out and fades in under a second (not with
   reduced motion).
+- **"Where does it come from?"** Every number in the city strip (coins,
+  goods, people, happiness, pollution) is a button. Tapping it, or pressing
+  Enter or Space on it, opens a small panel under the strip with what adds to
+  it and what takes from it each day: buildings grouped by kind with counts,
+  their terrain bonus and any passed rule or event in the rules' own words,
+  buildings that aren't working and why, food eaten, taxes, what clears
+  pollution and the runoff farms send into the river, every happiness reason,
+  and how soon someone moves in or leaves. Escape, the close button or a tap
+  outside closes it; it works by touch, keyboard and screen reader, and fits
+  beside the side panel on a 768 px wide iPad. Its numbers come from
+  `forecastDay` in `packages/idle/src/tick.ts`, which runs the tick's own
+  code for every city in the tick's order, so they always add up to what the
+  next day really does (`forecast.test.ts` checks this on every map). The
+  strip's small per-day numbers are the same forecast, so a new building
+  counts at once and a full store shows no gain. Every other change is named
+  too, with how many of a group it touches when not all: diminishing returns
+  and neighbors ("Less output: you have many farms: −15% (2 of 5)",
+  "Farm next door shares tools: +10%"), the city's own policies (a
+  tax rate on the taxes line, each policy's daily cost as its own line, and
+  their output, pollution and catch changes), a finished Library, research,
+  a goal reward paid that day, the Transit Line's faster clearing and the
+  Water Treatment Plant's stopped runoff. Homes-and-parks coverage, the
+  Monument, Public Health and policy happiness are happiness reasons. Land
+  holds no coins or goods, so it has no line. `forecast.test.ts` also checks
+  the sums with all of these on at once, and `breakdown.test.ts` checks the
+  lines on screen in 320 cities with every policy and building kind. A day
+  that pays a goal reward is labelled "Next day" instead of "Each day". Food
+  in the strip also counts what people need and don't get, so a hungry city
+  shows a loss while its store is empty. The City tab's happiness reasons
+  are the forecast's too.
 - **An advisor** suggests the single most useful next step ("Start with food:
   a Farm feeds your people"), with a button that does it. Problems come first
   (hunger, full homes, no workers, pollution, a used-up river); ideas can be
@@ -101,11 +171,12 @@ spec in `packages/idle/src/map.ts`.
 - **A town garden.** The town hall grows 0.5 food a day, so a new city feeds
   its first people while students learn, but it needs farms to grow.
 - **Your team.** Who shares your city, what each person has done (built,
-  upgraded, traded, used the market, voted, reflected), and a feed like "Ana
-  built a Farm". Names reach only teammates and the teacher: other cities
-  and the projector see no names, and an event about a city carries a name
-  only when the student who caused it is on that city. The research log
-  stays pseudonymous.
+  upgraded, traded, used the market, voted, reflected, changed policies, paid into civic
+  projects or research, opened land, tapped a moment), and a feed like "Ana built a Farm". Names reach only teammates and the
+  teacher: other cities and the projector see no names, and an event about a
+  city carries a name only when the student who caused it is on that city.
+  Other cities get the event without the student's id either. The research
+  log stays pseudonymous.
 - **Trends.** Sparklines for people, happiness, pollution and region health.
 - **Reflection.** Each season report asks one question (for example "Did your
   city's choices help or hurt the other cities?"). Answers go to the teacher
@@ -114,12 +185,268 @@ spec in `packages/idle/src/map.ts`.
 - **Sound and celebration.** Small synthesized sounds (no files) for builds,
   coins, trades, goals and meetings, quiet by default with a mute button;
   confetti for goals and accepted trades.
+- **One building per choice.** After a student picks a spot, the list says
+  "Building…" and more taps do nothing until the server answers, so a slow
+  connection never builds, or charges for, a second one.
 - **Keyboard.** The 3D map takes pointer input; Q and E turn it and Escape
   cancels. The Build tab's spot picker is the keyboard path for placing a
   building (REQ-106): one button per spot on the city's plot, and a spot that
-  can't take the building is disabled with the reason in its label. Keyboard
-  users MUST also be able to open an existing building's details (upgrade,
-  start or stop, demolish) from the panels. Planned (#159).
+  can't take the building gives the reason in its label. Placing a building
+  from the panel opens its details with focus on their title; closing them
+  moves focus to the building's row in **Your buildings**, or to the list's
+  heading if the building is gone. Below the building list,
+  **Your buildings** is the keyboard path to an existing building: one row
+  per building with its name, level, state (working, stopped, needs workers)
+  and spot. The list is one Tab stop; the arrow keys
+  move between rows and Home and End jump to the ends. A focused row outlines
+  its building on the map. A row opens the same details as tapping the
+  building (upgrade, start or stop, remove) and moves focus to their title;
+  closing them returns focus to the row, or to the row now in its place if the
+  building was removed. Following an advisor tip or opening another tab from
+  the details doesn't return focus to the row. Rows are at least 44 px tall.
+
+### Life on the map
+
+The map's life is drawn from the projection only; it adds no rules and
+changes no numbers (`apps/web/src/world/WorldLife.tsx`).
+
+| What                    | Follows                                 | Mapping                                                                                                                                                             |
+| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Citizens in the streets | A city's population                     | One walker per 3 people, rounded up, at most 12 per city (5 on low-end devices).                                                                                    |
+| Where citizens go       | A city's buildings and their status     | Each walker has a home (Houses or the Town Hall) and a job (a workplace that ran on the last tick), and walks home → work → home, sometimes via a Park or the hall. |
+| Goods carts             | Each building's output on the last tick | A cart in the colour of its main good goes to the Town Hall every 7 s ÷ goods made, between 3 s and 20 s; at most 6 carts per city (3 on low-end devices).          |
+| Worn footpaths          | A city's buildings                      | Street segments on the shortest walks between every pair of visited buildings darken; segments used by under a quarter of the busiest one's walks show none.        |
+| Birds over each woods   | The woods' health                       | 18 birds at 100 % health (4 on low-end devices), in proportion below that, none once it has collapsed.                                                              |
+
+- **Streets.** Citizens and carts walk on a half-tile lattice over their
+  plot: tile edges and corners are streets, an empty tile's centre is open
+  ground, and a tile with a building, river or woods is not walkable. The
+  plot's outer edge, where the fence is, is left out (`paths.ts`).
+- **Low-end devices** are those that draw the map in the low tier (see "How
+  the map draws"), including a device that drops to it.
+- **Reduced motion.** No birds or carts; citizens stand still at their
+  homes. Worn footpaths still show.
+- **Delta time.** Every movement is scaled by the frame's duration, so it
+  runs at the same speed at any frame rate; a frame longer than 0.1 s counts
+  as 0.1 s.
+
+### The sound of the place
+
+The student map and the projector play a quiet synthesized soundscape (no
+audio files) under the sound effects (`apps/web/src/world/ambience.ts`).
+
+- It starts only after a tap, click or key press on the page, follows the
+  page's mute button and the device's stored mute, and pauses while the tab
+  is hidden. The projector has its own mute button, which also mutes its
+  stings.
+- Each sound is placed on the map and pans and fades with the camera: full
+  volume at the centre of the view, a third at its edge.
+- Zoomed in (a view under 8 tiles wide), the near sounds play: water by the
+  river, birds over each woods (in proportion to its health) and over
+  parks, machinery at Clay Pits, Copper Mines and Lumber Camps that ran on
+  the last tick, and hammering for 10 s where a building was just put up.
+  Zoomed out (a view over 24 tiles wide), they fade to a fifth and wind and
+  a low hum of the towns take over; the hum grows with everyone on the map,
+  full at 100 people. Between the two, they cross-fade.
+- **Music bed.** A soft pad follows the viewer's city on the student map and
+  the average of all cities on the projector:
+
+  | Population | Voices              |
+  | ---------- | ------------------- |
+  | 0–7        | Drone and fifth     |
+  | 8–14       | Adds a third        |
+  | 15–24      | Adds an octave      |
+  | 25 or more | Adds a high shimmer |
+
+  Below the happiness people need to move in (`GROWTH_MIN_HAPPINESS`), the
+  third turns minor. The pad's filter opens as the population grows, fully
+  open at 30.
+
+## How the map draws
+
+The map picks a render tier when it opens, from what the browser reports
+(`world/quality.ts`):
+
+| Tier   | Who gets it                                                                                                                                                                                  | Looks                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Low    | A weak graphics chip (drawing on the CPU, or the chips in ARM Chromebooks and Android tablets), 4 cores or fewer, 4 GB or less, a screen under 800 CSS px on its short side, or save-data on | Pixel ratio 1, 1024 px soft shadows, no post-processing                                |
+| Medium | Everything else, and a device that reports nothing                                                                                                                                           | Pixel ratio up to 1.25, 2048 px shadows, ambient occlusion, vignette                   |
+| High   | A graphics card known to be strong (NVIDIA, Radeon RX or Pro, Apple M chips), with 8 cores or more and 8 GB (if reported), under 3× density                                                  | Pixel ratio up to 2, 4096 px shadows, finer ambient occlusion, bloom on glowing things |
+
+- Every tier uses ACES filmic tone mapping, a sky-and-ground light with a
+  weak bounce light for soft fill, and a distance haze that fades the far
+  edge into the sky colour. The haze and the colour behind the map follow
+  the season, the time of day and the weather.
+- Medium and high download the post-processing code (about 93 KB gzipped)
+  only when the map opens; low never does. If that download fails, the map
+  draws without it. The haze and background look the same with and without
+  post-processing. The map never uses chromatic
+  aberration, motion blur or depth of field, which blur small text and
+  tiles on a projector.
+- **iPads.** Safari names an iPad's graphics only "Apple GPU" and reports no
+  memory, so a full-size iPad (810 CSS px or more) gets medium at pixel
+  ratio 1.25; an iPad mini (744 px), or one that reports 4 cores, gets low.
+- The join page's background map always draws in the low tier. Its clouds
+  cast no shadow, so its shadows are drawn once.
+- If the map can't draw 22 frames a second after the first 5 s, it drops
+  one tier at a time (high to medium to low). Time with the page hidden or
+  the map off screen doesn't count. With reduced motion, where the map draws
+  only on changes, it draws non-stop for about 3 s after settling and after
+  each drop to measure. The browser tab remembers the lower tier, so the next
+  map starts there.
+- **Ambient redraws are capped.** With motion allowed, the map draws 30
+  frames a second while only its ambient life moves (birds, walkers, carts,
+  smoke, water, the light), and every frame during a camera shot, drag,
+  pinch or shake. With reduced motion it draws only when something changes.
+  Measured on the play page at 810×1080, pixel ratio 2, in headless
+  Chromium: with the GPU (high tier) frames drawn went from 60 to 30 a
+  second, with the main thread busy 12% of the time instead of 14%; with
+  software WebGL (stepped down to low), the main thread went from always
+  busy to 82% busy, and page responsiveness from 30 to 43 animation frames
+  a second.
+- `?quality=low`, `?quality=medium` or `?quality=high` in the address forces
+  a starting tier, to test a device's look or to lighten a slow projector.
+- Camera moves, the light's fades and the shake use the frame time, so they
+  take the same time at any frame rate.
+
+## The Town Crier
+
+A local news feed, written by the game from what just happened
+(`packages/idle/src/news.ts`). Each story is a short headline, one or two
+sentences on why it happened, and sometimes a resident's reaction, such as:
+
+> **Germantown fishers say the Cumberland River smells worse this week**
+> Smoke from riverside towns drifts into the water, most of all from The
+> Gulch (pollution 14). Dirty water makes fish grow back more slowly.
+
+- **What makes the news.** The game starting; Town Meeting results with the
+  tally; drought, festival and flood; the river or a woods collapsing or
+  recovering; fish, trees or animals falling under 50% and 25% of what the
+  commons holds, or back over 50%; region health falling under 50% or 25%,
+  or back over 50%; the river's pollution passing 10 or 20, or falling under
+  5; a city's pollution passing 10 or 20, or falling under 5; a city's
+  happiness falling under 40; goals; a fishing dock, lumber camp or hunting
+  lodge being built (with how much everyone now takes from that commons
+  against the most it can regrow) and copper mines; a city stopping one of
+  those to rest the commons; a city's 3rd, 5th and 10th trade; a civic
+  project finishing (with what it does); a city starting a research idea
+  (with its path and trade-off); and a city turning one of its own policies
+  on or off. Projects, research and city policies are public: every
+  audience's projection shows them.
+- **True, with the cause.** Every number in a story is read from the game
+  at that moment: how many docks are fishing, how many fish a day they take,
+  how many the river can regrow at best under the rules in force, which
+  buildings make a city's smoke (a building without workers counts for
+  nothing), the biggest reason a city is unhappy. A story whose real cause
+  can't be told publicly isn't written: a city unhappy mostly from hunger
+  gets no story, since that would tell other cities what it holds.
+- **Public facts only, no names.** Stories use only what the projector may
+  show: city names, buildings, people, happiness, pollution, the river and
+  woods, events and meeting results. Never coins, goods, trade offers or a
+  trade partner, and never students' names. Residents are quoted by role
+  ("a Germantown fisher"), never by name. Every audience gets the same feed
+  in its projection.
+- **Varied, and the same on every replay.** Each kind of story has a few
+  wordings; which one runs is picked by a hash of the day and the story,
+  never by chance, so a replayed game writes the same feed.
+- **Limited.** At most 3 stories per action or tick (the most important
+  first: meetings, then the game starting, events, collapses, region health,
+  projects, goals, the commons, the river, pollution, happiness, research,
+  city policies, resting, building, trades). The same story waits 90 days
+  before it can run again, even once it has dropped off the feed: the game
+  keeps the newest 30 stories and, apart from them, the day each story last
+  ran until its wait is over (`newsKeys`). A city policy switched again in
+  that time changes its story in place, so the feed says what is true now.
+- **On screen.** Students see a one-line strip at the bottom of the map
+  with the newest headline; tapping it opens the 6 newest stories. The
+  projector shows a large ticker that steps through the 5 newest stories
+  every 8 s, with a pause button, until the game ends. Each screen is sent
+  the 6 newest. With reduced motion nothing moves: the
+  strip only changes text, and the projector shows a still list of the 3
+  newest, or only the newest on an upright screen or a narrow map. Screen readers hear new stories through a polite live region, at
+  most one every 15 s (the newest, if several arrived), and not the backlog
+  when the page opens. On a student's screen a story that comes with a toast
+  isn't read out again.
+- Stories aren't logged: they are written from events that are logged and
+  from the state, and kept in the game state.
+
+## City policies
+
+Besides the Town Meeting's class-wide rules, each city's team can pull its
+own levers in the City tab, below the happiness reasons (`packages/idle/src/policies.ts`, numbers in
+`CITY_POLICY_NUMBERS`). Each is a toggle that any student on the city can
+flip while the game runs.
+
+| Policy            | Effect                                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Renewable subsidy | Clay pits and copper mines make 40% less pollution. Costs 0.25 coins a day for each clay pit or copper mine that is switched on, even one with no workers |
+| Quiet nights      | +5 happiness. Clay pits and copper mines make 40% less                                                                                                    |
+| Fishing limits    | The city's fishing docks catch 50% less food and take 50% fewer fish from the river                                                                       |
+| Low taxes         | Taxes bring in 40% fewer coins. +6 happiness                                                                                                              |
+| High taxes        | Taxes bring in 40% more coins. −8 happiness                                                                                                               |
+
+- **Named effects.** Every effect is a named part, never a hidden formula:
+  happiness lists "Quiet nights +5", "Low taxes +6" or "High taxes −8"
+  beside its other reasons, and the coins-per-day line includes the tax
+  change and the subsidy's cost.
+- **Low and high taxes** can't both be on: turning one on turns the other
+  off.
+- **The subsidy has to be paid.** On a day the city has fewer coins than
+  the bill, it isn't charged and does nothing. The City tab shows today's
+  cost, what it would cost while it is off, or that the city can't pay.
+- **Some policies are free in some cities.** Quiet nights costs nothing in a
+  city with no clay pit or copper mine, and Fishing limits do nothing in one
+  with no fishing dock.
+- **Town Meeting rules come first.** Where a passed class rule changes the
+  same thing on the same buildings as a city policy, the class rule applies
+  and that part of the city policy does nothing. A city policy never stacks
+  with, weakens or undoes a class rule:
+  - River Protection covers Fishing limits completely.
+  - The Clean Air Act covers the Renewable subsidy completely, and the
+    subsidy costs nothing while it is covered.
+  - The Clean Air Act covers Quiet nights' output cut, but Quiet nights
+    still adds its happiness. The Act cuts output less (25%, not 40%), so
+    pits and mines in a city with Quiet nights make more once it passes.
+  - Taxes overlap no class rule.
+
+  The City tab says when a policy is covered, and by which rule.
+
+- **Public.** Every city's policies are in its public face, so other cities
+  and the projector see them. The projector lists them under each city.
+- **Logged.** Each change is a `setCityPolicy` intent and a
+  `city.policy_changed` event (EVENTS §7.3). When turning on one tax policy
+  turns off the other, each change is its own event. Turning on a policy
+  that is already on, or off one that is off, is refused with `ALREADY_DONE`,
+  which the student sees as a note, not an error. Changes count in the
+  student's activity ("Your team", the roster and `activity.csv`). Teammates
+  see "turned
+  on Fishing limits" in the team feed.
+
+**Balance.** `simulate.test.ts` plays games with every city using the same
+policy, with every other system on (rising costs, land, research, civic
+projects). Sharing classes play 300 ticks, before the bots start paying
+their spare coins into civic projects, which would hide what a policy does
+to coins. Coins are those at the end; happiness, pollution and score are
+averages over the game, because a single tick depends on whether a city has
+just built a park:
+
+- Fishing limits keep a greedy class's river going until tick 224 instead
+  of 41 on The Valley, and 384 instead of 85 on Nashville (the test asks for
+  2.5 times as long).
+- A renewable subsidy brings a sharing class's average pollution from 1.8 to
+  1.3 and the river's pollution from 7.1 to 6.0 on The Valley (2.7 to 2.0
+  and 8.0 to 5.9 on Nashville), for 22% to 27% fewer coins and a score 15%
+  to 17% lower (the test asks for at least 80% of the plain score).
+- High taxes end with 2.9 (The Valley) and 2.6 (Nashville) times the coins
+  of low taxes, and average 5.8 and 5.2 less happiness (the test asks for
+  more than 5). The policies differ by 14, but a city with more coins builds
+  more parks.
+- Quiet nights make sharing cities 5 happier. The bots use few mines, so the
+  output cut barely costs them. A city that depends on copper would pay more.
+
+Before the sandbox's other systems were joined, the same checks ran over
+450 ticks and found 10% fewer coins for the subsidy, and 14 to 16 happiness
+between the tax policies; those thresholds were 85% and 10.
 
 ## For the teacher
 
@@ -137,18 +464,169 @@ spec in `packages/idle/src/map.ts`.
   the finale (the finale's only if the game ended while it was open). Student
   devices stay quiet for these, so 30 tablets don't all play at once.
   Browsers allow sound only after a click on the page, so click the projector
-  once at the start.
+  once at the start. The projector's mute button silences the stings and its
+  soundscape.
 - **A finale.** When the game ends, the projector's camera pulls back over the
   whole region and orbits slowly, and a closing card shows how many seasons
   the class played and who led each leaderboard (every city tied for first is
   named; a board where nobody scored, such as no trades at all, is left out).
   With reduced motion the camera and card stay still.
+- **Roster controls.** Beside each student's name the teacher can move them
+  to another city, rename them or remove them, and a **Lock game** button
+  stops anyone new joining (403 `ROOM_LOCKED`: the student is told the
+  teacher locked the game; ARCH-100). Students already in a locked game can
+  still reconnect. Renaming opens a dialog with the current name; a new name
+  follows the same rules as a name typed to join, and the server's reason
+  for refusing one shows under the field. A finished game can't be locked
+  or unlocked.
 - **Class data downloads**: student activity and reflections (with
   names, for the teacher's own records), city trends, the event log
   (pseudonymous, for research), or everything as JSON. The event log keeps
   each reflection's text (EVT-008), and the JSON download holds the roster,
   with names, beside the log. CSVs defuse text a spreadsheet would run as a
   formula.
+
+## How the map shows the city
+
+The map draws each city's numbers, so students can see what their choices did
+and find the number behind it in the panels. Every cue reads only numbers the
+rules already compute; `apps/web/src/world/storyCues.ts` holds each mapping
+and its thresholds, and `storyCues.test.ts` checks them.
+
+| What the map shows                                                                   | Number behind it                       | When                                                                      |
+| ------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------- |
+| Smoke from a kiln, mine or lumber camp                                               | The building runs with its workers     | Status `ok`; none when stopped or short of workers                        |
+| Bigger, darker, taller industry smoke; smog clouds and a grey-brown haze on the city | Pollution                              | Above 8 (the advisor's warning), thickest at 40 (the −40 happiness cap)   |
+| Soot darkening walls and roofs                                                       | Pollution                              | Half above 8, full from 24                                                |
+| Chimney smoke from homes                                                             | People                                 | One chimney per occupied cottage; homes fill in the order they were built |
+| Washing hung out beside houses                                                       | People against homes ("Crowded homes") | People ≥ homes                                                            |
+| Lit windows                                                                          | Happiness                              | A share of occupied homes' windows equal to happiness ÷ 100               |
+| Greyer colours                                                                       | Happiness                              | Half below 40 (people stop moving in), full below 25 (🙁)                 |
+| Boarded-up windows on about half the dark ones                                       | Happiness                              | Below 25                                                                  |
+| Flower boxes, door awnings and café tables on the square                             | Happiness and pollution                | Happiness ≥ 75 (😄) and pollution 8 or less                               |
+| Timber-framed cottages, then brick, then stone with wide glass and metal roofs       | A home's level (its ★)                 | Levels 1, 2 and 3                                                         |
+| A `💨` mark on a building's badge                                                    | The building makes pollution and runs  | Clay pits and copper mines with status `ok`                               |
+
+- **A hint by the city's name.** A student's own city shows at most one line
+  above its name tag, naming the number behind its most pressing cue, such as
+  "💨 Smog and soot: high pollution" or "🧺 Washing out: homes are full".
+  Pollution comes first, then happiness, then full homes. Other cities show
+  no hint, and the teacher console and the projector show none, so labels
+  don't cover the map.
+- **Where a student can build stays clear.** While placing, the green and red
+  cells and the dots on them are drawn over the haze and take no colour from
+  the light or weather. The red is also darker than the green, for students
+  who can't tell the two hues apart. The haze ends at the map's edge.
+- **Windows in the season's light.** Lit windows glow brighter in the golden
+  and cool seasons and fade with the light over about 2.4 s (at once with
+  reduced motion). At night they glow brighter still.
+- **Looks, not rules.** Each building gets one of 4 small colour variants from
+  its ID, so every device draws the same city. Materials have a roughness and
+  metalness per surface (plaster, brick, tile, wood, glass, metal), and the
+  style stays low-poly. A home is drawn in two draw calls at most (its
+  walls and roofs, and its lit windows), so a map full of homes stays fast.
+- **Reduced motion and weak devices.** With reduced motion the smoke and smog
+  hold still. Each city draws its smoke in one instanced mesh of at most 56
+  puffs (24 in the low render tier) plus at most 8 smog clouds
+  (4 on those devices).
+
+## Growing a city
+
+These rules make a city's growth slow down as it gets big, so students
+mix building kinds instead of filling their land with one. All numbers are
+in `packages/idle/src/content.ts`.
+
+- **Each copy costs more (rising cost).** A city's next building of a kind
+  costs the list price × 1.15 for every building of that kind it already
+  has, each amount rounded up. A first farm costs 20 coins and 5 wood, a
+  second 23 and 6, a third 27 and 7. Removing one brings the price back
+  down. The Build tab shows what the next one costs and says "You have 2.
+  Each new one costs 15% more." Upgrades keep their usual cost.
+- **Too many of one kind make less (diminishing returns).** A city's 4th,
+  5th and 6th working building of one kind make 85% of the usual goods; the
+  7th and later make 70%. Buildings are counted in build order, and only
+  those switched on count. Only goods are cut: what a building takes from
+  the river or woods and the pollution it makes stay the same, so a city
+  with too many docks or camps empties the commons just as fast. Homes,
+  parks and the Town Hall don't slow down. The building's info says why,
+  for example "Less output: you have many farms (this is your 4th): −15%",
+  and the Build tab warns before the next one would make less, counting the
+  same way.
+- **Goals pay a reward (milestone rewards).** Reaching a goal pays its
+  reward once, added like income (goods only up to storage). The City tab's
+  goal list shows the full reward. The goal toast and `goal.achieved` give
+  what was added, and the toast says when storage was full.
+
+  | Goal           | Reward           |
+  | -------------- | ---------------- |
+  | First Harvest  | 10 food          |
+  | Growing Town   | 15 wood, 10 clay |
+  | Bustling City  | 5 copper         |
+  | Green Space    | 15 coins         |
+  | Master Builder | 40 coins         |
+  | Deal Maker     | 20 coins         |
+  | Joyful City    | 30 coins         |
+  | Clean Machine  | 3 copper         |
+
+- **Upgrade all.** When two or more of a city's buildings of one kind are
+  below level 3, the building's info offers "Upgrade all farms" with the
+  total cost. It raises every one the city can pay for by one level, lowest
+  level first and then oldest first, as one action, logged once as
+  `building.upgraded_all` with the count (EVENTS §7.3). The intent lists the
+  buildings and the levels the student saw, and only those still at that
+  level go up, so two teammates pressing it together pay once. The second is
+  told a teammate just did it (`ALREADY_DONE`). It is refused with
+  `NOT_FOUND` when the city has none of that kind, `MAX_LEVEL` when all are
+  at level 3, and `CANT_AFFORD` when it can't pay for even one.
+
+## Where you build
+
+Where a building goes matters, so students learn zoning: keep homes near
+parks and away from pits and mines, and put farms and industry together.
+The rules are in `packages/idle/src/zoning.ts` and the numbers in
+`content.ts`. Only a city's own buildings count.
+
+- **Next door (adjacency).** Two buildings are next door when they share a
+  side (the four cells up, down, left and right, as LC2 counts neighbors for
+  the river and woods). Each rule counts at most 2 neighbors:
+
+  | Building                | Next to                 | Effect, per neighbor              |
+  | ----------------------- | ----------------------- | --------------------------------- |
+  | Houses                  | Park                    | +2 happiness for the city         |
+  | Houses                  | Clay Pit or Copper Mine | −3 happiness for the city         |
+  | Farm                    | Farm                    | +10% food from that farm          |
+  | Clay Pit or Copper Mine | Clay Pit or Copper Mine | −10% pollution from that building |
+
+  Happiness from homes' neighbors shows as "Homes next to parks" and "Homes
+  next to pits and mines" and is capped at +10 and −10. Food and pollution
+  changes are named effects on the building; they multiply with its level,
+  passed policies and diminishing returns. In a block of farms the two
+  together leave the 4th to 6th farm at up to 102% of the usual food and the
+  7th and later at up to 84%. A paused building still counts as a neighbor,
+  for good and for bad.
+
+- **A park nearby (coverage).** A park looks after the homes within 2 steps
+  of it, counting along rows and columns (a diamond). Each house with no
+  park in reach costs the city 2 happiness, down to −10 ("Homes with no park
+  nearby"). Less happiness means less tax, so uncovered homes pay less. The
+  game adds no new building for this: parks are the service building.
+- **Seeing it.** While placing, the map marks spots that would help (green
+  dot) or hurt (orange dot) the buildings next door and draws a blue diamond
+  around every park's reach (and around the spot under the pointer when
+  placing a park). The hint and the spot picker name each effect, such as
+  "+2 happy from Homes next to parks" or "+10% goods for the building next
+  door". Less pollution counts as help. The happiness shown is what the city
+  would really gain or lose, so a reason already at its cap isn't listed. A
+  building's info lists its effects, and a
+  selected park shows its ring.
+- **Homes or jobs (demand).** The HUD says what the city needs, from its
+  people, homes and worker places, naming the cause and its number: "Homes are
+  full" when every home is full, "N people have no job" when 4 or more people
+  have no job (the same line as the "People need jobs" happiness reason), "N
+  jobs have no worker" when there are more worker places than people, and
+  otherwise "Homes and jobs are balanced". Two can show at once, such as
+  "Homes are full · 9 people have no job". It is only a summary: it changes
+  nothing by itself.
 
 ## The commons, and proof the lesson works
 
@@ -160,14 +638,182 @@ that use it stop, and bordering cities lose happiness.
 `packages/idle/src/simulate.test.ts` plays whole games with bot cities and
 checks this in CI:
 
-- A greedy class (docks and camps everywhere, never resting them) empties the
-  river within about 75 days and starves.
+- A greedy class (docks and camps everywhere, never resting them, buying land
+  when it runs out of spots) empties the river in the first season (tick 41
+  on The Valley, 85 on Nashville) and starves.
 - A sharing class (resting docks when fish run low, building parks) grows
   every city past 15 people and outscores the greedy class.
 - Blue City has no woods, so it must buy or trade for wood. That's the
   interdependence LC2's workshop asked for.
+- Over a class period (900 ticks: 30 minutes at ×1), every sharing city has
+  at least 8 people after the first season, more than 15 by tick 450 and
+  keeps growing; the greedy class empties the river inside the first season
+  and ends with under half the sharing class's people and a sicker region.
+  The test notes each map's numbers at ticks 150, 300, 450 and 900. One run
+  with every system on: sharing cities average 10, 18, 25 and 31 people at
+  those ticks on The Valley (9, 17, 24 and 32 on Nashville, never under 8 at
+  tick 150), and greedy ones 8.4, 8, 4.6 and 4.2 (7.8, 6.6, 4.6 and 5).
 
-All numbers live in `packages/idle/src/content.ts`.
+All numbers live in `packages/idle/src/content.ts`, apart from the Town
+Crier's limits and thresholds (`NEWS` in `packages/idle/src/news.ts`).
+
+## Civic projects
+
+Late in a game, cities have more coins than they can spend. Civic projects
+are big builds that soak those coins up and leave something lasting. A
+city can pay into projects once it has 10 people. It pays a little at a time
+from the **Civic** tab; nothing is taken beyond what a project still needs.
+When the last of the price is paid, the project is built for good.
+
+| Project               | Who builds it       | Price                         | What it does once built                                                                                  |
+| --------------------- | ------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Library               | Each city its own   | 200 coins, 30 wood, 20 clay   | Every workplace in that city makes 10% more ("Library +10%")                                             |
+| Town Monument         | Each city its own   | 500 coins, 60 clay, 10 copper | +6 happiness in that city, listed as "Town Monument"                                                     |
+| Transit Line          | The class, together | 900 coins, 80 wood, 60 clay   | Every city's pollution clears at 8% a day instead of 5%                                                  |
+| Water Treatment Plant | The class, together | 800 coins, 40 wood, 100 clay  | The river cleans itself twice as fast (on top of River Protection), and farm runoff no longer reaches it |
+
+- **Shared projects** are one build the whole class pays into, and their
+  effect reaches every city, whoever paid. Their prices are for 5 cities
+  and scale with the class: a 2-city game pays 2/5, rounded up. Everyone
+  sees what share each city paid, so the class can talk about who chipped
+  in and who rode free (the commons lesson again).
+- **Named effects.** Tapping a workplace lists what changes its output, such
+  as "Library +10% goods".
+- **Progress** is measured by value: coins, plus goods at the market's base
+  prices (food 2, wood 2, clay 3, copper 8).
+- **On the map.** Every project has a site on open land outside the fences:
+  the shared ones at fixed spots (the water plant beside the river), each
+  city's own on the nearest open tiles to its fence. A shared site shows a
+  staked plot with a sign from the start. Once paying starts, the site
+  shows a foundation; from a third of the price it shows scaffolding and a
+  tower crane, with the building rising inside as payments come in; when
+  paid, the finished landmark. The crane turns slowly and the finished
+  tram glides, but both stay still with reduced motion. Neither casts a
+  shadow, because the game map redraws shadows only when the world changes.
+- **A big moment.** When a project is finished, a title card names it and
+  what it does: on the projector for shared projects (with a short sting),
+  and on students' devices for shared projects and their own city's.
+- **The teacher** sees every project's progress and each city's share in a
+  "Civic projects" panel on the console.
+
+The balance simulation checks that a sharing class (bots that save for
+their next tier-1 or tier-2 research, then keep 200 coins and 40 of each
+good back and pay the rest in) finishes both shared projects within 600
+ticks (20 minutes at ×1) on every map, after its cities have grown, and that
+free riders (the greedy bots) build nothing. One run, studying Green
+growth: the Water Treatment Plant was finished at tick 368 on The Valley and
+415 on Nashville; the Transit Line at 465 and 543; libraries from tick 412.
+Saved games from before projects existed come back with none paid.
+
+All numbers live in `packages/idle/src/projects.ts`.
+
+## Research
+
+Each city studies ideas from the **Civic** tab, one at a time. An idea is
+paid for in coins when the study starts and is learned a number of days
+later (one day is one tick). Research opens when a city has 8 people.
+
+| Branch         | Tier | Idea              | Cost | Days | What it does                                                                                 |
+| -------------- | ---- | ----------------- | ---- | ---- | -------------------------------------------------------------------------------------------- |
+| Green growth   | 1    | Clean Kilns       | 60   | 30   | Clay pits and copper mines make 30% less pollution, but 10% less stuff                       |
+| Green growth   | 2    | Careful Harvest   | 150  | 45   | Fishing docks, lumber camps and hunting lodges take 40% less from nature, but make 20% less  |
+| Green growth   | 3    | Solar Power       | 300  | 60   | Clay pits and copper mines make 40% less pollution, but every workplace makes 10% less stuff |
+| Heavy industry | 1    | Steam Engines     | 60   | 30   | Clay pits and copper mines make 25% more, and 25% more pollution                             |
+| Heavy industry | 2    | Big Nets and Saws | 150  | 45   | Fishing docks, lumber camps and hunting lodges make 30% more, and take 30% more from nature  |
+| Heavy industry | 3    | Factories         | 300  | 60   | Every workplace makes 20% more, but clay pits and copper mines make 50% more pollution       |
+| Civic          | 1    | Public Health     | 80   | 30   | +4 happiness, listed as "Public Health"                                                      |
+| Civic          | 2    | Night School      | 200  | 45   | Every workplace makes 5% more                                                                |
+
+- **One branch past tier 1.** Within a branch, ideas go in tier order. A
+  city may learn tier 1 of both rival branches, but once it studies a tier-2
+  idea in Green growth or Heavy industry, the other branch stops at tier 1.
+  Civic is open either way. The idea that would close a branch asks for a
+  second tap, and names the branch it closes, before the city pays.
+- **Effects add up** as named shares: Clean Kilns and Solar Power together
+  make kilns 70% cleaner. Tapping a building lists the ideas that change its
+  output, its pollution and what it takes from nature. A building never
+  makes, pollutes or takes less than nothing.
+- **Only clay pits and copper mines pollute**, so an idea that changes
+  pollution changes nothing else. No idea changes the runoff of a farm next
+  to the river. A riverside city's pollution drifts into the river, so
+  industry there hurts the river too.
+- **Everyone sees the choices.** Every city's branch, ideas and current
+  study are public: students see "What other cities chose", and the teacher
+  console has a Research panel.
+- **Industry Limits**, a Town Meeting rule: no city may start Heavy
+  industry research past tier 1. What a city already learned stays.
+
+The simulation plays the same sharing class twice, once studying each
+branch and the same civic ideas, for 600 ticks. Heavy industry makes more, so
+it pays for the Water Treatment Plant slightly sooner (tick 363 against 368
+on The Valley, 413 against 415 on Nashville), while Green growth keeps nature
+healthier (region health 93 against 79, and 94 against 85). A class that
+studies nothing pays for the plant sooner still (tick 295 and 350), because
+research costs coins first. Every city learns tier 2 of its branch, and
+a class that saves for research reaches tier 3 by tick 450.
+
+All numbers live in `packages/idle/src/research.ts`.
+
+## Land
+
+A city starts with its home land: the town hall, the cells next to it, and
+every cell of its fence beside the river or the woods. Every city can use the
+nature it shares from the first day, so a class can overfish, see the river
+collapse in the first season and repair it. The rest of the fence opens in
+two outer fields, in order:
+
+| Field | Which cells                                  | Opens for free at | Or buy it earlier for |
+| ----- | -------------------------------------------- | ----------------- | --------------------- |
+| 1     | Other cells two or more rows from the hall   | 8 people          | 40 coins              |
+| 2     | The rest (two or more columns from the hall) | 14 people         | 120 coins             |
+
+- Where the river or woods take up all of field 2 (Green City and Blue City
+  on The Valley, East Nashville in Nashville), the city has only field 1.
+- A field opens on the first tick the city has enough people, or at once
+  when a student buys it from the top of the **Build** tab. Field 2 can't
+  open before field 1.
+- A purchase (`buyLand`) names the field the student saw. If that field is
+  already open, because a teammate bought it or the city grew, the purchase
+  is refused with `NOT_ALLOWED` and costs nothing.
+- Building on a locked cell is refused with `LAND_LOCKED` and a message
+  saying what opens it. The spot picker and the map's green tiles leave
+  locked cells out, because they use the same check.
+- On the map, locked cells are greyed out with a padlock on every city, so
+  the class can watch towns grow. A student's own locked fields also have a
+  tag such as "🔒 8 people or 40 coins".
+- Games saved before land unlocking come back with all their land open.
+
+The sharing bots grow into field 1 by tick 150 and field 2 by tick 300
+without buying, so the balance above already includes land.
+
+## Moments
+
+Now and then something small happens on a student's own map: a trade cart
+passing by (tap to wave it in: +10 coins) or neighbors offering to help with
+the harvest (+6 food). Each city gets one every 90 ticks (3 minutes at ×1),
+taking turns between the two, and each stays for 20 ticks (40 seconds at
+×1). The first comes after tick 30, and cities' moments are spread apart.
+
+- The schedule comes from the tick, so it is the same on every device and
+  replays exactly. The server checks a tap (`tapMoment`) against the moment
+  showing now; a late, repeated or made-up tap is refused with `NOT_FOUND`.
+  One tap per moment for the whole team. Food from a moment stops at the
+  storage cap; a tap that would add nothing is refused with `STORAGE_FULL`
+  and the moment stays to tap until it goes. `moment.claimed` logs what was
+  really added.
+- A moment shows on the city's home land, on a cell without a building when
+  there is one, as a small model with a bobbing marker, and as a button beside
+  the map with the time left, so it works with a keyboard or screen reader. A
+  screen reader hears each moment once, without the countdown. It is only in
+  that city's players'
+  projections: other cities, the teacher and the projector never see it,
+  so it is never a race.
+- It's never needed. The simulation plays a class that taps every moment
+  (32 taps in 600 ticks) against one that taps none: population ends the
+  same and the shared projects finish at most 7 ticks sooner.
+
+All numbers live in `packages/idle/src/land.ts` and
+`packages/idle/src/moments.ts`.
 
 ## Layout
 
@@ -190,7 +836,10 @@ The server is authoritative, as in `ARCHITECTURE.md`:
    validates every message with zod before the engine sees it (ARCH-081):
    anything malformed is rejected as `BAD_REQUEST` and logged as
    `action.invalid` without what was sent; this includes a teacher's roster
-   change. Messages over 16 KB close the connection. An error inside the
+   change. A roster change that parses but is refused (no such student, no
+   such city, or a new name that breaks the name rules) is logged under its
+   type with the change, never the typed name (EVENTS EVT-039). Messages
+   over 16 KB close the connection. An error inside the
    engine fails that action with `INTERNAL` instead of stopping the server,
    and the attempt is logged as rejected with `INTERNAL`.
 2. Every change broadcasts a full, versioned projection per audience:
@@ -200,6 +849,7 @@ The server is authoritative, as in `ARCHITECTURE.md`:
      what or which city.
    - **Teacher:** everything, plus the roster.
    - **Projector:** public information only.
+   - **Everyone:** the same Town Crier feed, built only from public facts.
 3. Retried actions are deduplicated. The client keeps one `clientActionId`
    per action until the server answers, so pressing "Try again" after a
    timeout can't run it twice. The server remembers recent ids across
@@ -211,15 +861,15 @@ The server is authoritative, as in `ARCHITECTURE.md`:
 
 ## Screens
 
-| Route                      | Who                             | What                                                                                     |
-| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                               |
-| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / City tabs, spot picker, meeting, reports |
-| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                               |
-| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, reflections, downloads     |
-| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                     |
-| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                        |
-| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                |
+| Route                      | Who                             | What                                                                                                 |
+| -------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/sandbox/join`            | Students                        | Code + name; `/sandbox/join?code=ABCDE` pre-fills the code                                           |
+| `/sandbox/play/:code`      | Students (also `/sandbox/city`) | 3D city, resource HUD, Build / Market / Trade / Civic / City tabs, spot picker, meeting, reports     |
+| `/sandbox/teach`           | Teacher                         | Create a game: pick the map and 2–5 cities                                                           |
+| `/sandbox/teach/:code`     | Teacher                         | Join code, guide, start/pause/speed, roster, meeting, events, civic projects, reflections, downloads |
+| `/sandbox/projector/:code` | Classroom screen                | Whole world, leaderboards, region health, meeting status and results                                 |
+| `/sandbox/debug/:code`     | Anyone                          | Raw projection and live event log for this device                                                    |
+| `/sandbox/lab`             | Developers (dev only)           | One click: teacher, projector and 4 students side by side                                            |
 
 **Devices.** Every route is blocked on phones: a screen whose short side is
 under 600 CSS px gets a friendly message. iPads, Chromebooks and computers
@@ -234,6 +884,38 @@ game.
 On a device that can't draw it (`apps/web/src/world/WebGLBoundary.tsx`), the
 play screen says "This device can't show the 3D city" and the panels still
 work; the teacher console, the projector and the join page leave the map out.
+
+- **Upright screens.** On a screen taller than it is wide (an iPad held
+  upright), the play page and the projector put their panels under the map
+  instead of beside it, so the map keeps the full width. On the play page
+  the Build list then shows two columns. Turning the device or resizing the
+  window lays the page out again at once, mid-game: the map's canvas
+  follows its box, and the panels move beside or under it.
+- **Big numbers.** The city strip shows counts up to 9,999 with a
+  thousands separator ("3,412") and larger ones compactly ("12.3K",
+  "1.2M"), so a rich city's coins still fit.
+- **Cards over the map.** The city strip, the tutorial or advisor, and the
+  lobby, pause or game-over card stack in one column at the top of the map,
+  so none covers another's buttons. The tutorial is hidden once the game
+  has ended.
+- **Touch.** On a touch screen (CSS `any-pointer: coarse`) every sandbox
+  control is at least 44×44 CSS px, and taps on controls don't wait for a
+  double-tap zoom. Text fields students type in on an iPad are 16 px, so
+  Safari doesn't zoom in when they are focused.
+- **The map and touch.** On the play page and the projector, one finger pans
+  the map and two fingers pinch to zoom; the page itself never scrolls or
+  zooms. The teacher console's map sits in a page that scrolls, so there an
+  up-and-down swipe scrolls the page and sideways drags and pinches move the
+  map.
+- **Spot picker.** A grey spot can be pressed too: it says why nothing can
+  be built there, as tapping that tile on the map does. The Tab key goes
+  only to spots that can take the building.
+- **Messages and dialogs.** While the Town Meeting or season report is open,
+  a message that an action failed shows over it; other messages stay under
+  it.
+- **Reloads.** The tutorial remembers the step a student reached on that
+  device, so a reload carries on from there. iPad Safari reloads a tab it
+  put to sleep when the student comes back to it.
 
 ## Saving games
 
@@ -265,8 +947,14 @@ sends (reflections, ids, retry keys) is refused with `BAD_REQUEST` when it
 holds a control character (Unicode `Cc`, apart from line breaks and tabs in
 a reflection), a format character (`Cf`) or an unpaired surrogate. Student
 names are normalised with NFKC, as in the main game, must be 2 to 24
-letters, numbers, spaces, `_`, `'` or `-`, and are compared in lower case
-after NFKC, so "𝐀𝐧𝐚" and "Ａｎａ" count as "Ana".
+letters, numbers, spaces, `_`, `'` or `-`, must pass the main game's
+profanity filter (`apps/server/src/game/player-names.ts`; "Please pick
+another name."), and are compared in lower case after NFKC, so "𝐀𝐧𝐚" and
+"Ａｎａ" count as "Ana". A teacher's rename follows the same rules. Every
+refused join is logged as a rejected `player.joined` with its error code
+and nothing the student typed, up to 10 per game per minute (EVENTS
+EVT-040). A locked, full or ended game is reported before any problem with
+the name.
 
 The tables are prefixed `sandbox_` and created idempotently, outside the main
 game's schema and migrations (ARCH-056, ARCH-091).
@@ -300,11 +988,11 @@ npm run dev                  # web on :5173, server on :3000
 Then open `/sandbox/lab` and click **Create test class**, or go to `/sandbox/teach` and
 create a game for real.
 
-| Check                                               | What it proves                                                                                                                                                                                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                                          | Rules and map checks, balance simulations on every map, socket tests with a teacher and 5 students on a real server (sync, privacy, trades, market, meeting, retries, reconnects, roster, tick loop, team attribution), saving and a full server restart, and exports |
-| `npm run test:e2e`                                  | Also in CI. Real browsers against the production build: teacher creates, 2 students join, tutorial, build, sync, Town Meeting, season report, reflection, projector; phones blocked, iPads allowed                                                                    |
-| `npm run bots -- --create --players 30 --minutes 2` | A full class against a running server (`--url` defaults to `http://localhost:3000`, `--map nashville`): action latency and tick timing                                                                                                                                |
+| Check                                               | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                          | Rules and map checks, balance simulations on every map, socket tests with a teacher and 5 students on a real server (sync, privacy, trades, market, meeting, retries, reconnects, roster, tick loop, team attribution), saving and a full server restart, and exports                                                                                                                                                                                                                                                                         |
+| `npm run test:e2e`                                  | Also in CI. Real browsers against the production build: teacher creates, 2 students join, tutorial, build, sync, Town Meeting, season report, reflection, projector; phones blocked, iPads allowed; `sandbox-devices.spec.ts` plays on iPad (portrait, landscape, mini) and Chromebook sizes with touch, and checks overflow, touch targets, covered buttons, dialogs and map gestures; `sandbox-resize.spec.ts` resizes and turns one game through Chromebook and iPad sizes and checks the layout, the canvas, big numbers and taps at each |
+| `npm run bots -- --create --players 30 --minutes 2` | A full class against a running server (`--url` defaults to `http://localhost:3000`, `--map nashville`): action latency and tick timing                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 One measured run on a laptop: 30 bots at ×2 speed had acks at p50 1 ms and
 p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
@@ -314,5 +1002,6 @@ p95 13 ms, and ticks arrived every 1001 ms (2 s ÷ 2).
 - **Teacher identity is a token** saved in the browser that created the game.
   It does not use the main game's teacher accounts.
 - **Real devices.** Performance is checked in desktop Chrome and headless
-  Chromium only, not on a real Chromebook or iPad.
+  Chromium only, not on a real Chromebook or iPad. Touch and layout are
+  checked with Chromium pretending to be an iPad, not in Safari.
 - **Balance is checked by bots, not children.** It needs a playtest.

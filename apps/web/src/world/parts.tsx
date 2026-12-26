@@ -13,6 +13,7 @@ import {
   type BufferGeometry,
   type Mesh,
 } from "three";
+import { FINISHES, type Finish } from "./finishes";
 
 type Vec3 = [number, number, number];
 
@@ -28,17 +29,25 @@ function geometry(key: string, make: () => BufferGeometry): BufferGeometry {
   return cached;
 }
 
+interface MaterialOptions {
+  flat?: boolean;
+  emissive?: string;
+  opacity?: number;
+  finish?: Finish;
+}
+
 function material(
   color: string,
-  options: { flat?: boolean; emissive?: string; opacity?: number } = {},
+  options: MaterialOptions = {},
 ): MeshStandardMaterial {
-  const key = `${color}|${options.flat ? 1 : 0}|${options.emissive ?? ""}|${options.opacity ?? 1}`;
+  const finish = options.finish ?? "paint";
+  const key = `${color}|${options.flat ? 1 : 0}|${options.emissive ?? ""}|${options.opacity ?? 1}|${finish}`;
   let cached = materials.get(key);
   if (!cached) {
     cached = new MeshStandardMaterial({
       color,
       flatShading: options.flat ?? true,
-      roughness: 0.85,
+      ...FINISHES[finish],
       emissive: options.emissive ?? "#000000",
       emissiveIntensity: options.emissive ? 1.2 : 0,
       transparent: options.opacity !== undefined,
@@ -57,6 +66,7 @@ interface PartProps {
   shadow?: boolean;
   emissive?: string;
   opacity?: number;
+  finish?: Finish;
 }
 
 // A box whose bottom sits at position.y (easier to stack than centered boxes).
@@ -69,6 +79,7 @@ export const Box = forwardRef<Mesh, PartProps & { size: Vec3 }>(function Box(
     shadow = true,
     emissive,
     opacity,
+    finish,
   },
   ref,
 ) {
@@ -77,7 +88,7 @@ export const Box = forwardRef<Mesh, PartProps & { size: Vec3 }>(function Box(
     <mesh
       ref={ref}
       geometry={geometry(`box${w},${h},${d}`, () => new BoxGeometry(w, h, d))}
-      material={material(color, { emissive, opacity })}
+      material={material(color, { emissive, opacity, finish })}
       position={[position[0], position[1] + h / 2, position[2]]}
       rotation={rotation}
       castShadow={shadow}
@@ -92,11 +103,13 @@ export function Roof({
   height,
   position = [0, 0, 0],
   color,
+  finish = "tile",
 }: {
   width: number;
   height: number;
   position?: Vec3;
   color: string;
+  finish?: Finish;
 }) {
   const radius = (width / 2) * Math.SQRT2;
   return (
@@ -105,7 +118,7 @@ export function Roof({
         `roof${radius},${height}`,
         () => new ConeGeometry(radius, height, 4),
       )}
-      material={material(color)}
+      material={material(color, { finish })}
       position={[position[0], position[1] + height / 2, position[2]]}
       rotation={[0, Math.PI / 4, 0]}
       castShadow
@@ -126,6 +139,7 @@ export const Cone = forwardRef<
     color,
     shadow = true,
     emissive,
+    finish,
   },
   ref,
 ) {
@@ -136,7 +150,7 @@ export const Cone = forwardRef<
         `cone${radius},${height},${sides}`,
         () => new ConeGeometry(radius, height, sides),
       )}
-      material={material(color, { emissive })}
+      material={material(color, { emissive, finish })}
       position={[position[0], position[1] + height / 2, position[2]]}
       rotation={rotation}
       castShadow={shadow}
@@ -158,6 +172,7 @@ export const Cylinder = forwardRef<
     color,
     shadow = true,
     emissive,
+    finish,
   },
   ref,
 ) {
@@ -168,7 +183,7 @@ export const Cylinder = forwardRef<
         `cyl${top ?? radius},${radius},${height},${sides}`,
         () => new CylinderGeometry(top ?? radius, radius, height, sides),
       )}
-      material={material(color, { emissive })}
+      material={material(color, { emissive, finish })}
       position={[position[0], position[1] + height / 2, position[2]]}
       rotation={rotation}
       castShadow={shadow}
@@ -181,7 +196,15 @@ export const Ball = forwardRef<
   Mesh,
   PartProps & { radius: number; detail?: number }
 >(function Ball(
-  { radius, detail = 1, position = [0, 0, 0], color, shadow = true, opacity },
+  {
+    radius,
+    detail = 1,
+    position = [0, 0, 0],
+    color,
+    shadow = true,
+    opacity,
+    finish,
+  },
   ref,
 ) {
   return (
@@ -191,7 +214,7 @@ export const Ball = forwardRef<
         `ball${radius},${detail}`,
         () => new SphereGeometry(radius, 6 + detail * 4, 4 + detail * 3),
       )}
-      material={material(color, { opacity })}
+      material={material(color, { opacity, finish })}
       position={position}
       castShadow={shadow}
     />
@@ -202,10 +225,12 @@ export function Rock({
   radius,
   position = [0, 0, 0],
   color,
+  finish = "stone",
 }: {
   radius: number;
   position?: Vec3;
   color: string;
+  finish?: Finish;
 }) {
   return (
     <mesh
@@ -213,7 +238,7 @@ export function Rock({
         `rock${radius}`,
         () => new DodecahedronGeometry(radius, 0),
       )}
-      material={material(color)}
+      material={material(color, { finish })}
       position={[position[0], position[1] + radius * 0.7, position[2]]}
       castShadow
     />

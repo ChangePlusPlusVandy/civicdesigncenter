@@ -1,12 +1,31 @@
-import { useContext, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Billboard } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { Group, Mesh, MeshStandardMaterial } from "three";
 import { BUILDINGS, type PublicCity } from "@cs/idle";
 import { BuildingModel } from "./Buildings";
+import { LIGHT_FADE_SECONDS, easeInOutCubic } from "./cinematic";
+import { nightGlow } from "./daylight";
 import { PUFF_COUNT, PUFF_SECONDS, puffPart, secondsSince } from "./dust";
-import { Ball, Box } from "./parts";
-import { MapContext, MotionContext, hash, toWorld } from "./scene";
+import type { Look } from "./houseModel";
+import { Box } from "./parts";
+import { MapContext, MotionContext, toWorld } from "./scene";
+import {
+  cityStory,
+  glowAfterDark,
+  homeFill,
+  variantOf,
+  windowGlow,
+} from "./storyCues";
+import { setWindowGlow } from "./storyLight";
+import { CitySmoke } from "./storySmoke";
 
 function Fence({ city }: { city: PublicCity }) {
   const { plot } = useContext(MapContext).cityInfo(city.id);
@@ -52,118 +71,6 @@ function Fence({ city }: { city: PublicCity }) {
   );
 }
 
-// Citizens strolling along their city's fence. More people, more walkers.
-// They cast no shadow, so the game map's shadows need no redraw every frame
-// (shadowsFollowMotion).
-function Walkers({ city }: { city: PublicCity }) {
-  const animate = useContext(MotionContext);
-  const walkers = useRef<(Group | null)[]>([]);
-  const { plot } = useContext(MapContext).cityInfo(city.id);
-  const count = Math.min(Math.max(Math.round(city.population / 2), 1), 10);
-  const [x0, z0] = toWorld(plot.x, plot.y);
-  const inset = 0.12;
-  const minX = x0 - 0.5 + inset;
-  const minZ = z0 - 0.5 + inset;
-  const width = plot.width - inset * 2;
-  const depth = plot.height - inset * 2;
-  const perimeter = 2 * (width + depth);
-
-  function pointAt(distance: number): [number, number] {
-    const d = ((distance % perimeter) + perimeter) % perimeter;
-    if (d < width) return [minX + d, minZ];
-    if (d < width + depth) return [minX + width, minZ + d - width];
-    if (d < 2 * width + depth)
-      return [minX + width - (d - width - depth), minZ + depth];
-    return [minX, minZ + depth - (d - 2 * width - depth)];
-  }
-
-  useFrame(({ clock }) => {
-    const time = animate ? clock.elapsedTime : 0;
-    walkers.current.forEach((walker, i) => {
-      if (!walker) return;
-      const direction = i % 2 ? -1 : 1;
-      const speed = 0.2 + hash(i, plot.x, plot.y) * 0.14;
-      const distance = (i / count) * perimeter + direction * speed * time;
-      const [x, z] = pointAt(distance);
-      const [ax, az] = pointAt(distance + direction * 0.05);
-      walker.position.set(x, Math.abs(Math.sin(time * 9 + i)) * 0.02, z);
-      walker.rotation.y = Math.atan2(ax - x, az - z);
-    });
-  });
-
-  return (
-    <group>
-      {Array.from({ length: count }, (_, i) => (
-        <group
-          key={i}
-          ref={(group) => {
-            walkers.current[i] = group;
-          }}
-        >
-          <Box
-            size={[0.06, 0.1, 0.05]}
-            position={[0, 0.02, 0]}
-            color={city.color}
-            shadow={false}
-          />
-          <Ball
-            radius={0.032}
-            detail={0}
-            position={[0, 0.16, 0]}
-            color="#f0c9a0"
-            shadow={false}
-          />
-        </group>
-      ))}
-    </group>
-  );
-}
-
-// Dark puffs drifting over a city once its pollution is really high.
-function Smog({ city }: { city: PublicCity }) {
-  const animate = useContext(MotionContext);
-  const puffs = useRef<(Group | null)[]>([]);
-  const { plot } = useContext(MapContext).cityInfo(city.id);
-  const [x0, z0] = toWorld(plot.x, plot.y);
-  const strength = Math.min((city.pollution - 8) / 20, 1);
-  const count = Math.round(4 + strength * 6);
-
-  useFrame(({ clock }) => {
-    const time = animate ? clock.elapsedTime : 0;
-    puffs.current.forEach((puff, i) => {
-      if (!puff) return;
-      const angle = time * 0.15 + (i / count) * Math.PI * 2;
-      puff.position.set(
-        x0 + (plot.width - 1) / 2 + Math.cos(angle) * plot.width * 0.32,
-        1.3 + Math.sin(time * 0.5 + i) * 0.1 + (i % 3) * 0.12,
-        z0 + (plot.height - 1) / 2 + Math.sin(angle) * plot.height * 0.32,
-      );
-    });
-  });
-
-  if (city.pollution < 8) return null;
-  return (
-    <group>
-      {Array.from({ length: count }, (_, i) => (
-        <group
-          key={i}
-          ref={(puff) => {
-            puffs.current[i] = puff;
-          }}
-        >
-          <Ball
-            radius={0.28 + (i % 3) * 0.08}
-            detail={0}
-            color="#6e6a63"
-            opacity={0.25 + strength * 0.3}
-            shadow={false}
-          />
-        </group>
-      ))}
-    </group>
-  );
-}
-
 function easeOutBack(t: number) {
   const c = 1.7;
   return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
@@ -199,11 +106,15 @@ function Appear({
 function DustPuff() {
   const parts = useRef<(Mesh | null)[]>([]);
   const start = useRef<number | null>(null);
+  // Frames can run before the re-render that removes the puff; the ref
+  // stops them from asking for it again and again.
+  const finished = useRef(false);
   const [done, setDone] = useState(false);
   useFrame(({ clock }) => {
-    if (done) return;
+    if (finished.current) return;
     const t = secondsSince(start, clock.elapsedTime);
     if (t >= PUFF_SECONDS) {
+      finished.current = true;
       setDone(true);
       return;
     }
@@ -254,8 +165,89 @@ function PausedSign() {
   );
 }
 
-export function Settlements({ cities }: { cities: PublicCity[] }) {
+// Lit windows glow brighter in the golden and cool seasons' light
+// (windowGlow), turning with the light's own fade (LIGHT_FADE_SECONDS), at
+// once with reduced motion. They glow more at night (nightGlow).
+function WindowGlow({ season }: { season?: number }) {
   const animate = useContext(MotionContext);
+  const invalidate = useThree((state) => state.invalidate);
+  const fade = useRef<{ from: number; to: number; t: number } | null>(null);
+  // The season's glow, before the night's is added.
+  const glow = useRef<number | null>(null);
+
+  useEffect(() => {
+    const to = windowGlow(season);
+    if (glow.current === null || !animate) {
+      fade.current = null;
+      glow.current = to;
+      invalidate();
+      return;
+    }
+    fade.current = { from: glow.current, to, t: 0 };
+  }, [season, animate, invalidate]);
+
+  useFrame((_, delta) => {
+    const f = fade.current;
+    if (f) {
+      f.t = Math.min(f.t + delta / LIGHT_FADE_SECONDS, 1);
+      glow.current = f.from + (f.to - f.from) * easeInOutCubic(f.t);
+      if (f.t >= 1) fade.current = null;
+    }
+    if (glow.current !== null)
+      setWindowGlow(glowAfterDark(glow.current, nightGlow.value));
+  });
+  return null;
+}
+
+function City({ city, known }: { city: PublicCity; known: Set<string> }) {
+  const animate = useContext(MotionContext);
+  // What the city's numbers look like on the map (storyCues.ts).
+  const story = useMemo(() => cityStory(city), [city]);
+  const fill = useMemo(() => homeFill(city), [city]);
+
+  return (
+    <group>
+      <Fence city={city} />
+      <CitySmoke city={city} smog={story.smog} fill={fill} />
+      {city.buildings.map((building) => {
+        const [x, z] = toWorld(building.x, building.y);
+        const hasWorkers = BUILDINGS[building.kind].workers > 0;
+        const look: Look = {
+          variant: variantOf(building.id),
+          gloom: story.gloom,
+          soot: story.soot,
+          boarded: story.boarded,
+          thriving: story.thriving,
+          fill: fill.get(building.id) ?? 0,
+          litShare: story.litShare,
+          crowded: story.crowded,
+        };
+        return (
+          <group key={building.id} position={[x, 0, z]}>
+            <Appear enabled={animate && !known.has(building.id)}>
+              <BuildingModel
+                building={building}
+                color={city.color}
+                look={look}
+              />
+            </Appear>
+            {animate && !known.has(building.id) ? <DustPuff /> : null}
+            {hasWorkers && !building.running ? <PausedSign /> : null}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+export function Settlements({
+  cities,
+  season,
+}: {
+  cities: PublicCity[];
+  // For the windows' glow (windowGlow); the first season's light without it.
+  season?: number;
+}) {
   // Buildings already on the map when we first drew it don't pop in.
   const [known] = useState(
     () => new Set(cities.flatMap((c) => c.buildings.map((b) => b.id))),
@@ -263,29 +255,9 @@ export function Settlements({ cities }: { cities: PublicCity[] }) {
 
   return (
     <group>
+      <WindowGlow season={season} />
       {cities.map((city) => (
-        <group key={city.id}>
-          <Fence city={city} />
-          <Walkers city={city} />
-          <Smog city={city} />
-          {city.buildings.map((building) => {
-            const [x, z] = toWorld(building.x, building.y);
-            const hasWorkers = BUILDINGS[building.kind].workers > 0;
-            return (
-              <group key={building.id} position={[x, 0, z]}>
-                <Appear enabled={animate && !known.has(building.id)}>
-                  <BuildingModel
-                    building={building}
-                    color={city.color}
-                    pollution={city.pollution}
-                  />
-                </Appear>
-                {animate && !known.has(building.id) ? <DustPuff /> : null}
-                {hasWorkers && !building.running ? <PausedSign /> : null}
-              </group>
-            );
-          })}
-        </group>
+        <City key={city.id} city={city} known={known} />
       ))}
     </group>
   );

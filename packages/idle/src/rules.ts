@@ -24,6 +24,7 @@ import {
 } from "./content.ts";
 import {
   applyBundle,
+  buildCost,
   bundleIsEmpty,
   canAfford,
   closeOffer,
@@ -34,10 +35,16 @@ import {
   missing,
   placementProblem,
   round3,
+  upgradeAllPlan,
   upgradeCost,
 } from "./economy.ts";
 import { checkGoals } from "./goals.ts";
 import { getMap, type CityId, type CommonsId, type MapId } from "./map.ts";
+import { addNews } from "./news.ts";
+import { setCityPolicy } from "./policies.ts";
+import { contribute } from "./projectRules.ts";
+import { buyLand, tapMoment } from "./landRules.ts";
+import { startResearch } from "./researchRules.ts";
 import { isPlainText } from "./text.ts";
 import { runTick } from "./tick.ts";
 import type {
@@ -87,9 +94,11 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
       ],
       goals: [],
       tradesCompleted: 0,
+      cityPolicies: [],
       seasonStart: { population: 0, coins: 0, happiness: 0, pollution: 0 },
       lastReport: null,
       history: [],
+      land: 0,
     };
     cities[id] = { ...city, seasonStart: snapshot(city) };
   }
@@ -126,6 +135,11 @@ export function createGame(cityCount = 5, mapId: MapId = "classic"): IdleState {
     seasonStartHealth: { river: 0, westWoods: 0, eastWoods: 0 },
     regionHistory: [],
     reflections: [],
+    locked: false,
+    news: [],
+    projects: [],
+    research: {},
+    moments: {},
   };
   return { ...state, seasonStartHealth: healthSnapshot(state) };
 }
@@ -176,6 +190,7 @@ const RUNNING: Phase[] = ["running"];
 const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
   build: RUNNING,
   upgrade: RUNNING,
+  upgradeAll: RUNNING,
   demolish: RUNNING,
   toggle: RUNNING,
   marketBuy: RUNNING,
@@ -184,15 +199,31 @@ const PLAYER_INTENTS: Record<PlayerIntent["type"], Phase[]> = {
   acceptTrade: RUNNING,
   declineTrade: RUNNING,
   cancelTrade: RUNNING,
+  setCityPolicy: RUNNING,
   vote: ["meeting"],
   reflect: ["running", "paused", "meeting", "ended"],
+  contribute: RUNNING,
+  research: RUNNING,
+  buyLand: RUNNING,
+  tapMoment: RUNNING,
 };
 
 // Applies one intent from one actor. Returns the next state and the events it
 // caused, or a RuleError with no change. Only the system may tick, teachers run
 // the game, and players act for their own city in the right phase (ARCH-084).
 // Never throws on bad input; the server also validates first (ARCH-081).
+// Every accepted change also runs past the Town Crier (news.ts).
 export function reduce(
+  state: IdleState,
+  actor: Actor,
+  intent: Intent,
+): ReduceResult {
+  const result = applyIntent(state, actor, intent);
+  if (!result.ok) return result;
+  return { ...result, state: addNews(state, result.state, result.events) };
+}
+
+function applyIntent(
   state: IdleState,
   actor: Actor,
   intent: Intent,
@@ -235,6 +266,8 @@ export function reduce(
       return build(state, city, intent.payload);
     case "upgrade":
       return upgrade(state, city, intent.payload.buildingId);
+    case "upgradeAll":
+      return upgradeAll(state, city, intent.payload);
     case "demolish":
       return demolish(state, city, intent.payload.buildingId);
     case "toggle":
@@ -262,10 +295,20 @@ export function reduce(
     case "declineTrade":
     case "cancelTrade":
       return closeTrade(state, city, intent.payload.offerId, intent.type);
+    case "setCityPolicy":
+      return setCityPolicy(state, city, intent.payload);
     case "vote":
       return vote(state, city, intent.payload.policyId, intent.payload.yes);
     case "reflect":
       return reflect(state, city, actor.participantId ?? null, intent.payload);
+    case "contribute":
+      return contribute(state, city, intent.payload);
+    case "research":
+      return startResearch(state, city, intent.payload);
+    case "buyLand":
+      return buyLand(state, city, intent.payload);
+    case "tapMoment":
+      return tapMoment(state, city, intent.payload);
   }
   return fail("NOT_ALLOWED", `Players can't ${intent.type}.`);
 }
@@ -296,7 +339,9 @@ function build(
     status: "ok",
     lastOutput: {},
   };
-  const paid = applyBundle(city, BUILDINGS[kind].cost, -1);
+  // Rising cost: priced by how many of this kind the city already has.
+  const cost = buildCost(city, kind);
+  const paid = applyBundle(city, cost, -1);
   const next = checkGoals({
     ...paid,
     buildings: [...paid.buildings, building],
@@ -305,7 +350,7 @@ function build(
     {
       type: "building.built",
       city: city.id,
-      payload: { building, cost: BUILDINGS[kind].cost },
+      payload: { building, cost },
     },
     ...next.events,
   ]);
@@ -348,6 +393,64 @@ function upgrade(state: IdleState, city: CityState, id: string): ReduceResult {
         before: building.level,
         after: upgraded.level,
         cost,
+      },
+    },
+    ...next.events,
+  ]);
+}
+
+// Raises every building of one kind the city can pay for by one level, in one
+// action, lowest level first (upgradeAllPlan). Only buildings still at the
+// level the student saw go up, so two teammates pressing it together don't
+// pay twice. Logged once, with the count.
+function upgradeAll(
+  state: IdleState,
+  city: CityState,
+  payload: Extract<PlayerIntent, { type: "upgradeAll" }>["payload"],
+): ReduceResult {
+  const { kind, expected } = payload;
+  if (!BUILDABLE.includes(kind) || !Array.isArray(expected))
+    return fail("BAD_REQUEST", "Pick a building.");
+  const def = BUILDINGS[kind];
+  const owned = city.buildings.filter((b) => b.kind === kind);
+  if (!owned.length) return fail("NOT_FOUND", `You have no ${def.plural}.`);
+  const below = owned.filter((b) => b.level < MAX_LEVEL);
+  if (!below.length)
+    return fail("MAX_LEVEL", `All your ${def.plural} are at the top level.`);
+  const seen = (b: Building) =>
+    expected.some((e) => e?.buildingId === b.id && e.level === b.level);
+  const current = below.filter(seen);
+  if (!current.length)
+    return fail("ALREADY_DONE", `Someone just upgraded your ${def.plural}.`);
+  const plan = upgradeAllPlan(city, kind, seen);
+  if (!plan.buildings.length) {
+    const cheapest = upgradeCost(
+      kind,
+      Math.min(...current.map((b) => b.level)) + 1,
+    );
+    return fail("CANT_AFFORD", `You need more ${missing(city, cheapest)}.`);
+  }
+  const ids = new Set(plan.buildings.map((b) => b.id));
+  const paid = applyBundle(city, plan.cost, -1);
+  const next = checkGoals({
+    ...paid,
+    buildings: paid.buildings.map((b) =>
+      ids.has(b.id) ? { ...b, level: b.level + 1 } : b,
+    ),
+  });
+  return ok(withCity(state, next.city), [
+    {
+      type: "building.upgraded_all",
+      city: city.id,
+      payload: {
+        kind,
+        count: plan.buildings.length,
+        upgrades: plan.buildings.map((b) => ({
+          buildingId: b.id,
+          before: b.level,
+          after: b.level + 1,
+        })),
+        cost: plan.cost,
       },
     },
     ...next.events,
@@ -739,6 +842,21 @@ function teacherAction(state: IdleState, intent: Intent): ReduceResult {
       return closeMeeting(state);
     case "triggerEvent":
       return triggerEvent(state, intent.payload?.kind);
+    case "lockRoom": {
+      // REQ-109: a locked game takes no new students; the server checks it
+      // on join.
+      const locked = intent.payload?.locked;
+      if (typeof locked !== "boolean")
+        return fail("BAD_REQUEST", "Lock or unlock the game.");
+      if (state.phase === "ended")
+        return fail("WRONG_PHASE", "The game is over.");
+      return ok({ ...state, locked }, [
+        event("teacher.room_locked", {
+          before: state.locked === true,
+          after: locked,
+        }),
+      ]);
+    }
     case "end":
       if (state.phase === "ended")
         return fail("WRONG_PHASE", "The game already ended.");

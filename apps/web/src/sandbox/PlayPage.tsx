@@ -11,8 +11,6 @@ import { RotateCcw, RotateCw, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
   BUILDINGS,
-  GOODS,
-  GOOD_INFO,
   getMap,
   hasBonusAt,
   placementProblem,
@@ -26,42 +24,58 @@ import { normalizeRoomCode } from "@cs/shared";
 import { Button } from "@/components/ui/button";
 import {
   BuildPanel,
+  DETAILS_TITLE_ID,
   SpotPicker,
   TileDetails,
   type Run,
 } from "@/sandbox/game/play/BuildPanel";
+import { MyBuildings } from "@/sandbox/game/play/MyBuildings";
+import { spotAt, type ListSpot } from "@/sandbox/game/myBuildings";
 import {
   CityPanel,
   MeetingModal,
-  PhaseOverlay,
+  PhaseCard,
   SeasonReportModal,
 } from "@/sandbox/game/play/CityPanels";
 import { MarketPanel, TradePanel } from "@/sandbox/game/play/EconomyPanels";
+import { NewsFeed } from "@/sandbox/game/play/NewsFeed";
+import { LandPanel } from "@/sandbox/game/play/LandPanel";
+import { MomentButton } from "@/sandbox/game/play/MomentButton";
+import { ProjectsPanel } from "@/sandbox/game/play/ProjectsPanel";
+import { ResearchPanel } from "@/sandbox/game/play/ResearchPanel";
+import { ProjectCard } from "@/sandbox/game/ProjectCard";
 import {
   clearSession,
   loadSession,
   type Session,
 } from "@/sandbox/game/session";
 import {
-  COIN,
   describeEvent,
-  happinessFace,
   panel,
+  refusalTone,
+  type Toast,
 } from "@/sandbox/game/format";
 import { useCelebration, useToasts } from "@/sandbox/game/hooks";
-import { Stat, Toasts } from "@/sandbox/game/ui";
+import { Toasts } from "@/sandbox/game/ui";
 import { advise, type Tip } from "@/sandbox/game/advisor";
 import { AdvisorCard } from "@/sandbox/game/play/Advisor";
 import { Confetti } from "@/components/Confetti";
+import { StatBar } from "@/sandbox/game/play/StatBreakdown";
 import { TutorialCard } from "@/sandbox/game/play/TutorialCard";
+import {
+  DemandChip,
+  previewLine,
+  useZoneMarks,
+} from "@/sandbox/game/play/ZoneHints";
 import { mapShortcut } from "@/sandbox/game/shortcuts";
 import { isMuted, play, setMuted, type Sound } from "@/lib/sound";
-import { useTutorial } from "@/sandbox/game/tutorial";
+import { useTutorial, type TutorialTarget } from "@/sandbox/game/tutorial";
 import { SeasonCard } from "@/sandbox/game/SeasonCard";
 import { useGame, type GameConnection } from "@/sandbox/game/useGame";
 import { moveChoice } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 import type { PlacementCell } from "@/world/Markers";
+import { latestFlood } from "@/world/flood";
 import { WebGLBoundary } from "@/world/WebGLBoundary";
 
 const WorldCanvas = lazy(() =>
@@ -70,11 +84,19 @@ const WorldCanvas = lazy(() =>
   })),
 );
 
-type Tab = "build" | "market" | "trade" | "city";
+type Tab = "build" | "market" | "trade" | "civic" | "city";
+
+// Tutorial steps that point at the Build list or the tabs.
+const TUTORIAL_LIST_TARGETS: TutorialTarget[] = [
+  "build-farm",
+  "build-house",
+  "city-tab",
+];
 const TABS: { id: Tab; label: string }[] = [
   { id: "build", label: "Build" },
   { id: "market", label: "Market" },
   { id: "trade", label: "Trade" },
+  { id: "civic", label: "Civic" },
   { id: "city", label: "City" },
 ];
 
@@ -168,12 +190,15 @@ function PlayerGame({
 const ACTION_SOUNDS: Partial<Record<ClientIntent["type"], Sound>> = {
   build: "build",
   upgrade: "upgrade",
+  upgradeAll: "upgrade",
   marketBuy: "coin",
   marketSell: "coin",
   proposeTrade: "trade",
   acceptTrade: "trade",
   vote: "notify",
   reflect: "notify",
+  buyLand: "build",
+  tapMoment: "coin",
 };
 
 // Game-wide moments everyone should hear.
@@ -193,8 +218,9 @@ function useRun(
     async (intent: ClientIntent, success?: string) => {
       const ack = await game.act(intent);
       if (!ack.ok) {
-        play("error");
-        push(ack.message, "bad");
+        const tone = refusalTone(ack.code);
+        if (tone === "bad") play("error");
+        push(ack.message, tone);
         return false;
       }
       const sound = ACTION_SOUNDS[intent.type];
@@ -222,8 +248,17 @@ function PlayView({
   const run = useRun(game, push);
   const [tab, setTab] = useState<Tab>("build");
   const [placing, setPlacing] = useState<BuildableKind | null>(null);
+  // True from the tap that places a building until the server answers. More
+  // taps in that time do nothing: each would build, and pay for, another.
+  const sending = useRef(false);
+  const [building, setBuilding] = useState(false);
   const [hovered, setHovered] = useState<Tile | null>(null);
   const [selected, setSelected] = useState<Tile | null>(null);
+  // The "Your buildings" row that opened the details, for focus (#159).
+  const [listSpot, setListSpot] = useState<ListSpot | null>(null);
+  // Where a building was just placed from the panel, so focus can follow
+  // its details and then come back to its row (REQ-106).
+  const [builtAt, setBuiltAt] = useState<{ x: number; y: number } | null>(null);
   const [quarterTurns, setQuarterTurns] = useState(0);
   const [reportSeen, setReportSeen] = useState(
     () => city.lastReport?.season ?? 0,
@@ -304,8 +339,18 @@ function PlayView({
     [placing, city, map],
   );
 
+  useEffect(() => {
+    if (selected && (listSpot || builtAt))
+      document.getElementById(DETAILS_TITLE_ID)?.focus();
+  }, [selected, listSpot, builtAt]);
+
+  useZoneMarks({ map, city, placing, hovered, selected });
+
   async function handleTileClick(tile: Tile) {
+    if (sending.current) return;
     if (!placing) {
+      setListSpot(null);
+      setBuiltAt(null);
       setSelected(tile);
       return;
     }
@@ -315,33 +360,75 @@ function PlayView({
       return;
     }
     const kind = placing;
+    sending.current = true;
+    setBuilding(true);
     const built = await run(
       { type: "build", payload: { kind, x: tile.x, y: tile.y } },
       hasBonusAt(map, kind, tile.x, tile.y)
         ? `${BUILDINGS[kind].name} built, with a bonus! ✨`
         : `${BUILDINGS[kind].name} built!`,
     );
+    sending.current = false;
+    setBuilding(false);
     if (built) {
+      // The details replace the panel, taking the focused spot with them.
+      // When focus was there (or nowhere), move it to the details' title.
+      const focused = document.activeElement;
+      const fromPanel =
+        !focused ||
+        focused === document.body ||
+        !!document.getElementById("side-panel")?.contains(focused);
       setPlacing(null);
-      setSelected(tile);
+      // During the tutorial's build and City tab steps, stay on the tabs so
+      // the next step ("build Houses the same way", "open the City tab") is
+      // right there; otherwise show the new building's details.
+      if (tutorial.step && TUTORIAL_LIST_TARGETS.includes(tutorial.step.target))
+        setTab("build");
+      else {
+        setListSpot(null);
+        setBuiltAt(fromPanel ? { x: tile.x, y: tile.y } : null);
+        setSelected(tile);
+      }
     }
   }
 
   const hint = placing
     ? hovered
       ? (placementProblem(map, city, placing, hovered.x, hovered.y)?.message ??
-        (hasBonusAt(map, placing, hovered.x, hovered.y)
-          ? `Tap to build here. ${BUILDINGS[placing].bonus?.text}`
-          : `Tap to build your ${BUILDINGS[placing].name} here.`))
+        [
+          hasBonusAt(map, placing, hovered.x, hovered.y)
+            ? `Tap to build here. ${BUILDINGS[placing].bonus?.text}`
+            : `Tap to build your ${BUILDINGS[placing].name} here.`,
+          previewLine(city, placing, hovered.x, hovered.y),
+        ]
+          .filter(Boolean)
+          .join(" "))
       : `Tap a green tile to build your ${BUILDINGS[placing].name}. Esc to cancel.`
     : null;
 
+  function tapMoment() {
+    const moment = state.myMoment;
+    if (moment)
+      void run(
+        { type: "tapMoment", payload: { startTick: moment.startTick } },
+        "Thanks! A little bonus for your city.",
+      );
+  }
+
   const tips = useMemo(() => advise(state, city), [state, city]);
+  const { ref: headerRef, insetTop } = usePortraitInset();
   const tutorial = useTutorial({ state, city, tab });
   const target = tutorial.step?.target;
 
-  function handleTip(tip: Tip) {
+  // Closes the details to go somewhere other than the row that opened them,
+  // so that row doesn't take focus when the list shows again.
+  function leaveDetails() {
+    setListSpot(null);
     setSelected(null);
+  }
+
+  function handleTip(tip: Tip) {
+    leaveDetails();
     if (tip.action?.build) {
       setTab("build");
       setPlacing(tip.action.build);
@@ -354,12 +441,20 @@ function PlayView({
     city.lastReport && city.lastReport.season > reportSeen
       ? city.lastReport
       : null;
+  // A failed vote or answer is reported over the dialog it was sent from;
+  // other messages wait under it (z-40), so they never cover what a student
+  // is reading there.
+  const dialogOpen = state.phase === "meeting" || report !== null;
+  const overDialog = (toast: Toast) => dialogOpen && toast.tone === "bad";
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-[#e4ede7]">
+    // The map beside the panels; on a screen taller than wide (an iPad held
+    // upright) the panels sit under the map instead, so the map keeps its
+    // full width.
+    <main className="flex h-dvh w-full overflow-hidden bg-[#e4ede7] portrait:flex-col">
       <div
         className={cn(
-          "absolute inset-y-0 left-0 right-[19rem] lg:right-[22rem]",
+          "relative min-h-0 min-w-0 flex-1 overflow-hidden",
           placing && "cursor-crosshair",
         )}
       >
@@ -373,6 +468,7 @@ function PlayView({
         >
           <Suspense fallback={null}>
             <WorldCanvas
+              insetTop={insetTop}
               mode="interactive"
               mapId={state.mapId}
               cities={state.cities}
@@ -382,19 +478,36 @@ function PlayView({
               // completes (both only go up).
               beat={state.season * 100 + city.goals.length}
               season={state.season}
+              // A small camera shake for each upgrade the city finishes (the
+              // sum of levels only goes up when one lands).
+              shake={city.buildings.reduce((sum, b) => sum + b.level - 1, 0)}
+              events={state.events.map((event) => event.kind)}
+              flood={latestFlood(game.events, state.tick)}
+              projects={state.projects}
+              moment={state.myMoment}
+              onMomentTap={tapMoment}
               myCityId={city.id}
               hovered={hovered}
               selected={selected}
               placementCells={placementCells}
               quarterTurns={quarterTurns}
+              ambience={!muted}
               onTileHover={setHovered}
               onTileClick={handleTileClick}
             />
           </Suspense>
         </WebGLBoundary>
         <SeasonCard season={state.season} results={state.meetingResults} />
+        <ProjectCard
+          projects={state.projects}
+          cities={state.cities}
+          cityId={city.id}
+        />
 
-        <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-2 p-3">
+        <header
+          ref={headerRef}
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-start gap-2 p-3"
+        >
           <div
             className={cn(
               panel,
@@ -434,7 +547,7 @@ function PlayView({
                   setMuted(!muted);
                   setMutedState(!muted);
                 }}
-                className="-my-1 ml-auto rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="-my-1 ml-auto grid place-items-center rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
                 aria-label={muted ? "Turn sound on" : "Turn sound off"}
                 aria-pressed={!muted}
               >
@@ -451,56 +564,18 @@ function PlayView({
                 </span>
               ) : null}
             </div>
-            <div
-              className="flex flex-wrap gap-x-5 gap-y-2"
-              aria-label="Your city's stats"
+            <StatBar
+              city={city}
+              phase={state.phase}
+              onShowCity={() => {
+                leaveDetails();
+                setTab("city");
+              }}
             >
-              <Stat
-                icon={COIN}
-                label="Coins"
-                value={city.coins}
-                rate={city.income.coins}
-              />
-              {GOODS.map((good) => (
-                <Stat
-                  key={good}
-                  icon={GOOD_INFO[good].icon}
-                  label={GOOD_INFO[good].name}
-                  value={city.goods[good]}
-                  rate={city.income[good]}
-                />
-              ))}
-              <Stat
-                icon="👥"
-                label="People"
-                value={city.population}
-                max={city.housing}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setSelected(null);
-                  setTab("city");
-                }}
-                className="-m-1 rounded-lg p-1 text-left hover:bg-secondary"
-              >
-                {/* The name starts with the visible text (WCAG 2.5.3). */}
-                <Stat
-                  icon={happinessFace(city.happiness)}
-                  label="Happy"
-                  value={city.happiness}
-                />
-                <span className="sr-only">. Show why</span>
-              </button>
-              <Stat
-                icon="🏭"
-                label="Pollution"
-                value={city.pollution}
-                tone={city.pollution >= 8 ? "warn" : undefined}
-              />
-            </div>
+              <DemandChip city={city} />
+            </StatBar>
           </div>
-          {tutorial.step ? (
+          {tutorial.step && state.phase !== "ended" ? (
             <TutorialCard
               step={tutorial.step}
               number={tutorial.number}
@@ -514,6 +589,13 @@ function PlayView({
           ) : state.phase === "running" && !placing ? (
             <AdvisorCard tips={tips} onAction={handleTip} />
           ) : null}
+          <MomentButton
+            moment={state.phase === "running" ? state.myMoment : null}
+            tick={state.tick}
+            speed={state.speed}
+            onTap={tapMoment}
+          />
+          <PhaseCard game={state} city={city} />
         </header>
 
         {hint ? (
@@ -546,12 +628,23 @@ function PlayView({
           </Button>
         </div>
 
-        <PhaseOverlay game={state} city={city} />
+        <NewsFeed
+          variant="compact"
+          news={state.news}
+          cities={state.cities}
+          myCityId={city.id}
+          className="absolute bottom-3 left-[6.5rem] right-3 w-auto any-pointer-coarse:left-[7.75rem]"
+        />
+
+        <Toasts
+          toasts={toasts.filter((toast) => !overDialog(toast))}
+          className="absolute inset-x-0 bottom-28 z-30"
+        />
       </div>
 
-      <aside className="absolute inset-y-0 right-0 flex w-[19rem] flex-col border-l bg-card lg:w-[22rem]">
+      <aside className="flex w-[19rem] shrink-0 flex-col border-l bg-card landscape:lg:w-[22rem] portrait:h-[42%] portrait:w-full portrait:border-t portrait:border-l-0">
         {selected ? (
-          <div className="overflow-y-auto p-4">
+          <div className="overflow-y-auto overscroll-contain p-4">
             <TileDetails
               tile={selected}
               game={state}
@@ -563,7 +656,7 @@ function PlayView({
         ) : (
           <>
             <div
-              className="m-3 mb-0 grid grid-cols-4 gap-1 rounded-xl bg-secondary p-1"
+              className="m-3 mb-0 grid grid-cols-5 gap-1 rounded-xl bg-secondary p-1"
               role="tablist"
               aria-label="Panels"
             >
@@ -615,7 +708,7 @@ function PlayView({
             </div>
             <div
               id="side-panel"
-              className="flex-1 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              className="flex-1 overflow-y-auto overscroll-contain p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               role="tabpanel"
               aria-labelledby={`panel-tab-${tab}`}
               tabIndex={0}
@@ -625,6 +718,7 @@ function PlayView({
               </h2>
               {tab === "build" ? (
                 <>
+                  <LandPanel map={map} city={city} run={run} />
                   {placing ? (
                     <SpotPicker
                       map={map}
@@ -636,6 +730,7 @@ function PlayView({
                   <BuildPanel
                     city={city}
                     placing={placing}
+                    building={building}
                     highlight={
                       target === "build-farm"
                         ? "farm"
@@ -648,13 +743,41 @@ function PlayView({
                       setSelected(null);
                     }}
                   />
+                  <MyBuildings
+                    map={map}
+                    city={city}
+                    returnTo={
+                      listSpot ??
+                      (builtAt ? spotAt(city.buildings, builtAt) : null)
+                    }
+                    onReturned={() => {
+                      setListSpot(null);
+                      setBuiltAt(null);
+                    }}
+                    onOpen={(building, index) => {
+                      setBuiltAt(null);
+                      setListSpot({ id: building.id, index });
+                      setSelected(map.tileAt(building.x, building.y) ?? null);
+                    }}
+                    onPreview={placing ? undefined : setHovered}
+                  />
                 </>
               ) : tab === "market" ? (
                 <MarketPanel game={state} city={city} run={run} />
               ) : tab === "trade" ? (
                 <TradePanel game={state} city={city} run={run} />
+              ) : tab === "civic" ? (
+                <div className="space-y-6">
+                  <ResearchPanel game={state} city={city} run={run} />
+                  <ProjectsPanel game={state} city={city} run={run} />
+                </div>
               ) : (
-                <CityPanel game={state} city={city} events={game.events} />
+                <CityPanel
+                  game={state}
+                  city={city}
+                  events={game.events}
+                  run={run}
+                />
               )}
             </div>
           </>
@@ -673,10 +796,34 @@ function PlayView({
         />
       ) : null}
       <Toasts
-        toasts={toasts}
-        className="left-0 right-[19rem] lg:right-[22rem]"
+        toasts={toasts.filter(overDialog)}
+        className="inset-x-0 bottom-4"
       />
       {burst ? <Confetti key={burst} /> : null}
     </main>
   );
+}
+
+// On a screen taller than wide, how much of the map the header (city strip,
+// tutorial or advisor card) covers, so the camera can centre the city in
+// the rest. 0 in landscape, where the panels sit beside the map.
+function usePortraitInset() {
+  const ref = useRef<HTMLElement>(null);
+  const [insetTop, setInsetTop] = useState(0);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const portrait = window.matchMedia("(orientation: portrait)");
+    const measure = () =>
+      setInsetTop(portrait.matches ? Math.round(header.offsetHeight) : 0);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    portrait.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      portrait.removeEventListener("change", measure);
+    };
+  }, []);
+  return { ref, insetTop };
 }

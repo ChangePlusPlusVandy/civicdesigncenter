@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { catalogProblem } from "./catalog.ts";
-import { BUILDINGS, MARKET, START, TRADE } from "./content.ts";
+import { BUILDINGS, GOALS, MARKET, START, TRADE } from "./content.ts";
 import { mapOf, marketPrice, marketQuote, upgradeCost } from "./economy.ts";
+import { NEWS } from "./news.ts";
 import { project } from "./projection.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { Actor, CityState, IdleState, Intent } from "./types.ts";
@@ -205,12 +206,13 @@ describe("ticks", () => {
 
   it("leaves buildings idle when there are not enough workers", () => {
     let state = rich(running());
+    // All on the home land around the hall (10, 1).
     for (const [x, y] of [
       [9, 2],
-      [9, 3],
-      [11, 3],
-      [12, 3],
-      [12, 1],
+      [9, 1],
+      [11, 1],
+      [11, 2],
+      [10, 0],
     ] as const) {
       state = apply(state, green, {
         type: "build",
@@ -351,7 +353,10 @@ describe("trades", () => {
     ).toBe("NOT_FOUND");
     state = apply(state, blue, { type: "acceptTrade", payload: { offerId } });
     expect(city(state).goods.wood).toBe(START.goods.wood - 5);
-    expect(city(state, "blue").coins).toBe(START.coins - 10);
+    // Both cities finish their first trade, which pays the Deal Maker
+    // reward.
+    const reward = GOALS["first-trade"].reward.coins ?? 0;
+    expect(city(state, "blue").coins).toBe(START.coins - 10 + reward);
     expect(city(state).goals).toContain("first-trade");
     expect(state.offers[0]?.status).toBe("accepted");
   });
@@ -790,9 +795,15 @@ describe("trade offers over a long game", () => {
   it("keeps only recent closed offers, so the state stops growing", () => {
     const short = longGame(40);
     const long = longGame(400);
-    const size = (state: IdleState) => JSON.stringify(state).length;
+    // The news feed has its own cap (NEWS.keep), checked below.
+    const size = (state: IdleState) =>
+      JSON.stringify({ ...state, news: [] }).length;
     const teacherView = (state: IdleState) =>
-      JSON.stringify(project(state, { kind: "teacher" }, 1, [])).length;
+      JSON.stringify({
+        ...project(state, { kind: "teacher" }, 1, []),
+        news: [],
+      }).length;
+    expect(long.news?.length ?? 0).toBeLessThanOrEqual(NEWS.keep);
     // Ten times the trades costs no more offers, and the state (the saved
     // snapshot) and projection grow only by longer numbers. Without pruning
     // they were 2.6 and 2.4 times bigger (68 KB against 26 KB).
@@ -882,6 +893,77 @@ describe("trade offers over a long game", () => {
       const greenName = mapOf(state).cityInfo("green").name;
       expect(refused.error.message).not.toContain(greenName);
       expect(refused.error.message).not.toMatch(/pay|afford|wood|green/i);
+    }
+  });
+});
+
+describe("locking the game (REQ-109)", () => {
+  it("lets the teacher lock and unlock, and logs before and after", () => {
+    const game = createGame(2);
+    expect(game.locked).toBe(false);
+    const result = reduce(game, teacher, {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.state.locked).toBe(true);
+    expect(result.events).toEqual([
+      {
+        type: "teacher.room_locked",
+        payload: { before: false, after: true },
+      },
+    ]);
+    expect(catalogProblem(result.events[0]!, "accepted")).toBeNull();
+    const unlocked = apply(result.state, teacher, {
+      type: "lockRoom",
+      payload: { locked: false },
+    });
+    expect(unlocked.locked).toBe(false);
+  });
+
+  it("counts a game saved before the lock existed as unlocked", () => {
+    const { locked: _locked, ...old } = running();
+    const result = reduce(old, teacher, {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    expect(result.ok && result.events[0]?.payload).toEqual({
+      before: false,
+      after: true,
+    });
+    expect(project(old, { kind: "teacher" }, 1, []).locked).toBe(false);
+  });
+
+  it("is the teacher's alone, needs a yes or no, and ends with the game", () => {
+    const game = running();
+    const lock: Intent = { type: "lockRoom", payload: { locked: true } };
+    expect(errorOf(game, green, lock)).toBe("NOT_ALLOWED");
+    expect(
+      errorOf(game, teacher, {
+        type: "lockRoom",
+        payload: { locked: "yes" },
+      } as unknown as Intent),
+    ).toBe("BAD_REQUEST");
+    const ended = apply(game, teacher, { type: "end" });
+    expect(errorOf(ended, teacher, lock)).toBe("WRONG_PHASE");
+  });
+
+  it("shows whether the game is locked in every projection", () => {
+    const locked = apply(running(), teacher, {
+      type: "lockRoom",
+      payload: { locked: true },
+    });
+    for (const audience of [
+      { kind: "teacher" as const },
+      { kind: "projector" as const },
+      {
+        kind: "player" as const,
+        cityId: "green" as const,
+        playerId: "p",
+        name: "Ana",
+      },
+    ]) {
+      expect(project(locked, audience, 1, []).locked).toBe(true);
     }
   });
 });

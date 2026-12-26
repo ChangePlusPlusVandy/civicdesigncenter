@@ -1,8 +1,9 @@
 import { useContext, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import type { Tile } from "@cs/idle";
-import { MotionContext, toWorld } from "./scene";
+import type { GameMap, Tile } from "@cs/idle";
+import { MapContext, MotionContext, toWorld } from "./scene";
+import { terrainOf } from "./terrainField";
 
 export interface PlacementCell {
   x: number;
@@ -10,12 +11,15 @@ export interface PlacementCell {
   ok: boolean;
 }
 
-function surface(tile: Tile) {
-  return tile.kind === "water" ? -0.13 : 0.015;
+function surface(map: GameMap, tile: Tile) {
+  if (tile.kind === "water") return -0.13;
+  // On a hill, clear of its top, so the ground hides no part of a marker.
+  return terrainOf(map).tileTop(tile.x, tile.y) + 0.015;
 }
 
 function Pin({ tile }: { tile: Tile }) {
   const animate = useContext(MotionContext);
+  const map = useContext(MapContext);
   const pin = useRef<Group>(null);
   const [x, z] = toWorld(tile.x, tile.y);
 
@@ -34,7 +38,7 @@ function Pin({ tile }: { tile: Tile }) {
   return (
     <group position={[x, 0, z]}>
       {edges.map(([ex, ez, w, d], i) => (
-        <mesh key={i} position={[ex, surface(tile) + 0.03, ez]}>
+        <mesh key={i} position={[ex, surface(map, tile) + 0.03, ez]}>
           <boxGeometry args={[w, 0.05, d]} />
           <meshBasicMaterial color="#f5c542" />
         </mesh>
@@ -76,6 +80,10 @@ function Highlight({
         transparent
         opacity={opacity}
         depthWrite={false}
+        // A signal, not part of the scene: it takes no colour from the light,
+        // haze or weather.
+        toneMapped={false}
+        fog={false}
       />
     </mesh>
   );
@@ -90,6 +98,7 @@ export function TileMarkers({
   selected?: Tile | null;
   placementCells?: PlacementCell[];
 }) {
+  const map = useContext(MapContext);
   return (
     <group>
       {placementCells?.map(({ x, y, ok }) => (
@@ -98,15 +107,15 @@ export function TileMarkers({
           x={x}
           y={y}
           height={0.02}
-          color={ok ? "#3ddc84" : "#ef5b4f"}
-          opacity={ok ? 0.55 : 0.4}
+          color={ok ? "#2fd97a" : "#b3261e"}
+          opacity={ok ? 0.8 : 0.7}
         />
       ))}
       {hovered ? (
         <Highlight
           x={hovered.x}
           y={hovered.y}
-          height={surface(hovered) + 0.01}
+          height={surface(map, hovered) + 0.01}
           color="#ffffff"
           opacity={0.4}
         />

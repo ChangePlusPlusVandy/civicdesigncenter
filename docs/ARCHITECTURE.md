@@ -406,3 +406,8 @@ without sharing its engine, tables or routes. The design is in
   after a restart count against no address.
 - ARCH-099: The server MUST refuse a join with HTTP 409 and `GAME_FULL` once
   a game has 60 players.
+- ARCH-100: The server MUST refuse a join to a locked game with HTTP 403 and
+  `ROOM_LOCKED`; students already in it still connect with their token. A
+  name typed to join, or given in a teacher's rename, MUST pass the main
+  game's profanity filter and is refused as `BAD_NAME` otherwise (REQ-011,
+  REQ-109).

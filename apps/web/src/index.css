@@ -235,7 +235,13 @@ html {
   animation: dust-puff 0.9s ease-out both;
 }
 
+/* Tailwind's pulse, ping and bounce too: a tutorial or build highlight keeps
+   its ring and stays still. Spinners keep turning, since they only say
+   something is loading. */
 @media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce,
   .animate-float-up,
   .animate-confetti,
   .animate-toast-in,
@@ -265,4 +271,48 @@ body {
 ::selection {
   color: var(--primary-foreground);
   background: var(--primary);
+}
+
+/* The sandbox on touch screens (iPads, touchscreen Chromebooks): every
+   control is at least 44×44 CSS px, the smallest target a finger hits
+   reliably. A mouse or touchpad keeps the compact sizes. SandboxRoutes puts
+   .touch-ui around every sandbox screen. */
+@media (any-pointer: coarse) {
+  .touch-ui
+    :is(
+      button,
+      a[href],
+      select,
+      input:not([type="checkbox"], [type="radio"]),
+      [role="tab"],
+      [role="radio"]
+    ) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Safari's native menus ignore min-height, so on touch screens selects
+     drop the native look and draw their own arrow (data: is allowed by the
+     CSP's img-src). */
+  .touch-ui select {
+    appearance: none;
+    padding-right: 1.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2364706a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+  }
+}
+
+/* Taps on controls go through at once, without waiting to see whether they
+   start a double-tap zoom. */
+.touch-ui :is(button, a[href], select, input, label, [role="tab"]) {
+  touch-action: manipulation;
+}
+
+/* The teacher console's map sits in a page that scrolls. On a touch screen
+   an up-and-down swipe over it scrolls the page; sideways drags and pinches
+   still move the map. Beats the "none" the map and its controls set inline
+   on the canvas and its wrappers. */
+.scroll-through-map * {
+  touch-action: pan-y !important;
 }
