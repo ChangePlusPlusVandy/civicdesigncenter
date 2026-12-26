@@ -206,6 +206,12 @@ describe("GameRoom lock (REQ-109)", () => {
       outcome: "rejected",
       errorCode: "ROOM_LOCKED",
     });
+    // A taken or bad name gets the same answer, so a locked game can't be
+    // used to test which names are in the class (ARCH-100).
+    for (const name of ["Ana", "ana", "x"]) {
+      expect(room.join(name)).toMatchObject({ error: "ROOM_LOCKED" });
+      expect(room.log.at(-1)).toMatchObject({ errorCode: "ROOM_LOCKED" });
+    }
     // Ana can still play; reconnecting is checked over sockets.
     expect(
       room.act(ana, "a1", {
