@@ -299,7 +299,7 @@ export const COVERAGE = {
   cap: -10,
 };
 
-// Demand: "Need more jobs" shows when this many people or more have no job
+// Demand: "N people have no job" shows when this many people or more have no job
 // (the same line as the "People need jobs" happiness reason).
 export const JOBLESS_LIMIT = 4;
 

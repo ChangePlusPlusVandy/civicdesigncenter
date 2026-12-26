@@ -251,10 +251,17 @@ export function demand(numbers: {
   if (population >= housing) needs.push("homes");
   if (population - jobs >= JOBLESS_LIMIT) needs.push("jobs");
   if (jobs > population) needs.push("people");
+  // The cause with its number, so two needs at once never read as a
+  // contradiction ("Homes are full · 4 people have no job").
+  const jobless = Math.round(population - jobs);
+  const unfilled = Math.round(jobs - population);
   const words: Record<Demand["needs"][number], string> = {
-    homes: "Need more homes",
-    jobs: "Need more jobs",
-    people: "Need more people to fill jobs",
+    homes: "Homes are full",
+    jobs: `${jobless} people have no job`,
+    people:
+      unfilled === 1
+        ? "1 job has no worker"
+        : `${unfilled} jobs have no worker`,
   };
   return {
     needs,

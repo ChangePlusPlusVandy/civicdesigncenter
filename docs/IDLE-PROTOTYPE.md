@@ -598,11 +598,13 @@ The rules are in `packages/idle/src/zoning.ts` and the numbers in
   building's info lists its effects, and a
   selected park shows its ring.
 - **Homes or jobs (demand).** The HUD says what the city needs, from its
-  people, homes and worker places: "Need more homes" when every home is full,
-  "Need more jobs" when 4 or more people have no job (the same line as the
-  "People need jobs" happiness reason), "Need more people to fill jobs" when
-  there are more worker places than people, and otherwise "Homes and jobs are
-  balanced". It is only a summary: it changes nothing by itself.
+  people, homes and worker places, naming the cause and its number: "Homes are
+  full" when every home is full, "N people have no job" when 4 or more people
+  have no job (the same line as the "People need jobs" happiness reason), "N
+  jobs have no worker" when there are more worker places than people, and
+  otherwise "Homes and jobs are balanced". Two can show at once, such as
+  "Homes are full · 9 people have no job". It is only a summary: it changes
+  nothing by itself.
 
 ## The commons, and proof the lesson works
 

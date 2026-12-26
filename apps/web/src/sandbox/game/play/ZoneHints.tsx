@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { setZoneMarks, type ZoneMarks } from "@/world/CoverageRings";
 
-// "Need more homes" / "Need more jobs", from people, homes and jobs.
+// "Homes are full" / "4 people have no job", from people, homes and jobs.
 export function DemandChip({ city }: { city: PrivateCity }) {
   const { needs, text } = demand(city);
   return (
