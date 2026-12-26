@@ -117,7 +117,8 @@ export interface Contribution {
   reflections: number;
   // Changes to the city's own policies.
   policies: number;
-  // Payments into civic projects, and studies started.
+  // Payments into civic projects, studies started, land opened and moments
+  // tapped.
   civic: number;
 }
 

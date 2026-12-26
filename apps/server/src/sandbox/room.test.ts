@@ -484,6 +484,7 @@ describe("GameRoom civic projects (IDLE-PROTOTYPE §Civic projects)", () => {
     expect(restored.roster()[0]?.contribution).toEqual({
       ...old,
       reflections: 1,
+      policies: 0,
       civic: 1,
     });
     restored.stop();
