@@ -13,6 +13,7 @@ import {
   type BuildingStatus,
   type Good,
 } from "@cs/idle";
+import type { StoryHint } from "./storyCues";
 
 export interface Label {
   id: string;
@@ -28,6 +29,9 @@ const STATUS_LABELS: Partial<Record<BuildingStatus, string>> = {
 export function Badge({ building }: { building: Building }) {
   const def = BUILDINGS[building.kind];
   const problem = building.running ? STATUS_LABELS[building.status] : undefined;
+  // The smoke over a kiln or mine comes from here: say so on its badge.
+  const smoking =
+    (def.pollution ?? 0) > 0 && building.running && building.status === "ok";
   return (
     <div className="flex flex-col items-center gap-0.5 whitespace-nowrap">
       <span className="flex items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-foreground shadow">
@@ -36,6 +40,9 @@ export function Badge({ building }: { building: Building }) {
           <span className="tracking-tighter text-warn">
             {"★".repeat(building.level)}
           </span>
+        ) : null}
+        {smoking ? (
+          <span className="text-muted-foreground">💨 pollutes</span>
         ) : null}
       </span>
       {problem ? (
@@ -64,14 +71,18 @@ export function Popup({ building }: { building: Building }) {
 }
 
 // A name floating over the map: a city, the river or woods, or a landmark.
+// A city's tag can carry hints naming the number behind what its town looks
+// like ("💨 Smog and soot: high pollution"; cityStory in storyCues.ts).
 export function MapTag({
   text,
   color,
   kind = "city",
+  hints,
 }: {
   text: string;
   color?: string;
   kind?: "city" | "nature" | "landmark";
+  hints?: StoryHint[];
 }) {
   if (kind === "nature") {
     return (
@@ -80,7 +91,7 @@ export function MapTag({
       </span>
     );
   }
-  return (
+  const tag = (
     <span
       className={
         kind === "landmark"
@@ -92,6 +103,23 @@ export function MapTag({
         <span className="size-2 rounded-full" style={{ background: color }} />
       ) : null}
       {text}
+    </span>
+  );
+  if (!hints?.length) return tag;
+  // Hints stack above the name, away from the city's own badges.
+  return (
+    <span className="relative block">
+      {tag}
+      <span className="absolute bottom-full left-1/2 mb-0.5 flex -translate-x-1/2 flex-col items-center gap-0.5">
+        {hints.map((hint) => (
+          <span
+            key={hint.text}
+            className="whitespace-nowrap rounded-full bg-foreground/80 px-1.5 py-0.5 text-[11px] font-semibold text-background shadow"
+          >
+            <span aria-hidden="true">{hint.icon}</span> {hint.text}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }

@@ -66,6 +66,8 @@ export interface SeasonLight {
   ambient: number;
   sun: string;
   sunIntensity: number;
+  // The haze far edges fade into, and the colour behind the map.
+  fog: string;
 }
 
 export const SEASON_LIGHTS: readonly SeasonLight[] = [
@@ -75,6 +77,7 @@ export const SEASON_LIGHTS: readonly SeasonLight[] = [
     ambient: 1.3,
     sun: "#ffffff",
     sunIntensity: 2.4,
+    fog: "#e4ede7",
   },
   {
     sky: "#fffbea",
@@ -82,6 +85,7 @@ export const SEASON_LIGHTS: readonly SeasonLight[] = [
     ambient: 1.4,
     sun: "#fff5d6",
     sunIntensity: 2.6,
+    fog: "#e9f1e1",
   },
   {
     sky: "#ffe8c8",
@@ -89,6 +93,7 @@ export const SEASON_LIGHTS: readonly SeasonLight[] = [
     ambient: 1.2,
     sun: "#ffd29c",
     sunIntensity: 2.3,
+    fog: "#f0e7d8",
   },
   {
     sky: "#e6eeff",
@@ -96,6 +101,7 @@ export const SEASON_LIGHTS: readonly SeasonLight[] = [
     ambient: 1.25,
     sun: "#e2eaff",
     sunIntensity: 2.1,
+    fog: "#dfe6ee",
   },
 ];
 
@@ -107,3 +113,63 @@ export function seasonLight(season: number): SeasonLight {
 
 // How long the light takes to turn when a season changes.
 export const LIGHT_FADE_SECONDS = 2.4;
+
+// Camera trauma: a small, quickly fading shake when something big is built,
+// so a landmark or an upgrade lands with weight. Trauma goes from 0 to 1;
+// the shake's size is trauma squared, so small bumps barely move and big
+// ones settle smoothly. Off with reduced motion (WorldCanvas.tsx).
+
+// Seconds for full trauma to fade to nothing.
+export const SHAKE_SECONDS = 0.6;
+// How fast the shake wanders, in noise cells a second.
+const SHAKE_FREQUENCY = 14;
+// The largest offset, in world units (a fifth of a tile).
+export const SHAKE_MAX_OFFSET = 0.2;
+
+export function addTrauma(trauma: number, amount: number): number {
+  return Math.min(Math.max(trauma + amount, 0), 1);
+}
+
+// Trauma after `dt` seconds: a straight fade, so the shake ends at the same
+// time whatever the frame rate.
+export function decayTrauma(trauma: number, dt: number): number {
+  return Math.max(trauma - dt / SHAKE_SECONDS, 0);
+}
+
+// A lattice value in [-1, 1] for whole number `i`, the same on every device.
+function lattice(i: number, seed: number): number {
+  const value = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+  return (value - Math.floor(value)) * 2 - 1;
+}
+
+// Smooth 1D value noise in [-1, 1]: lattice values joined by a smoothstep,
+// so the shake drifts instead of jittering.
+export function smoothNoise(x: number, seed = 0): number {
+  const i = Math.floor(x);
+  const f = x - i;
+  const s = f * f * (3 - 2 * f);
+  return lattice(i, seed) + (lattice(i + 1, seed) - lattice(i, seed)) * s;
+}
+
+// The camera's offset across the screen (right, up) in world units for
+// `trauma` at `time` seconds.
+export function shakeOffset(
+  trauma: number,
+  time: number,
+): { right: number; up: number } {
+  if (trauma <= 0) return { right: 0, up: 0 };
+  const size = SHAKE_MAX_OFFSET * trauma * trauma;
+  const x = time * SHAKE_FREQUENCY;
+  return { right: size * smoothNoise(x, 1), up: size * smoothNoise(x, 2) };
+}
+
+// Approaches `goal` from `value` at `rate` per second, the same at any frame
+// rate (unlike `value += (goal - value) * rate * dt`).
+export function approach(
+  value: number,
+  goal: number,
+  rate: number,
+  dt: number,
+): number {
+  return goal + (value - goal) * Math.exp(-rate * dt);
+}
