@@ -1,5 +1,7 @@
 # Civic Design Center - City Settler project
 
+> **Coding agents:** read [`AGENTS.md`](AGENTS.md) first.
+
 City Settlers is a browser-based, real-time, multiplayer city-planning
 simulation for classrooms. Teams each manage a city on a shared map, acquire
 buildings through sealed-bid auctions, gift resources to other teams, and
@@ -8,7 +10,7 @@ shows the whole world; a teacher runs the game from a facilitator console.
 
 The first scenario is set in Nashville, built with Civic Design Center.
 Scenarios are data, so teachers can adapt the game to other cities and
-classrooms. Scope and requirements: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+classrooms.
 
 ## Project layout
 
@@ -23,7 +25,7 @@ packages/idle/    Rules of the idle-builder prototype at /sandbox
 scenarios/        Game data: LC2's original and Nashville
 e2e/              Browser tests (Playwright)
 deploy/           Droplet setup and deployment
-docs/             Specifications
+docs/             Documentation
 ```
 
 ## Development
@@ -98,19 +100,12 @@ Database scripts live in the server workspace:
 
 ## Docs
 
-The specifications in [`docs/`](docs/README.md) define intended behavior:
-
-- [Requirements](docs/REQUIREMENTS.md): scope, users, screens, non-functional requirements
-- [Game rules](docs/GAME-RULES.md): phases, auction, production, stats, gifts
-- [Architecture](docs/ARCHITECTURE.md): components, action pipeline, sync, identity, environments
-- [Event log](docs/EVENTS.md): research event envelope and catalog
-- [Interactions](docs/INTERACTIONS.md): component, sequence, screen-flow and phase diagrams
-- [Idle-builder prototype](docs/IDLE-PROTOTYPE.md): design, screens and testing of the idle-builder prototype
-- [Spec guidelines](docs/SPEC-GUIDELINES.md): how the specs are written and maintained
+- [Product](docs/REQUIREMENTS.md): who it is for and what each screen does
+- [Game rules](docs/GAME-RULES.md): how a game is played
+- [Architecture](docs/ARCHITECTURE.md): how the system works
+- [How the pieces connect](docs/INTERACTIONS.md): diagrams
+- [Event log](docs/EVENTS.md): the exported research data
 - [Contributing](CONTRIBUTING.md): workflow and reviews
-
-Coding agents (Claude Code, Codex, Copilot, Cursor, Gemini) start from
-[`AGENTS.md`](AGENTS.md).
 
 ## References
 

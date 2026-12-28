@@ -1,5 +1,5 @@
 // Conformance: what the main game writes to the event log
-// (docs/EVENTS.md §2 – §5, ARCHITECTURE §4 and §7), from one scripted game.
+// (docs/agents/EVENTS.md §2 – §5, ARCHITECTURE §4 and §7), from one scripted game.
 
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

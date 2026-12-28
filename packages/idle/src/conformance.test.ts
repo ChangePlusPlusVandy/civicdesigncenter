@@ -1,4 +1,4 @@
-// Checks the concrete claims in docs/IDLE-PROTOTYPE.md and docs/EVENTS.md §7
+// Checks the concrete claims in docs/agents/IDLE-PROTOTYPE.md and docs/agents/EVENTS.md §7
 // that no other test pins down. Each test quotes the section it checks.
 
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-// The engine's side of docs/EVENTS.md: what its events carry. Each test name
+// The engine's side of docs/agents/EVENTS.md: what its events carry. Each test name
 // starts with the EVT id it checks. The server's log of these events is
 // covered in apps/server/src/conformance/events.test.ts.
 

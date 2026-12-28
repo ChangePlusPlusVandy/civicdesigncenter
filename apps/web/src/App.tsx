@@ -36,7 +36,7 @@ function App() {
             <Route path="play/:code" element={<CityPage tradeOnly />} />
             <Route path="teach/:gameId" element={<ConsolePage />} />
             <Route path="projector/:code" element={<ProjectorPage />} />
-            {/* The idle-builder prototype (docs/IDLE-PROTOTYPE.md). */}
+            {/* The idle-builder prototype (docs/agents/IDLE-PROTOTYPE.md). */}
             <Route path="sandbox/*" element={<SandboxRoutes />} />
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />

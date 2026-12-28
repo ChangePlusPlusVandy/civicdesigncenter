@@ -1,4 +1,4 @@
-// The main game's Socket.IO gateway (docs/ARCHITECTURE.md §5, §6): auth
+// The main game's Socket.IO gateway (docs/agents/ARCHITECTURE.md §5, §6): auth
 // middleware, rooms, and full-state projections per audience. The idle
 // sandbox runs separately on the /sandbox namespace.
 

@@ -1,5 +1,5 @@
 // Conformance: the action pipeline and real-time synchronization of the main
-// game (docs/ARCHITECTURE.md §4 – §6), over real sockets.
+// game (docs/agents/ARCHITECTURE.md §4 – §6), over real sockets.
 
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -1,6 +1,6 @@
 // A scenario is the data a game is played with: resources, buildings, the map
 // and the cities on it. Rules live in packages/engine; scenarios stay data.
-// See scenarios/README.md for how lc2-default.json was ported.
+// See docs/agents/SCENARIOS.md for how lc2-default.json was ported.
 
 import { z } from "zod";
 import { EMPTY_TILE, STAT_IDS } from "./constants.ts";

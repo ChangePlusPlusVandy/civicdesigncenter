@@ -1,4 +1,4 @@
-// The sandbox's event catalog (docs/EVENTS.md §7): one zod schema per event
+// The sandbox's event catalog (docs/agents/EVENTS.md §7): one zod schema per event
 // type (EVT-010), plus the schema for client intents that the server checks
 // before the engine sees them (ARCH-081). Schemas check shape only, not game
 // rules (EVT-027).

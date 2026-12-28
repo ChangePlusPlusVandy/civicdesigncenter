@@ -1,4 +1,4 @@
-// The main game's Socket.IO contract (docs/ARCHITECTURE.md §5). The idle
+// The main game's Socket.IO contract (docs/agents/ARCHITECTURE.md §5). The idle
 // sandbox has its own contract in @cs/idle on the /sandbox namespace.
 
 import type { RoomInfo } from "./api.ts";

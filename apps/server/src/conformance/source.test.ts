@@ -186,7 +186,7 @@ describe("configuration (ARCHITECTURE §9, §10)", () => {
 
 describe("event catalog (EVENTS §2, §5)", () => {
   // EVENTS.md §5: `type` and its LC2 key (`acts`).
-  const doc = read("docs/EVENTS.md");
+  const doc = read("docs/agents/EVENTS.md");
   const section = doc.slice(
     doc.indexOf("## 5. Event types"),
     doc.indexOf("### 5.1"),

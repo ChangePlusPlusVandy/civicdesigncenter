@@ -1,4 +1,4 @@
-// Checks the student-facing claims in docs/IDLE-PROTOTYPE.md §Each student's
+// Checks the student-facing claims in docs/agents/IDLE-PROTOTYPE.md §Each student's
 // experience: the first-day tutorial and the advisor.
 
 import { describe, expect, it } from "vitest";

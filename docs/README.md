@@ -1,24 +1,17 @@
-# City Settlers specifications
+# City Settlers docs
 
-This folder is the specification set for City Settlers. Read it before
-changing behavior. Authoring and maintenance rules are in
-[`SPEC-GUIDELINES.md`](SPEC-GUIDELINES.md).
+| You want to                      | Read                                                |
+| -------------------------------- | --------------------------------------------------- |
+| Know what the product does       | [Product](REQUIREMENTS.md)                          |
+| Learn how a game is played       | [Game rules](GAME-RULES.md)                         |
+| Understand how the system works  | [Architecture](ARCHITECTURE.md)                     |
+| See it as diagrams               | [How the pieces connect](INTERACTIONS.md)           |
+| Read the exported research data  | [Event log](EVENTS.md)                              |
+| Know what a scenario is          | [Scenarios](../scenarios/README.md)                 |
+| Run the project on your computer | [README](../README.md)                              |
+| Contribute a change              | [Contributing](../CONTRIBUTING.md)                  |
+| Set up or deploy the server      | [Droplet runbook](../deploy/droplet/README.md)      |
+| Recreate the retired Azure host  | [Azure guide](../deploy/azure-appservice/README.md) |
 
-| Document                                   | Read it when you work on                                       |
-| ------------------------------------------ | -------------------------------------------------------------- |
-| [`REQUIREMENTS.md`](REQUIREMENTS.md)       | Scope, users, screens, devices, performance, privacy           |
-| [`GAME-RULES.md`](GAME-RULES.md)           | `packages/engine`, scenarios, any game mechanic                |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md)       | Server, sockets, auth, database, deployment, repository layout |
-| [`EVENTS.md`](EVENTS.md)                   | The event log, payload schemas, data export                    |
-| [`INTERACTIONS.md`](INTERACTIONS.md)       | How components, screens and phases connect (diagrams)          |
-| [`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md)   | The idle-builder sandbox, a separate prototype                 |
-| [`SPEC-GUIDELINES.md`](SPEC-GUIDELINES.md) | Writing or changing any of the above                           |
-
-An interactive version of the diagrams is in
-[`diagrams/system-map.html`](diagrams/system-map.html). Open it in a browser
-from a local checkout.
-
-Deployment runbooks live next to their configuration:
-[`deploy/droplet`](../deploy/droplet/README.md) and
-[`deploy/azure-appservice`](../deploy/azure-appservice/README.md) (retired;
-recreation guide only).
+These pages explain. The exact specifications, with requirement IDs, are in
+[`agents/`](agents/).

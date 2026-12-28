@@ -140,7 +140,7 @@ export type GameState = {
 
 export type CityStart = Pick<CityState, "resources" | "stats">;
 
-// Event types and payload keys follow docs/EVENTS.md. Where the catalog says
+// Event types and payload keys follow docs/agents/EVENTS.md. Where the catalog says
 // "team", the value here is a scenario city id; the server maps it to a team
 // row through `teams.city_key`.
 //

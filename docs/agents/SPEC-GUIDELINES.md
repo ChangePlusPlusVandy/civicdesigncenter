@@ -1,16 +1,16 @@
 # Specification guidelines
 
-| Field         | Value                                            |
-| ------------- | ------------------------------------------------ |
-| Status        | Active                                           |
-| Applies to    | Every file in `docs/`, `AGENTS.md`, `README.md`  |
-| Last reviewed | 2026-12-25                                       |
-| Related       | [`docs/README.md`](README.md), `CONTRIBUTING.md` |
+| Field         | Value                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| Status        | Active                                                                 |
+| Applies to    | Every file in `docs/`, `AGENTS.md`, `README.md`, `scenarios/README.md` |
+| Last reviewed | 2026-12-25                                                             |
+| Related       | [`docs/README.md`](../README.md), `CONTRIBUTING.md`                    |
 
 ## 1. Purpose
 
 This document defines how City Settlers specifications are written, reviewed
-and kept current. The specifications in `docs/` are the source of truth for
+and kept current. The specifications in `docs/agents/` are the source of truth for
 **intended** behavior. The code is the source of truth for **current**
 behavior. GitHub issues are the source of truth for **planned work**,
 **open questions** and the **history of decisions**.
@@ -21,22 +21,36 @@ changes; those belong in issues, pull requests and the git history.
 
 ## 2. Document set
 
+Specifications, in `docs/agents/`:
+
 | Document                                 | Defines                                                          | ID prefix |
 | ---------------------------------------- | ---------------------------------------------------------------- | --------- |
 | [`REQUIREMENTS.md`](REQUIREMENTS.md)     | Product scope, users, interfaces, non-functional requirements    | `REQ`     |
 | [`GAME-RULES.md`](GAME-RULES.md)         | Game state, phases, auction, production, stats, trading          | `RULE`    |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md)     | Components, action pipeline, sync, identity, data, environments  | `ARCH`    |
 | [`EVENTS.md`](EVENTS.md)                 | Research event log: envelope, enumerations, event catalog        | `EVT`     |
-| [`INTERACTIONS.md`](INTERACTIONS.md)     | Component, sequence, screen-flow and phase diagrams              | —         |
 | [`IDLE-PROTOTYPE.md`](IDLE-PROTOTYPE.md) | The City Settlers sandbox (idle builder): rules, screens, limits | —         |
+| [`SCENARIOS.md`](SCENARIOS.md)           | Scenario file format, and where the values come from             | —         |
 | `SPEC-GUIDELINES.md` (this file)         | Authoring and maintenance rules                                  | —         |
 
-A new specification MUST be added to this table and to
-[`docs/README.md`](README.md) in the same pull request that creates it.
+Pages for people are in `docs/`, listed in [`docs/README.md`](../README.md).
+They explain; they define nothing:
+
+- A page MUST be short, in plain language, and readable without the
+  specification.
+- A page MUST NOT contain requirement IDs, status tags, a header table or a
+  rule that no specification holds.
+- When a page and a specification disagree, the specification wins and the
+  page is a bug.
+
+A new specification MUST be added to the table above and to
+[`AGENTS.md`](../../AGENTS.md) in the pull request that creates it. A new page
+MUST be added to [`docs/README.md`](../README.md).
 
 ## 3. Document structure
 
-Every specification MUST contain, in order:
+Every specification except `SCENARIOS.md`, a file-format reference, MUST
+contain, in order:
 
 1. A title (`# <Name>`).
 2. A header table with `Status`, `Applies to`, `Last reviewed` (ISO date) and
@@ -112,7 +126,8 @@ The repository is public. Specifications MUST NOT contain:
 ## 8. Change control
 
 1. A pull request that changes behavior MUST update the affected
-   specification in the same pull request.
+   specification in the same pull request, and the page in `docs/` if it is
+   no longer true.
 2. A specification change without a matching code change MUST mark the
    affected items `Planned (#N)`.
 3. A product decision made in a sync, a stakeholder meeting or an issue thread
@@ -120,7 +135,7 @@ The repository is public. Specifications MUST NOT contain:
    issue or pull request records the decision and its date.
 4. When code and specification disagree, the contributor MUST NOT silently
    change either one. Open an issue and label it `docs`.
-5. Diagrams in [`INTERACTIONS.md`](INTERACTIONS.md) MUST be updated in the
+5. Diagrams in [`docs/INTERACTIONS.md`](../INTERACTIONS.md) MUST be updated in the
    same pull request as the behavior they depict. Mermaid source is
    canonical; `docs/diagrams/system-map.html` MUST be regenerated or edited to
    match.
@@ -144,6 +159,7 @@ milestone boundary and before every spec freeze.
 
 ## 10. Review checklist for specification changes
 
+- [ ] Pages in `docs/` are still true, and still short.
 - [ ] Header table complete; `Status` is one of the allowed values.
 - [ ] New requirements have unique IDs; no IDs renumbered.
 - [ ] Status tags match `main` and open pull requests.

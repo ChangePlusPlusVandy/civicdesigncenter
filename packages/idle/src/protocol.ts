@@ -54,7 +54,7 @@ export type AdminMessage =
   | { type: "removePlayer"; playerId: string };
 
 // One row of the research log. Rejected attempts are logged too, with no
-// change to the state (docs/ARCHITECTURE.md).
+// change to the state (docs/agents/ARCHITECTURE.md).
 export interface LoggedEvent extends GameEvent {
   seq: number;
   tick: number;
