@@ -1,11 +1,13 @@
 import {
   BUILDINGS,
+  CITY_POLICIES,
   EVENTS,
   GOALS,
   GOOD_INFO,
   POLICIES,
   type BuildingKind,
   type CityId,
+  type CityPolicyId,
   type CommonsId,
   type GameMap,
   type EventKind,
@@ -122,6 +124,8 @@ export function describeAction(
       return "said no to a trade";
     case "meeting.voted":
       return `voted ${payload.after ? "yes" : "no"} on ${POLICIES[payload.policyId as PolicyId].name}`;
+    case "city.policy_changed":
+      return `turned ${payload.after ? "on" : "off"} ${CITY_POLICIES[payload.policyId as CityPolicyId].name}`;
     case "reflection.submitted":
       return "shared a reflection";
     case "goal.achieved":

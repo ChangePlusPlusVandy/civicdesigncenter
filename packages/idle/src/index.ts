@@ -5,6 +5,7 @@ export * from "./catalog.ts";
 export * from "./content.ts";
 export * from "./economy.ts";
 export * from "./map.ts";
+export * from "./policies.ts";
 export * from "./projection.ts";
 export * from "./protocol.ts";
 export * from "./text.ts";

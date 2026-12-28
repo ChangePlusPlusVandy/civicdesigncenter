@@ -35,6 +35,7 @@ import {
 } from "./economy.ts";
 import type { CityId, CommonsId } from "./map.ts";
 import { checkGoals } from "./goals.ts";
+import { policyUpkeep, taxRate } from "./policies.ts";
 import type {
   Building,
   CityState,
@@ -259,8 +260,21 @@ function live(state: IdleState, city: CityState): CityState {
   const starving = goods.food < appetite;
   goods.food = round3(Math.max(goods.food - appetite, 0));
 
+  // Taxes, scaled by the city's tax policy, less what its policies cost.
+  const upkeep = policyUpkeep(state, city).reduce(
+    (sum, p) => sum + p.amount,
+    0,
+  );
   const coins = round3(
-    city.coins + city.population * (city.happiness / 100) * TAX_PER_PERSON,
+    Math.max(
+      city.coins +
+        city.population *
+          (city.happiness / 100) *
+          TAX_PER_PERSON *
+          taxRate(city) +
+        upkeep,
+      0,
+    ),
   );
 
   let growth = city.growth;

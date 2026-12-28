@@ -13,6 +13,7 @@ import {
   canAfford,
 } from "./economy.ts";
 import { MAP_IDS, type CityId, type MapId } from "./map.ts";
+import type { CityPolicyId } from "./policies.ts";
 import { createGame, reduce } from "./rules.ts";
 import type { CityState, GameEvent, IdleState, Intent } from "./types.ts";
 
@@ -122,13 +123,32 @@ const greedy: Strategy = (state, city) => {
   ]);
 };
 
-function play(strategy: Strategy, ticks: number, mapId: MapId = "classic") {
+function play(
+  strategy: Strategy,
+  ticks: number,
+  mapId: MapId = "classic",
+  policies: CityPolicyId[] = [],
+) {
   let state = createGame(5, mapId);
   const start = reduce(state, { kind: "teacher" }, { type: "start" });
   if (!start.ok) throw new Error(start.error.message);
   state = start.state;
   checkCatalog(start.events);
+  // Every city turns on the same policies at the start.
+  for (const id of state.cityIds) {
+    for (const policyId of policies) {
+      const set = reduce(
+        state,
+        { kind: "player", cityId: id },
+        { type: "setCityPolicy", payload: { policyId, on: true } },
+      );
+      if (!set.ok) throw new Error(set.error.message);
+      state = set.state;
+      checkCatalog(set.events);
+    }
+  }
   let riverCollapsed = false;
+  let riverCollapsedAt: number | null = null;
   const log: Intent[] = [];
 
   for (let t = 0; t < ticks; t++) {
@@ -148,9 +168,10 @@ function play(strategy: Strategy, ticks: number, mapId: MapId = "classic") {
     state = tick.state;
     checkCatalog(tick.events);
     riverCollapsed ||= state.commons.river.collapsed;
+    if (riverCollapsed && riverCollapsedAt === null) riverCollapsedAt = t;
     assertSane(state);
   }
-  return { state, riverCollapsed, log };
+  return { state, riverCollapsed, riverCollapsedAt, log };
 }
 
 // Every event a whole game emits matches the catalog (EVT-010).
@@ -185,6 +206,13 @@ function score(state: IdleState): number {
     return sum + city.population * (city.happiness / 100);
   }, 0);
 }
+
+export const __play = play;
+export const __strategies = {
+  greedy: () => greedy,
+  sustainable: () => sustainable,
+  score: (s: IdleState) => score(s),
+};
 
 describe.each(MAP_IDS)("simulation on the %s map", (mapId) => {
   it("replays exactly from the same actions", () => {
@@ -240,5 +268,58 @@ describe.each(MAP_IDS)("simulation on the %s map", (mapId) => {
       (id) => (sharedGame.state.cities[id] as CityState).population,
     );
     expect(Math.min(...shared)).toBeGreaterThan(15);
+  });
+});
+
+// City policies (policies.ts), each turned on in every city. Measured over
+// 450 ticks: see the PR and docs/IDLE-PROTOTYPE.md "City policies".
+describe.each(MAP_IDS)("city policies on the %s map", (mapId) => {
+  const average = (state: IdleState, value: (city: CityState) => number) =>
+    state.cityIds.reduce(
+      (sum, id) => sum + value(state.cities[id] as CityState),
+      0,
+    ) / state.cityIds.length;
+
+  it("fishing limits keep a greedy class's river going far longer", () => {
+    const plain = play(greedy, 450, mapId);
+    const limited = play(greedy, 450, mapId, ["fishing-limits"]);
+    expect(plain.riverCollapsedAt).not.toBeNull();
+    expect(limited.riverCollapsedAt ?? 450).toBeGreaterThan(
+      (plain.riverCollapsedAt ?? 0) * 2.5,
+    );
+  });
+
+  it("a renewable subsidy cleans the air and river for coins", () => {
+    const plain = play(sustainable, 450, mapId);
+    const subsidy = play(sustainable, 450, mapId, ["renewable-subsidy"]);
+    const pollution = (s: IdleState) => average(s, (c) => c.pollution);
+    expect(pollution(subsidy.state)).toBeLessThan(pollution(plain.state));
+    expect(subsidy.state.commons.river.pollution).toBeLessThan(
+      plain.state.commons.river.pollution,
+    );
+    expect(average(subsidy.state, (c) => c.coins)).toBeLessThan(
+      average(plain.state, (c) => c.coins),
+    );
+    // Cleaner, not crippled.
+    expect(score(subsidy.state)).toBeGreaterThan(score(plain.state) * 0.85);
+  });
+
+  it("high taxes bring more coins and less happiness than low taxes", () => {
+    const low = play(sustainable, 450, mapId, ["low-taxes"]);
+    const high = play(sustainable, 450, mapId, ["high-taxes"]);
+    expect(average(high.state, (c) => c.coins)).toBeGreaterThan(
+      average(low.state, (c) => c.coins) * 1.5,
+    );
+    expect(average(high.state, (c) => c.happiness)).toBeLessThan(
+      average(low.state, (c) => c.happiness) - 10,
+    );
+  });
+
+  it("quiet nights make a calmer, happier city", () => {
+    const plain = play(sustainable, 450, mapId);
+    const quiet = play(sustainable, 450, mapId, ["quiet-nights"]);
+    expect(average(quiet.state, (c) => c.happiness)).toBeGreaterThan(
+      average(plain.state, (c) => c.happiness),
+    );
   });
 });
